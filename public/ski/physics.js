@@ -102,6 +102,8 @@ export function step(s, input, dt) {
       T = add(T, sub(mul(cross(up, [0, 1, 0]), 45), mul(tilt, 22)));
     }
   }
+  s.load = load / (MASS * G);
+  s.felt = mul(add(F, [0, MASS * G, 0]), 1 / MASS); // what the body feels: zero in free fall, large on a hard landing
   s.v = add(s.v, mul(F, dt / MASS)); s.p = add(s.p, mul(s.v, dt));
   s.L = add(s.L, mul(T, dt));
   if (s.grounded) s.L = mul(s.L, 1 - 0.6 * dt);

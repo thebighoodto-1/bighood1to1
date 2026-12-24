@@ -27,29 +27,71 @@ const snow = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ vertexColor
 const poleMat = new THREE.MeshStandardMaterial({ color: 0xd8432f });
 for (let z = -10; z > -450; z -= 12) for (const x of [-12, 12]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2), poleMat); m.position.set(x, P.height(x, z) + 1, z); m.castShadow = true; scene.add(m); }
 
-// rider: simple shapes posed directly from the physics body and leg compression
+// Rider: jointed figure. Hips, chest, head and hands hang on springs, so they lag, absorb and swing with the forces.
 const rider = new THREE.Group(); scene.add(rider);
-const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
+const mats = {}; const mat = c => mats[c] ||= new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 });
 const mesh = (g, c) => { const m = new THREE.Mesh(g, mat(c)); m.castShadow = true; rider.add(m); return m; };
-const skis = [-1, 1].map(s => { const m = mesh(new THREE.BoxGeometry(0.11, 0.03, 1.8), 0x14202c); m.userData.s = s; return m; });
-const limb = (r, c) => mesh(new THREE.CylinderGeometry(r, r, 1, 10), c);
-const legs = [limb(0.09, 0x23303d), limb(0.09, 0x23303d), limb(0.08, 0x23303d), limb(0.08, 0x23303d)], arms = [limb(0.065, 0xe06a1f), limb(0.065, 0xe06a1f)];
-const torso = mesh(new THREE.CapsuleGeometry(0.21, 0.36, 4, 12), 0xe06a1f), headM = mesh(new THREE.SphereGeometry(0.15, 20, 14), 0x1b1f24);
-const goggles = mesh(new THREE.BoxGeometry(0.2, 0.08, 0.08), 0x49c6ff);
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+const PANTS = 0x23303d, JACKET = 0xe06a1f, BLACK = 0x171a1f;
+const skiGeo = () => new THREE.BoxGeometry(0.11, 0.025, 1.8, 1, 1, 24);
+const skis = [-1, 1].map(() => mesh(skiGeo(), 0x14202c)), base = skiGeo().attributes.position.array;
+const bone = (r0, r1, c) => mesh(new THREE.CylinderGeometry(r1, r0, 1, 12), c), ball = (r, c) => mesh(new THREE.SphereGeometry(r, 14, 10), c);
+const side2 = f => [f(), f()];
+const shin = side2(() => bone(0.075, 0.095, PANTS)), thigh = side2(() => bone(0.095, 0.12, PANTS)), knees = side2(() => ball(0.095, PANTS)), boots = side2(() => mesh(new THREE.BoxGeometry(0.13, 0.16, 0.3), BLACK));
+const upper = side2(() => bone(0.08, 0.065, JACKET)), fore = side2(() => bone(0.065, 0.05, JACKET)), elbows = side2(() => ball(0.066, JACKET)), shoulders = side2(() => ball(0.095, JACKET)), gloves = side2(() => ball(0.07, BLACK));
+const poles = side2(() => bone(0.012, 0.012, 0xb9c2cc));
+const torso = bone(0.17, 0.24, JACKET), pelvis = ball(0.18, PANTS), chestBall = ball(0.23, JACKET), headM = ball(0.15, BLACK);
+const goggles = mesh(new THREE.BoxGeometry(0.22, 0.085, 0.09), 0x49c6ff);
 const stretch = (m, a, b) => { const d = b.clone().sub(a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
-function pose(s) {
+const spring = (k, c) => ({ p: null, v: V(0, 0, 0), k, c });
+const follow = (sp, target, push, dt) => {
+  sp.p ||= target.clone();
+  for (let n = 0; n < 4; n++) { const h = dt / 4; sp.v.addScaledVector(target.clone().sub(sp.p), sp.k * h).addScaledVector(push, h).multiplyScalar(Math.exp(-sp.c * h)); sp.p.addScaledVector(sp.v, h); }
+  const off = sp.p.clone().sub(target); if (off.length() > 0.4) sp.p.copy(target).add(off.setLength(0.4));
+  return sp.p;
+};
+const joint = (a, b, l1, l2, bend) => { // two-bone limb: where the knee or elbow goes
+  const d = b.clone().sub(a), len = Math.min(d.length(), l1 + l2 - 0.001), dir = d.normalize(), x = (l1 * l1 - l2 * l2 + len * len) / (2 * len), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  return a.clone().addScaledVector(dir, x).addScaledVector(bend.clone().addScaledVector(dir, -bend.dot(dir)).normalize(), y);
+};
+const sp = { hip: spring(190, 16), chest: spring(130, 11), head: spring(150, 12), hands: [spring(60, 6), spring(60, 6)] };
+let flex = 0;
+function pose(s, inp, dt) {
   rider.position.set(...s.p); rider.quaternion.set(...s.q);
-  const L = 1 - 0.38 * s.crouch, hip = V(0, -0.08 - 0.12 * s.crouch, 0.08 * s.crouch), chest = V(0, 0.45 - 0.2 * s.crouch, -0.22 * s.crouch);
-  skis.forEach(m => m.position.set(m.userData.s * 0.17, -L, 0));
+  const inv = rider.quaternion.clone().invert();
+  const push = V(...(s.felt || [0, 9.8, 0])).applyQuaternion(inv).multiplyScalar(-1).add(V(0, 9.81, 0).applyQuaternion(inv)).clampLength(0, 30);
+  const L = 1 - 0.38 * s.crouch, c = s.crouch, air = s.grounded ? 0 : Math.min(1, s.air * 3), load = Math.min(3, s.load || 0);
+  flex += ((s.grounded ? (load - 0.4) * 0.05 : -0.015) - flex) * Math.min(1, dt * 14);
+  const squat = Math.min(0.2, Math.max(0, load - 1) * 0.12);
+  const hipT = V(-inp.lean * 0.12, -0.12 - 0.14 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
+  const hip = follow(sp.hip, hipT, push.clone().multiplyScalar(0.5), dt);
+  // angulation: the upper body stays more upright than the legs in a carve, and counters the skis
+  const chestT = hip.clone().add(V(inp.lean * 0.2, 0.5 - 0.16 * c - squat * 0.4, -0.12 - 0.22 * c - inp.fore * 0.14));
+  const chest = follow(sp.chest, chestT, push, dt);
+  const head = follow(sp.head, chest.clone().add(V(inp.lean * 0.04, 0.36 - 0.03 * c, -0.05)), push.clone().multiplyScalar(0.6), dt);
+  const turn = (v, amount = 1) => v.applyAxisAngle(UP, -s.twist * amount);
   [-1, 1].forEach((side, i) => {
-    const foot = V(side * 0.17, -L + 0.05, 0), top = hip.clone().add(V(side * 0.12, 0, 0)), knee = foot.clone().lerp(top, 0.5).add(V(0, 0, -0.08 - 0.25 * s.crouch));
-    stretch(legs[i + 2], foot, knee); stretch(legs[i], knee, top);
-    const turn = v => v.applyAxisAngle(UP, -s.twist), out = Math.min(0.2, Math.abs(s.twistV) * 0.03);
-    stretch(arms[i], chest.clone().add(turn(V(side * 0.22, 0.08, 0))), chest.clone().add(turn(V(side * (0.55 + out), -0.28 + out, -0.2))));
+    // each leg reaches for the snow on its own ski
+    const probe = V(side * 0.18, -L, 0).applyQuaternion(rider.quaternion).add(rider.position);
+    const lift = s.grounded ? Math.max(-0.08, Math.min(0.2, P.height(probe.x, probe.z) - probe.y)) : 0.1 * c + 0.04 * Math.sin(performance.now() / 180 + i * 2);
+    const foot = V(side * (0.18 + 0.05 * Math.abs(inp.lean)), -L + 0.1 + lift, side * inp.lean * 0.06);
+    const top = hip.clone().add(V(side * 0.12, 0, 0)), knee = joint(foot, top, 0.48, 0.48, V(side * 0.15 + inp.lean * 0.35, 0, -1));
+    stretch(shin[i], foot, knee); stretch(thigh[i], knee, top); knees[i].position.copy(knee); boots[i].position.copy(foot).add(V(0, -0.03, -0.02));
+    skis[i].position.set(foot.x, foot.y - 0.11, 0); skis[i].rotation.set(0, 0, -inp.lean * 0.12);
+    const a = skis[i].geometry.attributes.position;
+    for (let v = 0; v < a.count; v++) { const z = base[v * 3 + 2] / 0.9; a.array[v * 3 + 1] = base[v * 3 + 1] + flex * z * z * 2 + (z < -0.8 ? (-z - 0.8) * 0.5 : 0) + (z > 0.88 ? (z - 0.88) * 0.4 : 0); }
+    a.needsUpdate = true;
+    const sh = chest.clone().add(turn(V(side * 0.25, 0.09, 0)));
+    const out = Math.min(0.25, Math.abs(s.twistV) * 0.035), tuck = c * (1 - air);
+    const handT = chest.clone().add(turn(V(side * (0.56 + out + 0.14 * air - 0.3 * tuck), -0.22 + 0.34 * air + out * 0.5 - 0.1 * tuck, -0.24 - 0.2 * tuck), 1.15));
+    if (s.crashed) handT.add(V(side * 0.2, 0.4 * Math.sin(performance.now() / 90 + i * 3), 0));
+    const hand = follow(sp.hands[i], handT, push.clone().multiplyScalar(1.4), dt), elbow = joint(sh, hand, 0.31, 0.31, turn(V(side, -0.6, 0.6)));
+    shoulders[i].position.copy(sh); stretch(upper[i], sh, elbow); elbows[i].position.copy(elbow); stretch(fore[i], elbow, hand); gloves[i].position.copy(hand);
+    stretch(poles[i], hand, hand.clone().add(V(side * 0.12, -0.75, 0.6).applyAxisAngle(UP, -s.twist).setLength(0.95)));
   });
-  stretch(torso, hip, chest); torso.scale.y = 1; torso.rotateOnAxis(UP, -s.twist); torso.scale.x = 1.25; headM.position.copy(chest).add(V(0, 0.34, -0.04));
-  goggles.position.copy(headM.position).add(V(0, 0.02, -0.12).applyAxisAngle(UP, -s.twist * 0.8)); goggles.rotation.set(0, -s.twist * 0.8, 0);
+  stretch(torso, hip, chest); pelvis.position.copy(hip); chestBall.position.copy(chest);
+  headM.position.copy(head);
+  goggles.position.copy(head).add(turn(V(0, 0.02, -0.125), 0.75)); goggles.rotation.set(0, -s.twist * 0.75, 0);
 }
 
 const keys = new Set(); let s = P.createSkier();
@@ -77,7 +119,7 @@ ren.setAnimationLoop(now => {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt;
   const inp = input(dt); while (acc >= STEP) { P.step(s, inp, STEP); acc -= STEP; }
   if (-s.p[2] > 450 || Math.abs(s.p[0]) > 55) P.reset(s);
-  pose(s);
+  pose(s, inp, dt);
   const p = V(...s.p), v = V(s.v[0], 0, s.v[2]); if (v.length() > 2) heading.lerp(v.normalize(), Math.min(1, dt * 3)).normalize();
   const want = p.clone().addScaledVector(heading, -6).add(V(0, 2.4, 0)); want.y = Math.max(want.y, P.height(want.x, want.z) + 1.5);
   cam.fov = 65 + Math.min(20, P.speed(s) * 0.8); cam.updateProjectionMatrix();
