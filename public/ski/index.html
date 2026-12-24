@@ -33,8 +33,15 @@ const mats = {}; const mat = c => mats[c] ||= new THREE.MeshStandardMaterial({ c
 const mesh = (g, c) => { const m = new THREE.Mesh(g, mat(c)); m.castShadow = true; rider.add(m); return m; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const PANTS = 0x23303d, JACKET = 0xe06a1f, SLEEVE = 0xffc42e, BLACK = 0x171a1f;
-const skiGeo = () => new THREE.BoxGeometry(0.11, 0.025, 1.8, 1, 1, 24);
-const skis = [-1, 1].map(() => mesh(skiGeo(), 0x14202c)), base = skiGeo().attributes.position.array;
+const skiGeo = () => new THREE.BoxGeometry(0.2, 0.065, 1.85, 1, 1, 32);
+const skis = [-1, 1].map(() => mesh(skiGeo(), 0x19c3b1)), base = skiGeo().attributes.position.array;
+skis.forEach(ski => {
+  const add = (w, h, d, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(0, y, z); m.castShadow = true; ski.add(m); };
+  add(0.05, 0.008, 0.95, 0.037, 0, 0xffffff);      // centre stripe
+  add(0.15, 0.03, 0.5, 0.047, 0.03, 0x171a1f);     // binding plate
+  add(0.12, 0.07, 0.11, 0.09, -0.15, 0xff3d7f);    // toe piece
+  add(0.13, 0.1, 0.13, 0.105, 0.2, 0xff3d7f);      // heel piece
+});
 const bone = (r0, r1, c) => mesh(new THREE.CylinderGeometry(r1, r0, 1, 12), c), ball = (r, c) => mesh(new THREE.SphereGeometry(r, 14, 10), c);
 const side2 = f => [f(), f()];
 const shin = side2(() => bone(0.075, 0.095, PANTS)), thigh = side2(() => bone(0.095, 0.12, PANTS)), knees = side2(() => ball(0.095, PANTS)), boots = side2(() => mesh(new THREE.BoxGeometry(0.13, 0.16, 0.3), BLACK));
@@ -61,7 +68,7 @@ function pose(s, inp, dt) {
   const inv = rider.quaternion.clone().invert();
   const push = V(...(s.felt || [0, 9.8, 0])).applyQuaternion(inv).multiplyScalar(-1).add(V(0, 9.81, 0).applyQuaternion(inv)).clampLength(0, 30);
   const L = 1 - 0.38 * s.crouch, c = s.crouch, air = s.grounded ? 0 : Math.min(1, s.air * 3), load = Math.min(3, s.load || 0);
-  flex += ((s.grounded ? (load - 0.4) * 0.05 : -0.015) - flex) * Math.min(1, dt * 14);
+  flex += ((s.grounded ? (load - 0.4) * 0.11 : -0.035) - flex) * Math.min(1, dt * 14);
   const squat = Math.min(0.2, Math.max(0, load - 1) * 0.12);
   const hipT = V(-inp.lean * 0.12, -0.12 - 0.14 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
   const hip = follow(sp.hip, hipT, push.clone().multiplyScalar(0.5), dt);
@@ -79,7 +86,12 @@ function pose(s, inp, dt) {
     stretch(shin[i], foot, knee); stretch(thigh[i], knee, top); knees[i].position.copy(knee); boots[i].position.copy(foot).add(V(0, -0.03, -0.02));
     skis[i].position.set(foot.x, foot.y - 0.11, 0); skis[i].rotation.set(0, 0, -inp.lean * 0.12);
     const a = skis[i].geometry.attributes.position;
-    for (let v = 0; v < a.count; v++) { const z = base[v * 3 + 2] / 0.9; a.array[v * 3 + 1] = base[v * 3 + 1] + flex * z * z * 2 + (z < -0.8 ? (-z - 0.8) * 0.5 : 0) + (z > 0.88 ? (z - 0.88) * 0.4 : 0); }
+    for (let v = 0; v < a.count; v++) {
+      const z = base[v * 3 + 2], n = z / 0.92, curl = z < -0.7 ? (-z - 0.7) ** 1.5 * 1.8 : z > 0.78 ? (z - 0.78) ** 1.5 * 1.4 : 0;
+      const end = Math.abs(n) > 0.9 ? 1 - (Math.abs(n) - 0.9) * 4 : 1; // rounded tip and tail
+      a.array[v * 3] = base[v * 3] * (0.78 + 0.34 * n * n) * end; // sidecut: narrow waist, wide ends
+      a.array[v * 3 + 1] = base[v * 3 + 1] + flex * n * n * 2 + curl;
+    }
     a.needsUpdate = true;
     const sh = chest.clone().add(turn(V(side * 0.25, 0.09, 0)));
     const out = Math.min(0.25, Math.abs(s.twistV) * 0.035), tuck = c * (1 - air);
