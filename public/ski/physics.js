@@ -1,0 +1,110 @@
+// Skier physics: one rigid body on two edged, flexing skis. No animations: every motion comes from forces.
+// Units m, kg, s. +Y up, the slope falls toward -Z. Body axes: x right, y up, forward = -z.
+// Inspired by the feel of Jibbers (Off-Balance Interactive). Independent code.
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const len = a => Math.hypot(a[0], a[1], a[2]);
+export const norm = a => mul(a, 1 / (len(a) || 1));
+export const rot = (q, v) => { const u = [q[0], q[1], q[2]], t = mul(cross(u, v), 2); return add(add(v, mul(t, q[3])), cross(u, t)); };
+const inv = q => [-q[0], -q[1], -q[2], q[3]];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---- terrain: 16 degree slope with one kicker (lip at z = -60) and a clean landing ----
+const GRADE = Math.tan(16 * Math.PI / 180);
+export function height(x, z) {
+  const d = -z; let h = z * GRADE;
+  if (d > 46 && d <= 60 && Math.abs(x) < 5) h += 2.0 * ((d - 46) / 14) ** 2 * clamp(5 - Math.abs(x), 0, 1);
+  return h;
+}
+export const normal = (x, z) => norm([height(x - 0.1, z) - height(x + 0.1, z), 0.2, height(x, z - 0.1) - height(x, z + 0.1)]);
+
+const MASS = 80, G = 9.81, LEG = 1.0, SIDECUT = 16;
+const POINTS = [-0.85, -0.45, 0, 0.45, 0.85]; // along each ski, negative = tip
+const FLEX = [0.55, 0.85, 1.2, 0.85, 0.55];   // tips and tails are softer than underfoot
+
+export function createSkier() {
+  const s = { p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], L: [0, 0, 0], w: [0, 0, 0], crouch: 0, air: 0, spin: 0, flip: 0, crashed: false, grounded: true, assist: 0.8 };
+  reset(s); return s;
+}
+export function reset(s) {
+  const a = -Math.atan(GRADE) / 2; // pitched to match the slope
+  s.q = [Math.sin(a), 0, 0, Math.cos(a)];
+  s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
+  s.v = [0, 0, -2]; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
+}
+
+/** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
+export function step(s, input, dt) {
+  const i = { lean: 0, fore: 0, twist: 0, crouch: 0, brake: 0, ...input };
+  if (s.crashed) Object.assign(i, { lean: 0, fore: 0, twist: 0, crouch: 1, brake: 0 });
+  // legs: fold at a moderate rate, extend fast (a quick release is a pop)
+  const before = s.crouch;
+  s.crouch += clamp(i.crouch - s.crouch, -4.5 * dt, 2.2 * dt);
+  const legLen = LEG - 0.38 * s.crouch, legRate = -(s.crouch - before) * 0.38 / dt;
+
+  const q = s.q, right = rot(q, [1, 0, 0]), up = rot(q, [0, 1, 0]), fwd = rot(q, [0, 0, -1]);
+  const n = normal(s.p[0], s.p[2]);
+  let F = [0, -MASS * G, 0], T = [0, 0, 0], load = 0, deepest = 0;
+  // edge angle: how far the body is rolled relative to the snow
+  const edge = Math.asin(clamp(dot(right, n) * -1, -0.95, 0.95));
+
+  for (const side of [-1, 1]) POINTS.forEach((z, k) => {
+    const r = rot(q, [side * 0.17, -legLen, z]), P = add(s.p, r), gn = normal(P[0], P[2]);
+    const depth = (height(P[0], P[2]) - P[1]) * gn[1];
+    if (depth <= 0) return;
+    const vp = add(add(s.v, cross(s.w, r)), mul(up, -legRate)), vn = dot(vp, gn);
+    const N = Math.max(0, (9000 * depth - 850 * vn) * FLEX[k]);
+    if (!N) return;
+    deepest = Math.max(deepest, depth);
+    // ski direction on the snow; an edged, flexed ski bends into an arc, which is what carves
+    let along = norm(sub(fwd, mul(gn, dot(fwd, gn))));
+    const bend = clamp(-z * Math.sin(edge) / (SIDECUT * Math.max(0.35, Math.cos(edge))) - (side * i.brake * 0.45 * -Math.sign(z || 1)) * 0, -0.4, 0.4);
+    const across0 = norm(cross(along, gn));
+    along = norm(add(along, mul(across0, bend)));
+    const across = norm(cross(along, gn));
+    const vAlong = dot(vp, along), vAcross = dot(vp, across);
+    const grip = 0.35 + 1.5 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) + i.brake * 0.25;
+    const lat = -clamp(vAcross * 2600 * FLEX[k], -grip * N, grip * N);
+    const glide = -(0.035 + i.brake * 0.3) * N * clamp(vAlong * 4, -1, 1);
+    const force = add(mul(gn, N), add(mul(across, lat), mul(along, glide)));
+    F = add(F, force); T = add(T, cross(r, force)); load += N;
+  });
+
+  F = add(F, mul(s.v, -0.5 * 1.2 * (0.55 - 0.3 * s.crouch) * len(s.v))); // air drag, less when tucked
+  const was = s.grounded; s.grounded = load > 40;
+  if (s.grounded && !s.crashed) {
+    // Muscles: hold the stance the player asks for. They can only push while the skis are loaded.
+    const tn = norm(add(n, add(mul(norm(cross(fwd, n)), i.lean * 0.75), mul(norm(sub(fwd, mul(n, dot(fwd, n)))), i.fore * 0.18))));
+    const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
+    const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
+    T = add(T, mul(snowTilt, -s.assist)); // balance help: absorb part of the tipping torque from the snow
+    T = add(T, mul(sub(mul(err, 900), mul(tilt, 170)), str));
+    T = add(T, mul(up, str * (-i.twist * 170 - dot(s.w, up) * 25))); // twist against the snow to steer and wind up spins
+  }
+
+  const I = [12 - 5 * s.crouch, 3.2 - 0.8 * s.crouch + 1.2, 11 - 4.5 * s.crouch]; // tucking lowers inertia
+  if (!s.grounded && !s.crashed) { // in the air only small body movements: they cannot create much rotation
+    T = add(T, add(mul(right, -i.fore * 28), mul(up, -i.twist * 16)));
+    T = add(T, mul(fwd, i.lean * 14));
+  }
+  s.v = add(s.v, mul(F, dt / MASS)); s.p = add(s.p, mul(s.v, dt));
+  s.L = add(s.L, mul(T, dt));
+  if (s.grounded) s.L = mul(s.L, 1 - 0.6 * dt);
+  const lb = rot(inv(s.q), s.L); s.w = rot(s.q, [lb[0] / I[0], lb[1] / I[1], lb[2] / I[2]]); // spin speed = momentum / inertia
+  const [wx, wy, wz] = s.w, [x, y, z, w] = s.q, h = dt / 2;
+  const nq = [x + h * (wx * w + wy * z - wz * y), y + h * (wy * w + wz * x - wx * z), z + h * (wz * w + wx * y - wy * x), w - h * (wx * x + wy * y + wz * z)];
+  const m = Math.hypot(...nq); s.q = nq.map(c => c / m);
+
+  if (!s.grounded) { if (was) { s.air = 0; s.spin = 0; s.flip = 0; } s.air += dt; s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
+
+  // crash: head or hips hit the snow, or the legs bottom out on a hard landing
+  for (const local of [[0, 0.75, 0], [0, -0.1, 0]]) {
+    const P = add(s.p, rot(s.q, local)), d = height(P[0], P[2]) + 0.15 - P[1];
+    if (d > 0) { s.crashed = true; s.p[1] += d; s.v = mul(s.v, 1 - 2.5 * dt); if (s.v[1] < 0) s.v[1] = 0; s.L = mul(s.L, 1 - 4 * dt); }
+  }
+  if (deepest > 0.45) s.crashed = true;
+}
+export const speed = s => len(s.v);
