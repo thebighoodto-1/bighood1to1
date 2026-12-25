@@ -12,12 +12,48 @@ export const rot = (q, v) => { const u = [q[0], q[1], q[2]], t = mul(cross(u, v)
 const inv = q => [-q[0], -q[1], -q[2], q[3]];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// ---- terrain: 16 degree slope with one kicker (lip at z = -60) and a clean landing ----
+// ---- terrain: 22 degree park run. Rails, boxes and tubes up top, then a line of four tabletop jumps ----
 const GRADE = Math.tan(22 * Math.PI / 180);
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+// d = distance down the hill. top = height above the snow, half = half width the skis can stand on
+export const FEATURES = [
+  { type: 'box', x: -5, d: 28, len: 22, half: 0.45, top: 0.45 },
+  { type: 'rail', x: 0, d: 28, len: 26, half: 0.29, top: 0.45 },
+  { type: 'tube', x: 5, d: 28, len: 22, half: 0.42, top: 0.55 },
+  { type: 'rail', x: -5, d: 80, len: 30, half: 0.29, top: 0.5 },
+  { type: 'tube', x: 0, d: 80, len: 24, half: 0.42, top: 0.55 },
+  { type: 'box', x: 5, d: 80, len: 28, half: 0.45, top: 0.45 },
+];
+export const JUMPS = [ // lip position, takeoff length and height, deck to the knuckle, landing length
+  { d: 150, run: 11, h: 1.6, deck: 8, land: 22 },
+  { d: 225, run: 12, h: 2.0, deck: 10, land: 24 },
+  { d: 305, run: 13, h: 2.5, deck: 12, land: 26 },
+  { d: 390, run: 14, h: 3.0, deck: 14, land: 28 },
+];
 export function height(x, z) {
   const d = -z; let h = z * GRADE;
-  if (d > 46 && d <= 60 && Math.abs(x) < 5) h += 3.0 * ((d - 46) / 14) ** 2 * clamp(5 - Math.abs(x), 0, 1);
+  for (const j of JUMPS) {
+    const a = d - j.d; if (a < -j.run || a > j.deck + j.land) continue;
+    const side = smooth((8 - Math.abs(x)) / 2.5), deck = j.h * 0.55;
+    const up = a <= 0 ? j.h * ((a + j.run) / j.run) ** 2 : a < 1.2 ? j.h + (deck - j.h) * smooth(a / 1.2) : a < j.deck ? deck : deck * (1 - smooth((a - j.deck) / j.land));
+    h += up * side;
+  }
+  for (const f of FEATURES) { // snow ride-on in front of each feature, flattening out level with its top
+    const a = d - f.d; if (a > 0.3 || a < -8 || Math.abs(x - f.x) > 1.6) continue;
+    h += f.top * smooth((a + 8) / 8) * smooth((1.6 - Math.abs(x - f.x)) / 0.7);
+  }
   return h;
+}
+// what a point at height y stands on: snow, or a feature it is on top of (never snagged from the side)
+export function surface(x, z, y) {
+  const d = -z, snow = height(x, z);
+  for (const f of FEATURES) {
+    const off = x - f.x;
+    if (d <= f.d || d > f.d + f.len || Math.abs(off) > f.half) continue;
+    const top = z * GRADE + f.top - (f.type === 'tube' ? off * off / 0.9 : 0);
+    if (top > snow && y > top - 0.3) return { h: top, f, off };
+  }
+  return { h: snow, f: null, off: 0 };
 }
 export const normal = (x, z) => norm([height(x - 0.1, z) - height(x + 0.1, z), 0.2, height(x, z - 0.1) - height(x, z + 0.1)]);
 
@@ -35,7 +71,7 @@ export function reset(s) {
   s.q = [Math.sin(a), 0, 0, Math.cos(a)];
   s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
   s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0;
+  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -66,7 +102,8 @@ export function step(s, input, dt) {
 
   const q = s.q, right = rot(q, [1, 0, 0]), up = rot(q, [0, 1, 0]), fwd = rot(q, [0, 0, -1]);
   const n = normal(s.p[0], s.p[2]);
-  if (i.fore < -0.5 && Math.abs(i.lean) > 0.4) i.brake = 1;
+  if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
+  let rail = null;
   const butter = i.brake ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
   let F = [0, -MASS * G, 0], T = [0, 0, 0], load = 0, deepest = 0, skid = 0;
   if (!i.brake) s.stopSide = 0; else if (!s.stopSide) s.stopSide = Math.sign(i.lean) || 1;
@@ -74,17 +111,20 @@ export function step(s, input, dt) {
   const edge = Math.asin(clamp(dot(right, n) * -1, -0.95, 0.95));
 
   // each leg finds its own ground: in a turn the inside knee folds and the outside leg reaches
-  const gap = [-1, 1].map(side => { const P = add(s.p, mul(right, side * 0.19)); return (P[1] - height(P[0], P[2])) * n[1] / Math.max(0.35, dot(up, n)); });
+  const gap = [-1, 1].map(side => { const P = add(s.p, mul(right, side * 0.19)); return (P[1] - surface(P[0], P[2], P[1] - legLen + 0.2).h) * n[1] / Math.max(0.35, dot(up, n)); });
   const mean = (gap[0] + gap[1]) / 2;
   s.legs = s.legs.map((o, k) => { const want = s.grounded && !s.crashed ? clamp(gap[k] - mean, -0.34, 0.34) : 0; return o + clamp(want - o, -5 * dt, 5 * dt); });
   s.touch = [false, false];
   for (const side of [-1, 1]) POINTS.forEach((z, k) => {
-    const r = rot(q, [side * 0.19, -legLen - s.legs[(side + 1) / 2], z]), P = add(s.p, r), gn = normal(P[0], P[2]);
-    const depth = (height(P[0], P[2]) - P[1]) * gn[1];
+    const r = rot(q, [side * 0.19, -legLen - s.legs[(side + 1) / 2], z]), P = add(s.p, r), under = surface(P[0], P[2], P[1]);
+    let gn = under.f ? [0, Math.cos(Math.atan(GRADE)), -Math.sin(Math.atan(GRADE))] : normal(P[0], P[2]);
+    if (under.f?.type === 'tube') gn = norm(add(gn, [under.off * 0.5, 0, 0])); // round: off centre slides you off
+    const depth = (under.h - P[1]) * gn[1];
     if (depth <= 0) return;
     const vp = add(add(s.v, cross(s.w, r)), mul(up, -legRate)), vn = dot(vp, gn);
     const N = Math.max(0, (9000 * depth - 850 * vn) * FLEX[k] * clamp(1 - i.fore * z * 0.45, 0.5, 1.5));
     if (!N) return;
+    if (under.f) rail = under.f;
     deepest = Math.max(deepest, depth); s.touch[(side + 1) / 2] = true;
     // ski direction on the snow; an edged, flexed ski bends into an arc, which is what carves
     let along = norm(sub(fwd, mul(gn, dot(fwd, gn))));
@@ -94,7 +134,7 @@ export function step(s, input, dt) {
     const across = norm(cross(along, gn));
     const vAlong = dot(vp, along), vAcross = dot(vp, across);
     skid += Math.abs(vAcross) * N;
-    const grip = i.brake ? 0.56 : (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
+    const grip = under.f ? 0.04 : i.brake ? 0.56 : (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
     const lat = -clamp(vAcross * 2600 * FLEX[k], -grip * N, grip * N);
     const glide = -(0.012 + i.brake * 0.03) * N * clamp(vAlong * 4, -1, 1);
     const force = add(mul(gn, N), add(mul(across, lat), mul(along, glide)));
@@ -103,6 +143,10 @@ export function step(s, input, dt) {
 
   F = add(F, mul(s.v, -0.5 * 1.2 * (0.34 - 0.2 * s.crouch) * len(s.v))); // air drag, less when tucked
   const was = s.grounded; s.grounded = load > 40;
+  s.rail = s.grounded ? rail : null;
+  if (s.rail) { // a very slight pull toward the middle. Position only: the rotation is all yours
+    F[0] += clamp((s.rail.x - s.p[0]) * 220 - s.v[0] * 70, -130, 130);
+  } else if (s.grounded && len(s.v) > 18) F = add(F, mul(norm(s.v), -MASS * (len(s.v) - 18))); // park speed check keeps every jump reachable
   const snowTorque = T.slice();
   if (s.grounded && !s.crashed) {
     // Muscles: hold the stance the player asks for. They can only push while the skis are loaded.
@@ -118,15 +162,16 @@ export function step(s, input, dt) {
     // roll from edge to edge at a human pace: snapping across would fling the body off the snow
     const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -0.95, 0.95);
     s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -1.8 * dt, 1.8 * dt);
-    const tn = i.brake && moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5))))
+    if (s.rail) s.bank = 0;
+    const tn = s.rail ? n : i.brake && moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5))))
       : norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18))));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
     T = add(T, mul(snowTilt, -s.assist)); // balance help: absorb part of the tipping torque from the snow
     T = add(T, mul(sub(mul(err, 1500), mul(tilt, 250)), str * (1 + s.absorb)));
     // legs steer: they overpower the snow's twisting force and hold the turn rate that was asked for
-    let rate = turn - i.twist * butter * 3;
-    if (moving > 2) {
+    let rate = s.rail ? -i.lean * 4 : turn - i.twist * butter * 3; // on a feature A/D swivels the skis
+    if (moving > 2 && !s.rail) {
       const v = norm(flat), off = Math.atan2(dot(cross(ahead, v), n), dot(ahead, v)); // turn needed to point along travel
       if (i.brake) rate = clamp(wrap(off - s.stopSide * 1.3) * 4, -3, 3); // swing the skis across the hill
       else {
@@ -163,7 +208,7 @@ export function step(s, input, dt) {
     s.impact = hit; s.absorb = clamp(hit / 7, 0, 1); s.landing = 0.5; s.air = 0.001;
     const flat = sub(s.v, mul(n, dot(s.v, n))), head = sub(fwd, mul(n, dot(fwd, n)));
     const c = Math.abs(dot(norm(flat), norm(head)));
-    if (len(flat) > 8 && c < 0.3) s.crashed = true; // close to fully sideways: the edges catch
+    if (!s.rail && len(flat) > 8 && c < 0.3) s.crashed = true; // close to fully sideways: the edges catch
     else s.L = mul(s.L, 0.45); // the snow takes most of the leftover rotation
   }
   if (!s.grounded) { if (was) { s.air = 0; s.spin = 0; s.flip = 0; } const air0 = s.air; s.air += dt;
@@ -172,7 +217,7 @@ export function step(s, input, dt) {
 
   // crash: head or hips hit the snow, or the legs bottom out on a hard landing
   for (const local of [[0, 0.75, 0], [0, -0.1, 0]]) {
-    const P = add(s.p, rot(s.q, local)), d = height(P[0], P[2]) + 0.15 - P[1];
+    const P = add(s.p, rot(s.q, local)), d = surface(P[0], P[2], P[1]).h + 0.15 - P[1];
     if (d > 0) { s.crashed = true; s.p[1] += d; s.v = mul(s.v, 1 - 2.5 * dt); if (s.v[1] < 0) s.v[1] = 0; s.L = mul(s.L, 1 - 4 * dt); }
   }
   if (deepest > 0.45) s.crashed = true;

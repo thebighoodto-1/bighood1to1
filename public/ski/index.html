@@ -4,7 +4,7 @@
 .p{position:fixed;left:12px;color:#fff;text-shadow:0 1px 3px #000a;font-size:13px;line-height:1.5}#hud{top:10px}#help{bottom:10px}input{vertical-align:middle}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script></head><body>
 <div class="p" id="hud"></div>
-<div class="p" id="help"><b>WASD</b> legs: A/D steer · W/S nose or tail press · S + A/D stop<br>
+<div class="p" id="help"><b>WASD</b> legs: A/D steer · W/S nose or tail press · S + A/D stop · on rails A/D swivel<br>
 <b>Arrows</b> arms · <b>Space</b> hold and release to pop · <b>Shift</b> tuck · <b>Q/E</b> grab (W nose, S tail) · <b>2</b> set marker · <b>R</b> respawn<br>
 <b>Spin:</b> wind the arrows one way, then hit the other arrow or A/D that way at the lip · <b>Flip:</b> S then W (front) or W then S (back) · <b>Cork:</b> do both<br>
 Gamepad: left stick legs, right stick arms, RT pop, LT tuck, LB/RB grab, Start respawn<br>
@@ -12,7 +12,7 @@ Balance help <input id="assist" type="range" min="0" max="1" step="0.05" value="
 Physics inspired by <a style="color:#fff" href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive. Independent project, not affiliated.</div>
 <script type="module">
 import * as THREE from 'three';
-import * as P from './physics.js?v=5';
+import * as P from './physics.js?v=6';
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4); scene.fog = new THREE.Fog(0xa9c4e4, 80, 400);
 const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1000);
 const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; document.body.appendChild(ren.domElement);
@@ -22,11 +22,35 @@ Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, f
 
 const ground = new THREE.PlaneGeometry(120, 500, 480, 2000); ground.rotateX(-Math.PI / 2); ground.translate(0, 0, -210);
 const gp = ground.attributes.position, col = [];
-for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, P.height(x, z)); const c = (Math.abs(z + 53) < 7 && Math.abs(x) < 4) ? 0.82 : (Math.floor(-z / 10) % 2 ? 0.93 : 0.9); col.push(c * 0.97, c * 0.99, c); }
+for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, P.height(x, z)); const kick = P.JUMPS.some(j => -z > j.d - j.run && -z <= j.d && Math.abs(x) < 4.5); const c = kick ? 0.84 : (Math.floor(-z / 10) % 2 ? 0.93 : 0.9); const g = Math.tan(22 * Math.PI / 180), dx = (P.height(x + 0.3, z) - P.height(x - 0.3, z)) / 0.6, dz = (P.height(x, z + 0.3) - P.height(x, z - 0.3)) / 0.6 - g;
+  const lit = Math.max(0.68, Math.min(1.08, 1 + dx * 0.45 - dz * 0.7)), blue = (1 - Math.min(1, lit)) * 0.35; // baked shade so the shapes read
+  col.push(c * lit * (0.97 - blue), c * lit * (0.99 - blue * 0.5), c * Math.min(1, lit + blue * 0.4)); }
 ground.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ground.computeVertexNormals();
 const snow = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })); snow.receiveShadow = true; scene.add(snow);
 const poleMat = new THREE.MeshStandardMaterial({ color: 0xd8432f });
 for (let z = -10; z > -450; z -= 12) for (const x of [-12, 12]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2), poleMat); m.position.set(x, P.height(x, z) + 1, z); m.castShadow = true; scene.add(m); }
+
+// park features, pitched with the hill
+const SLOPE = 22 * Math.PI / 180;
+const prop = (geo, color, x, d, lift, metal = 0.2) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: metal })); m.position.set(x, P.height(60, -d) + lift, -d); m.rotation.x = -SLOPE; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+for (const f of P.FEATURES) {
+  const mid = f.d + f.len / 2, L = f.len / Math.cos(SLOPE);
+  if (f.type === 'tube') { prop(new THREE.CylinderGeometry(0.45, 0.45, L, 24).rotateX(Math.PI / 2), 0x14161a, f.x, mid, f.top - 0.46, 0.4); }
+  else if (f.type === 'rail') {
+    prop(new THREE.BoxGeometry(0.34, 0.07, L), 0x4a2f27, f.x, mid, f.top - 0.04, 0.7);
+    for (const s2 of [-1, 1]) prop(new THREE.BoxGeometry(0.03, 0.09, L), 0xf2f5f8, f.x + s2 * 0.17, mid, f.top - 0.09);
+  } else {
+    prop(new THREE.BoxGeometry(f.half * 2, f.top, L), 0x1f4fa8, f.x, mid, f.top / 2 - 0.02);
+    prop(new THREE.BoxGeometry(f.half * 2 - 0.08, 0.02, L), 0x2b2f36, f.x, mid, f.top - 0.008, 0.5);
+  }
+  if (f.type !== 'box') for (let d = f.d + 1; d <= f.d + f.len - 1; d += 6) prop(new THREE.BoxGeometry(0.12, f.top, 0.12), 0x2c4a86, f.x, d, f.top / 2 - 0.1);
+}
+for (const j of P.JUMPS) for (const x of [-4.2, 4.2]) { // yellow flags on the lip, as in the park
+  const y = P.height(x, -j.d);
+  if (x < 0) { const lip = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.03, 0.18), new THREE.MeshStandardMaterial({ color: 0x2b6fd6 })); lip.position.set(0, P.height(0, -j.d + 0.3) + 0.04, -j.d + 0.3); lip.rotation.x = -Math.atan(Math.tan(SLOPE) - 2 * j.h / j.run); scene.add(lip); } // painted lip line
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6), new THREE.MeshStandardMaterial({ color: 0x8fb4d8 })); pole.position.set(x, y + 0.8, -j.d); scene.add(pole);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.02), new THREE.MeshStandardMaterial({ color: 0xffd21f })); flag.position.set(x + 0.28, y + 1.42, -j.d); scene.add(flag);
+}
 
 // Rider: jointed figure. Hips, chest, head and hands hang on springs, so they lag, absorb and swing with the forces.
 const rider = new THREE.Group(); scene.add(rider);
@@ -150,7 +174,7 @@ function snowFx(dt, impact) {
   const speed = P.speed(s), r = () => Math.random() - 0.5;
   [-1, 1].forEach((side, i) => {
     const q = rider.quaternion, at = z => { const p = V(side * 0.19, 0, z).applyQuaternion(q).add(rider.position); p.y = P.height(p.x, p.z) + 0.04; return p; };
-    if (!s.grounded) { prev[i] = null; return; }
+    if (!s.grounded || s.rail) { prev[i] = null; return; }
     const mid = at(0); if (prev[i] && prev[i].distanceToSquared(mid) > 0.09) { tPos.set([...prev[i].toArray(), ...mid.toArray()], seg * 6); seg = (seg + 1) % N_T; tGeo.attributes.position.needsUpdate = true; prev[i] = mid; }
     prev[i] ||= mid;
     emit += dt * Math.min(350, s.skid * 90 + Math.max(0, speed - 6) * 3);
@@ -176,7 +200,7 @@ ren.setAnimationLoop(now => {
   cam.position.lerp(want, Math.min(1, dt * 6)); look.copy(p).addScaledVector(heading, 3); cam.lookAt(look);
   sun.target.position.copy(p); sun.position.copy(p).add(V(14, 25, 10));
   if (!s.grounded) best = Math.max(best, s.air);
-  hud.innerHTML = `v5 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
+  hud.innerHTML = `v6 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
   ren.render(scene, cam);
 });
 </script></body></html>
