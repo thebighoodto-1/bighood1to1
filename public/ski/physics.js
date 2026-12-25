@@ -94,9 +94,9 @@ export function step(s, input, dt) {
     const across = norm(cross(along, gn));
     const vAlong = dot(vp, along), vAcross = dot(vp, across);
     skid += Math.abs(vAcross) * N;
-    const grip = i.brake ? 0.75 : (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
+    const grip = i.brake ? 0.56 : (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
     const lat = -clamp(vAcross * 2600 * FLEX[k], -grip * N, grip * N);
-    const glide = -(0.012 + i.brake * 0.08) * N * clamp(vAlong * 4, -1, 1);
+    const glide = -(0.012 + i.brake * 0.03) * N * clamp(vAlong * 4, -1, 1);
     const force = add(mul(gn, N), add(mul(across, lat), mul(along, glide)));
     F = add(F, force); T = add(T, cross(r, force)); load += N;
   });
@@ -111,7 +111,7 @@ export function step(s, input, dt) {
     const turn = -clamp(i.lean * 1.35, -1, 1) * Math.min(moving / 6, 20 / Math.max(moving, 1));
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));
     // lean as far as this turn needs; in a stop, lean back against the skid
-    const tn = i.brake && moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.66 * Math.min(1, moving / 5))))
+    const tn = i.brake && moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5))))
       : norm(add(n, add(mul(side, Math.tan(clamp(Math.atan(-turn * moving / G) + i.lean * 0.12, -1.05, 1.05))), mul(ahead, i.fore * 0.18))));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
@@ -121,7 +121,7 @@ export function step(s, input, dt) {
     let rate = turn - i.twist * butter * 3;
     if (moving > 2) {
       const v = norm(flat), off = Math.atan2(dot(cross(ahead, v), n), dot(ahead, v)); // turn needed to point along travel
-      if (i.brake) rate = clamp(wrap(off - s.stopSide * 1.4) * 9, -7, 7); // swing the skis across the hill
+      if (i.brake) rate = clamp(wrap(off - s.stopSide * 1.3) * 4, -3, 3); // swing the skis across the hill
       else {
         const near = Math.abs(off) > Math.PI / 2 ? wrap(off - Math.PI) : off; // forwards or switch, whichever is closer
         // snow dragging on a slightly sideways ski swings it back into line
