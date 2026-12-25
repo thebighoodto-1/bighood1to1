@@ -35,7 +35,7 @@ export function reset(s) {
   s.q = [Math.sin(a), 0, 0, Math.cos(a)];
   s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
   s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0;
+  s.legs = [0, 0]; s.touch = [true, true]; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -73,14 +73,19 @@ export function step(s, input, dt) {
   // edge angle: how far the body is rolled relative to the snow
   const edge = Math.asin(clamp(dot(right, n) * -1, -0.95, 0.95));
 
+  // each leg finds its own ground: in a turn the inside knee folds and the outside leg reaches
+  const gap = [-1, 1].map(side => { const P = add(s.p, mul(right, side * 0.19)); return (P[1] - height(P[0], P[2])) * n[1] / Math.max(0.35, dot(up, n)); });
+  const mean = (gap[0] + gap[1]) / 2;
+  s.legs = s.legs.map((o, k) => { const want = s.grounded && !s.crashed ? clamp(gap[k] - mean, -0.34, 0.34) : 0; return o + clamp(want - o, -5 * dt, 5 * dt); });
+  s.touch = [false, false];
   for (const side of [-1, 1]) POINTS.forEach((z, k) => {
-    const r = rot(q, [side * 0.17, -legLen, z]), P = add(s.p, r), gn = normal(P[0], P[2]);
+    const r = rot(q, [side * 0.19, -legLen - s.legs[(side + 1) / 2], z]), P = add(s.p, r), gn = normal(P[0], P[2]);
     const depth = (height(P[0], P[2]) - P[1]) * gn[1];
     if (depth <= 0) return;
     const vp = add(add(s.v, cross(s.w, r)), mul(up, -legRate)), vn = dot(vp, gn);
     const N = Math.max(0, (9000 * depth - 850 * vn) * FLEX[k] * clamp(1 - i.fore * z * 0.45, 0.5, 1.5));
     if (!N) return;
-    deepest = Math.max(deepest, depth);
+    deepest = Math.max(deepest, depth); s.touch[(side + 1) / 2] = true;
     // ski direction on the snow; an edged, flexed ski bends into an arc, which is what carves
     let along = norm(sub(fwd, mul(gn, dot(fwd, gn))));
     const bend = clamp(-z * Math.sin(edge) / (SIDECUT * Math.max(0.35, Math.cos(edge))) - (side * i.brake * 0.45 * -Math.sign(z || 1)) * 0, -0.4, 0.4);

@@ -82,12 +82,12 @@ function pose(s, inp, dt) {
     // each leg reaches for the snow on its own ski
     const probe = V(side * 0.18, -L, 0).applyQuaternion(rider.quaternion).add(rider.position);
     const lift = s.grounded ? Math.max(-0.08, Math.min(0.2, P.height(probe.x, probe.z) - probe.y)) : 0.1 * c + 0.04 * Math.sin(performance.now() / 180 + i * 2);
-    const foot = V(side * (0.18 + 0.05 * Math.abs(inp.lean)), -L + 0.1 + lift, side * inp.lean * 0.06);
+    const foot = V(side * 0.19, -L - s.legs[i] + 0.11, side * inp.lean * 0.05);
     const top = hip.clone().add(V(side * 0.12, 0, 0)), knee = joint(foot, top, 0.48, 0.48, V(side * 0.15 + inp.lean * 0.35, 0, -1));
     stretch(shin[i], foot, knee); stretch(thigh[i], knee, top); knees[i].position.copy(knee); boots[i].position.copy(foot).add(V(0, -0.03, -0.02));
     skis[i].position.set(foot.x, foot.y - 0.11, 0); const shifty = !s.grounded && inp.lean * inp.twist < -0.1 ? -inp.lean * 0.9 : 0;
     shift += (shifty - shift) * Math.min(1, dt * 8);
-    skis[i].rotation.set(0, shift, -inp.lean * 0.12);
+    skis[i].rotation.set(0, shift, 0);
     const a = skis[i].geometry.attributes.position;
     for (let v = 0; v < a.count; v++) {
       const z = base[v * 3 + 2], n = z / 0.92, curl = z < -0.7 ? (-z - 0.7) ** 1.5 * 1.8 : z > 0.78 ? (z - 0.78) ** 1.5 * 1.4 : 0;
