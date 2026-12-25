@@ -131,8 +131,8 @@ export function step(s, input, dt) {
     T = add(T, mul(up, -dot(snowTorque, up) * 0.9 + clamp((rate - dot(s.w, up)) * 500, -900, 900) * Math.min(1, str)));
   }
 
-  const small = s.grounded ? s.crouch : Math.max(s.crouch, i.tuck, i.grab * 0.7);
-  const I = [12 - 5 * small, 3.2 - 0.8 * small + 1.2, 11 - 4.5 * small]; // tucking lowers inertia
+  const small = s.grounded ? s.crouch : Math.max(s.crouch, i.tuck, i.grab * 0.85);
+  const I = [12 - 6 * small, 4.4 - 1.7 * small, 11 - 5.5 * small]; // tucking lowers inertia
   if (!s.grounded && !s.crashed) { // in the air only small body movements: they cannot create much rotation
     T = add(T, add(mul(right, -i.flipIn * 24 - i.fore * 26), [0, -i.twist * 6 - i.lean * 7, 0]));
         if (!s.flipping && !i.flipIn && !i.fore) { // without a thrown flip the rider naturally keeps feet under them
