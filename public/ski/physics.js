@@ -107,10 +107,10 @@ export function step(s, input, dt) {
   if (s.grounded && !s.crashed) {
     // Muscles: hold the stance the player asks for. They can only push while the skis are loaded.
     const flat = sub(s.v, mul(n, dot(s.v, n))), moving = len(flat);
-    // skiing backwards (switch) flips A/D; the margin stops it flickering when sideways
+    // which way the skis point, for leaning (switch); the margin stops it flickering when sideways
     const facing = moving > 2 ? dot(norm(flat), norm(sub(fwd, mul(n, dot(fwd, n))))) : 0;
     if (facing < -0.3) s.dir = -1; else if (facing > 0.3) s.dir = 1;
-    const steer = i.lean * s.dir;
+    const steer = i.lean; // screen-relative: A goes left either way
     // how fast the legs are asked to turn the skis (+ = left), limited by speed
     const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 9, 13 / Math.max(moving, 1));
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));

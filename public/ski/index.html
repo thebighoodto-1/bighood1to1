@@ -12,7 +12,7 @@ Balance help <input id="assist" type="range" min="0" max="1" step="0.05" value="
 Physics inspired by <a style="color:#fff" href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive. Independent project, not affiliated.</div>
 <script type="module">
 import * as THREE from 'three';
-import * as P from './physics.js?v=4';
+import * as P from './physics.js?v=5';
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4); scene.fog = new THREE.Fog(0xa9c4e4, 80, 400);
 const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1000);
 const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; document.body.appendChild(ren.domElement);
@@ -74,11 +74,11 @@ function pose(s, inp, dt) {
    air = s.grounded ? 0 : Math.min(1, s.air * 3), load = Math.min(3, s.load || 0);
   flex += ((s.grounded ? (load - 0.4) * 0.11 : -0.035) - flex) * Math.min(1, dt * 14);
   const squat = Math.min(0.2, Math.max(0, load - 1) * 0.12);
-  const hipT = V(-inp.lean * 0.12, -0.12 - 0.14 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
+  const lx = inp.lean * (s.dir || 1); const hipT = V(-lx * 0.12, -0.12 - 0.14 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
   const hip = follow(sp.hip, hipT, push.clone().multiplyScalar(0.5), dt);
   // angulation: the upper body stays more upright than the legs in a carve, and counters the skis
-  const chestT = hip.clone().add(V(inp.lean * 0.16, 0.37 - 0.12 * c - squat * 0.3, -0.09 - 0.17 * c - inp.fore * 0.11 - s.tilt * 0.1));
-  chestT.lerp(hip.clone().add(V(inp.lean * 0.08, 0.1, -0.36 - reach * 0.3)), grabAmt); // fold at the waist
+  const chestT = hip.clone().add(V(lx * 0.16, 0.37 - 0.12 * c - squat * 0.3, -0.09 - 0.17 * c - inp.fore * 0.11 - s.tilt * 0.1));
+  chestT.lerp(hip.clone().add(V(lx * 0.08, 0.1, -0.36 - reach * 0.3)), grabAmt); // fold at the waist
   const chest = follow(sp.chest, chestT, push, dt);
   const head = follow(sp.head, chest.clone().add(V(inp.lean * 0.04, 0.36 - 0.03 * c, -0.05)), push.clone().multiplyScalar(0.6), dt);
   const turn = (v, amount = 1) => v.applyAxisAngle(UP, -s.twist * amount);
@@ -87,7 +87,7 @@ function pose(s, inp, dt) {
     const probe = V(side * 0.18, -L, 0).applyQuaternion(rider.quaternion).add(rider.position);
     const lift = s.grounded ? Math.max(-0.08, Math.min(0.2, P.height(probe.x, probe.z) - probe.y)) : 0.1 * c + 0.04 * Math.sin(performance.now() / 180 + i * 2);
     const foot = V(side * 0.19, -L - s.legs[i] + 0.11, side * inp.lean * 0.05 + reach * grabAmt);
-    const top = hip.clone().add(V(side * 0.12, 0, 0)), knee = joint(foot, top, 0.48, 0.48, V(side * 0.15 + inp.lean * 0.35, 0, -1));
+    const top = hip.clone().add(V(side * 0.12, 0, 0)), knee = joint(foot, top, 0.48, 0.48, V(side * 0.15 + lx * 0.35, 0, -1));
     stretch(shin[i], foot, knee); stretch(thigh[i], knee, top); knees[i].position.copy(knee); boots[i].position.copy(foot).add(V(0, -0.03, -0.02));
     skis[i].position.set(foot.x, foot.y - 0.11, reach * grabAmt); const shifty = !s.grounded && inp.lean * inp.twist < -0.1 ? -inp.lean * 0.9 : 0;
     shift += (shifty - shift) * Math.min(1, dt * 8);
@@ -176,7 +176,7 @@ ren.setAnimationLoop(now => {
   cam.position.lerp(want, Math.min(1, dt * 6)); look.copy(p).addScaledVector(heading, 3); cam.lookAt(look);
   sun.target.position.copy(p); sun.position.copy(p).add(V(14, 25, 10));
   if (!s.grounded) best = Math.max(best, s.air);
-  hud.innerHTML = `v4 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
+  hud.innerHTML = `v5 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
   ren.render(scene, cam);
 });
 </script></body></html>
