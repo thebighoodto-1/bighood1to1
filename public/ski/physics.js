@@ -35,7 +35,7 @@ export function reset(s) {
   s.q = [Math.sin(a), 0, 0, Math.cos(a)];
   s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
   s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0;
+  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -107,15 +107,19 @@ export function step(s, input, dt) {
   if (s.grounded && !s.crashed) {
     // Muscles: hold the stance the player asks for. They can only push while the skis are loaded.
     const flat = sub(s.v, mul(n, dot(s.v, n))), moving = len(flat);
+    // skiing backwards (switch) flips A/D; the margin stops it flickering when sideways
+    const facing = moving > 2 ? dot(norm(flat), norm(sub(fwd, mul(n, dot(fwd, n))))) : 0;
+    if (facing < -0.3) s.dir = -1; else if (facing > 0.3) s.dir = 1;
+    const steer = i.lean * s.dir;
     // how fast the legs are asked to turn the skis (+ = left), limited by speed
-    const turn = -clamp(i.lean, -0.7, 0.7) * Math.min(moving / 9, 13 / Math.max(moving, 1));
+    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 9, 13 / Math.max(moving, 1));
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));
     // lean as far as this turn needs; in a stop, lean back against the skid
     // roll from edge to edge at a human pace: snapping across would fling the body off the snow
-    const bankTo = clamp(Math.atan(-turn * moving / G) + i.lean * 0.12, -0.95, 0.95);
+    const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -0.95, 0.95);
     s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -1.8 * dt, 1.8 * dt);
     const tn = i.brake && moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5))))
-      : norm(add(n, add(mul(side, Math.tan(s.bank)), mul(ahead, i.fore * 0.18))));
+      : norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18))));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
     T = add(T, mul(snowTilt, -s.assist)); // balance help: absorb part of the tipping torque from the snow
