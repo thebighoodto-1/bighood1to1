@@ -4,10 +4,10 @@
 .p{position:fixed;left:12px;color:#fff;text-shadow:0 1px 3px #000a;font-size:13px;line-height:1.5}#hud{top:10px}#help{bottom:10px}input{vertical-align:middle}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script></head><body>
 <div class="p" id="hud"></div>
-<div class="p" id="help"><b>A/D</b> carve · <b>W/S</b> weight · <b>Space</b> crouch, release to pop · <b>Shift</b> brake · <b>R</b> restart<br>
-<b>Arrows</b> wind up: hold one way, switch to the opposite, pop as you swing · ← → spins · ↑ ↓ flips (↓ then ↑ = front, ↑ then ↓ = back) · hold two for off-axis<br>
-<b>In the air:</b> A/D nudge your spin · W/S tip forward or back · Space tucks to rotate faster<br>
-Gamepad: left stick lean and weight, right stick wind up and flip, A crouch, LT brake, Start restart<br>
+<div class="p" id="help"><b>WASD</b> legs: A/D steer · W/S nose or tail press · S + A/D stop<br>
+<b>Arrows</b> arms · <b>Space</b> hold and release to pop · <b>Shift</b> tuck · <b>Q/E</b> grab (W nose, S tail) · <b>2</b> set marker · <b>R</b> respawn<br>
+<b>Spin:</b> wind the arrows one way, then hit the other arrow or A/D that way at the lip · <b>Flip:</b> S then W (front) or W then S (back) · <b>Cork:</b> do both<br>
+Gamepad: left stick legs, right stick arms, RT pop, LT tuck, LB/RB grab, Start respawn<br>
 Balance help <input id="assist" type="range" min="0" max="1" step="0.05" value="0.8"><br>
 Physics inspired by <a style="color:#fff" href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive. Independent project, not affiliated.</div>
 <script type="module">
@@ -63,12 +63,12 @@ const joint = (a, b, l1, l2, bend) => { // two-bone limb: where the knee or elbo
   return a.clone().addScaledVector(dir, x).addScaledVector(bend.clone().addScaledVector(dir, -bend.dot(dir)).normalize(), y);
 };
 const sp = { hip: spring(190, 16), chest: spring(130, 11), head: spring(150, 12), hands: [spring(60, 6), spring(60, 6)] };
-let flex = 0;
+let flex = 0, shift = 0;
 function pose(s, inp, dt) {
   rider.position.set(...s.p); rider.quaternion.set(...s.q);
   const inv = rider.quaternion.clone().invert();
   const push = V(...(s.felt || [0, 9.8, 0])).applyQuaternion(inv).multiplyScalar(-1).add(V(0, 9.81, 0).applyQuaternion(inv)).clampLength(0, 30);
-  const L = 1 - 0.38 * s.crouch, c = s.crouch, air = s.grounded ? 0 : Math.min(1, s.air * 3), load = Math.min(3, s.load || 0);
+  const L = 1 - 0.38 * s.crouch, c = s.grounded ? s.crouch : Math.max(s.crouch, inp.tuck, inp.grab * 0.9), air = s.grounded ? 0 : Math.min(1, s.air * 3), load = Math.min(3, s.load || 0);
   flex += ((s.grounded ? (load - 0.4) * 0.11 : -0.035) - flex) * Math.min(1, dt * 14);
   const squat = Math.min(0.2, Math.max(0, load - 1) * 0.12);
   const hipT = V(-inp.lean * 0.12, -0.12 - 0.14 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
@@ -85,7 +85,9 @@ function pose(s, inp, dt) {
     const foot = V(side * (0.18 + 0.05 * Math.abs(inp.lean)), -L + 0.1 + lift, side * inp.lean * 0.06);
     const top = hip.clone().add(V(side * 0.12, 0, 0)), knee = joint(foot, top, 0.48, 0.48, V(side * 0.15 + inp.lean * 0.35, 0, -1));
     stretch(shin[i], foot, knee); stretch(thigh[i], knee, top); knees[i].position.copy(knee); boots[i].position.copy(foot).add(V(0, -0.03, -0.02));
-    skis[i].position.set(foot.x, foot.y - 0.11, 0); skis[i].rotation.set(0, 0, -inp.lean * 0.12);
+    skis[i].position.set(foot.x, foot.y - 0.11, 0); const shifty = !s.grounded && inp.lean * inp.twist < -0.1 ? -inp.lean * 0.9 : 0;
+    shift += (shifty - shift) * Math.min(1, dt * 8);
+    skis[i].rotation.set(0, shift, -inp.lean * 0.12);
     const a = skis[i].geometry.attributes.position;
     for (let v = 0; v < a.count; v++) {
       const z = base[v * 3 + 2], n = z / 0.92, curl = z < -0.7 ? (-z - 0.7) ** 1.5 * 1.8 : z > 0.78 ? (z - 0.78) ** 1.5 * 1.4 : 0;
@@ -98,6 +100,9 @@ function pose(s, inp, dt) {
     const out = Math.min(0.25, Math.abs(s.twistV) * 0.035), tuck = c * (1 - air);
     const handT = chest.clone().add(turn(V(side * (0.62 + out + 0.12 * air - 0.04 * tuck), -0.22 + 0.34 * air + out * 0.5 - 0.1 * tuck, -0.24 - 0.2 * tuck), 1.15));
     if (s.crashed) handT.add(V(side * 0.2, 0.4 * Math.sin(performance.now() / 90 + i * 3), 0));
+    const grabbing = !s.grounded && !s.crashed && (side < 0 ? inp.gl : inp.gr);
+    if (grabbing) handT.set((inp.lean * side < -0.3 ? -side : side) * 0.22, -L + 0.12, inp.fore > 0.3 ? -0.55 : inp.fore < -0.3 ? 0.55 : -0.05);
+    if (grabbing) sp.hands[i].p?.lerp(handT, Math.min(1, dt * 18));
     const hand = follow(sp.hands[i], handT, push.clone().multiplyScalar(1.4), dt), elbow = joint(sh, hand, 0.31, 0.31, turn(V(side, -0.25, 0.35)));
     shoulders[i].position.copy(sh); stretch(upper[i], sh, elbow); elbows[i].position.copy(elbow); stretch(fore[i], elbow, hand); gloves[i].position.copy(hand);
     stretch(poles[i], hand, hand.clone().add(V(side * 0.12, -0.75, 0.6).applyAxisAngle(UP, -s.twist).setLength(0.95)));
@@ -107,24 +112,25 @@ function pose(s, inp, dt) {
   goggles.position.copy(head).add(turn(V(0, 0.02, -0.125), 0.75)); goggles.rotation.set(0, -s.twist * 0.75, 0);
 }
 
-const keys = new Set(); let s = P.createSkier();
-addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyR') P.reset(s); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
+const keys = new Set(); let s = P.createSkier(), marker = null;
+const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else P.reset(s); s.assist = help; };
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyR') respawn(); if (e.code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
 document.getElementById('assist').oninput = e => { s.assist = +e.target.value; };
 const axis = (a, b) => (keys.has(b) ? 1 : 0) - (keys.has(a) ? 1 : 0);
 const smooth = { lean: 0, fore: 0, twist: 0, flipIn: 0 };
 function input(dt) {
-  const want = { lean: axis('KeyA', 'KeyD') * 0.7, fore: axis('KeyS', 'KeyW'), twist: axis('ArrowLeft', 'ArrowRight') || axis('KeyQ', 'KeyE'), flipIn: axis('ArrowDown', 'ArrowUp') };
-  let crouch = keys.has('Space') ? 1 : 0, brake = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0;
+  const want = { lean: axis('KeyA', 'KeyD') * 0.7, fore: axis('KeyS', 'KeyW'), twist: axis('ArrowLeft', 'ArrowRight'), flipIn: axis('ArrowDown', 'ArrowUp') };
+  let crouch = keys.has('Space') ? 1 : 0, tuck = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0, gl = keys.has('KeyQ') ? 1 : 0, gr = keys.has('KeyE') ? 1 : 0;
   const g = [...navigator.getGamepads()].find(Boolean);
   if (g) {
     const dz = v => Math.abs(v) < 0.12 ? 0 : v;
     want.lean ||= dz(g.axes[0]) * 0.8; want.fore ||= -dz(g.axes[1]); want.twist ||= dz(g.axes[2]); want.flipIn ||= -dz(g.axes[3]);
-    crouch = Math.max(crouch, g.buttons[0].value); brake = Math.max(brake, g.buttons[6].value); if (g.buttons[9].pressed) P.reset(s);
+    crouch = Math.max(crouch, g.buttons[7].value); tuck = Math.max(tuck, g.buttons[6].value); gl ||= g.buttons[4].value; gr ||= g.buttons[5].value; if (g.buttons[9].pressed) respawn();
   }
   for (const k in smooth) smooth[k] += (want[k] - smooth[k]) * Math.min(1, dt * (k === 'twist' || k === 'flipIn' ? 30 : 14));
-  return { ...smooth, crouch, brake };
+  return { ...smooth, crouch, tuck, gl, gr, grab: gl || gr };
 }
 const hud = document.getElementById('hud'), look = V(0, 0, 0), STEP = 1 / 480; let last = performance.now(), acc = 0, best = 0, heading = V(0, 0, -1);
 cam.position.set(0, 3, 6);
