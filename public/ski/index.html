@@ -133,7 +133,7 @@ function input(dt) {
     want.lean ||= dz(g.axes[0]) * 0.8; want.fore ||= -dz(g.axes[1]); want.twist ||= dz(g.axes[2]); want.flipIn ||= -dz(g.axes[3]);
     crouch = Math.max(crouch, g.buttons[7].value); tuck = Math.max(tuck, g.buttons[6].value); gl ||= g.buttons[4].value; gr ||= g.buttons[5].value; if (g.buttons[9].pressed) respawn();
   }
-  for (const k in smooth) smooth[k] += (want[k] - smooth[k]) * Math.min(1, dt * (k === 'twist' || k === 'flipIn' ? 30 : 22));
+  for (const k in smooth) smooth[k] += (want[k] - smooth[k]) * Math.min(1, dt * (k === 'twist' || k === 'flipIn' ? 30 : 11));
   return { ...smooth, crouch, tuck, gl, gr, grab: gl || gr };
 }
 // powder: soft spray thrown by scraping skis and landings
