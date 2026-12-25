@@ -59,7 +59,7 @@ export const normal = (x, z) => norm([height(x - 0.1, z) - height(x + 0.1, z), 0
 
 const MASS = 80, G = 9.81, LEG = 1.0, SIDECUT = 10;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const POINTS = [-0.85, -0.45, 0, 0.45, 0.85]; // along each ski, negative = tip
+const POINTS = [-0.77, -0.37, 0.08, 0.53, 0.93]; // along each ski, negative = tip. Body sits a bit ahead of the ski's middle
 const FLEX = [0.55, 0.85, 1.2, 0.85, 0.55];   // tips and tails are softer than underfoot
 
 export function createSkier() {
@@ -147,6 +147,12 @@ export function step(s, input, dt) {
   });
 
   F = add(F, mul(s.v, -0.5 * 1.2 * (0.34 - 0.2 * s.crouch) * len(s.v))); // air drag, less when tucked
+  // while turning, the legs reach down to keep the skis on the snow (not at a jump, where air is wanted)
+  const d = -s.p[2], hop = JUMPS.some(j => d > j.d - j.run && d < j.d + 3);
+  if ((i.lean || i.brake) && !hop && !s.crashed && s.air < 0.25) {
+    const clear = (s.p[1] - surface(s.p[0], s.p[2], s.p[1]).h) * n[1] - legLen;
+    if (clear < 0.45) F = add(F, mul(n, -MASS * (5 + 14 * Math.max(0, dot(s.v, n)))));
+  }
   const was = s.grounded; s.grounded = load > 40;
   s.rail = s.grounded ? rail : null;
   if (s.rail) { // a very slight pull toward the middle. Position only: the rotation is all yours
