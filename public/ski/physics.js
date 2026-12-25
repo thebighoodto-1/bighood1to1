@@ -71,7 +71,7 @@ export function reset(s) {
   s.q = [Math.sin(a), 0, 0, Math.cos(a)];
   s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
   s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null;
+  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -102,11 +102,15 @@ export function step(s, input, dt) {
 
   const q = s.q, right = rot(q, [1, 0, 0]), up = rot(q, [0, 1, 0]), fwd = rot(q, [0, 0, -1]);
   const n = normal(s.p[0], s.p[2]);
+  // S + A/D builds up: first a tighter turn, and only if held does it slide out into a hockey stop
   if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
+  if (i.brake && i.lean * s.stopSide < -0.4) { s.hold = 0; s.stopSide = 0; } // other way: start over
+  s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 2.2 : 0) : -3 * dt), 0, 1);
+  const slide = smooth((s.hold - 0.4) / 0.6), sharp = 1 + 0.8 * smooth(s.hold / 0.2); // slide: how far into the skid
   let rail = null;
-  const butter = i.brake ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
+  const butter = s.hold ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
   let F = [0, -MASS * G, 0], T = [0, 0, 0], load = 0, deepest = 0, skid = 0;
-  if (!i.brake) s.stopSide = 0; else if (!s.stopSide) s.stopSide = Math.sign(i.lean) || 1;
+  if (!s.hold) s.stopSide = 0; else if (!s.stopSide) s.stopSide = Math.sign(i.lean) || 1;
   // edge angle: how far the body is rolled relative to the snow
   const edge = Math.asin(clamp(dot(right, n) * -1, -0.95, 0.95));
 
@@ -128,15 +132,16 @@ export function step(s, input, dt) {
     deepest = Math.max(deepest, depth); s.touch[(side + 1) / 2] = true;
     // ski direction on the snow; an edged, flexed ski bends into an arc, which is what carves
     let along = norm(sub(fwd, mul(gn, dot(fwd, gn))));
-    const bend = clamp(-z * Math.sin(edge) / (SIDECUT * Math.max(0.35, Math.cos(edge))) - (side * i.brake * 0.45 * -Math.sign(z || 1)) * 0, -0.4, 0.4);
+    const bend = clamp(-z * Math.sin(edge) / (SIDECUT * Math.max(0.35, Math.cos(edge))), -0.4, 0.4);
     const across0 = norm(cross(along, gn));
     along = norm(add(along, mul(across0, bend)));
     const across = norm(cross(along, gn));
     const vAlong = dot(vp, along), vAcross = dot(vp, across);
     skid += Math.abs(vAcross) * N;
-    const grip = under.f ? 0.04 : i.brake ? 0.56 : (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
+    const carve = (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
+    const grip = under.f ? 0.04 : carve + (0.72 - carve) * slide;
     const lat = -clamp(vAcross * 2600 * FLEX[k], -grip * N, grip * N);
-    const glide = -(0.012 + i.brake * 0.03) * N * clamp(vAlong * 4, -1, 1);
+    const glide = -(0.012 + slide * 0.03) * N * clamp(vAlong * 4, -1, 1);
     const force = add(mul(gn, N), add(mul(across, lat), mul(along, glide)));
     F = add(F, force); T = add(T, cross(r, force)); load += N;
   });
@@ -156,15 +161,16 @@ export function step(s, input, dt) {
     if (facing < -0.3) s.dir = -1; else if (facing > 0.3) s.dir = 1;
     const steer = i.lean; // screen-relative: A goes left either way
     // how fast the legs are asked to turn the skis (+ = left), limited by speed
-    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 9, 13 / Math.max(moving, 1));
+    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 9, 13 / Math.max(moving, 1)) * sharp;
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));
     // lean as far as this turn needs; in a stop, lean back against the skid
     // roll from edge to edge at a human pace: snapping across would fling the body off the snow
     const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -0.95, 0.95);
     s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -1.8 * dt, 1.8 * dt);
     if (s.rail) s.bank = 0;
-    const tn = s.rail ? n : i.brake && moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5))))
-      : norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18))));
+    const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18 * (1 - smooth(s.hold * 3))))));
+    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5)))) : n;
+    const tn = s.rail ? n : norm(add(mul(carving, 1 - slide), mul(skidding, slide)));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
     T = add(T, mul(snowTilt, -s.assist)); // balance help: absorb part of the tipping torque from the snow
@@ -173,8 +179,10 @@ export function step(s, input, dt) {
     let rate = s.rail ? -i.lean * 4 : turn - i.twist * butter * 3; // on a feature A/D swivels the skis
     if (moving > 2 && !s.rail) {
       const v = norm(flat), off = Math.atan2(dot(cross(ahead, v), n), dot(ahead, v)); // turn needed to point along travel
-      if (i.brake) rate = clamp(wrap(off - s.stopSide * 1.3) * 4, -3, 3); // swing the skis across the hill
-      else {
+      if (slide) { // swing the skis progressively across the travel direction
+        const slip = wrap((s.dir < 0 ? wrap(off - Math.PI) : off) - s.stopSide * 1.3 * slide);
+        rate = turn * (1 - slide) + clamp(slip * 4, -3, 3) * slide;
+      } else {
         const near = Math.abs(off) > Math.PI / 2 ? wrap(off - Math.PI) : off; // forwards or switch, whichever is closer
         // snow dragging on a slightly sideways ski swings it back into line
         if (Math.abs(near) < 1.15) rate += near * (s.landing ? 8 : Math.abs(i.lean) < 0.1 ? 2.5 : 0.8);
