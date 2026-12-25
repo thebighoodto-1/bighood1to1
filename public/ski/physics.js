@@ -71,7 +71,7 @@ export function reset(s) {
   s.q = [Math.sin(a), 0, 0, Math.cos(a)];
   s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
   s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0;
+  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0; s.stance = null;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -108,6 +108,9 @@ export function step(s, input, dt) {
   s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 1.1 : 0) : -3 * dt), 0, 1);
   const slide = smooth((s.hold - 0.4) / 0.6), sharp = 1 + 0.45 * smooth(s.hold / 0.2); // slide: how far into the skid
   let rail = null;
+  // stopping: weight stays forward, and only shifts back right as the skid bites into the final hockey stop
+  const back = smooth((s.hold - 0.75) / 0.25) * smooth((10 - len(s.v)) / 4);
+  s.stance = null; if (s.hold && s.grounded && !s.rail) s.stance = i.fore = 0.3 - 0.8 * back;
   const butter = s.hold ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
   let F = [0, -MASS * G, 0], T = [0, 0, 0], load = 0, deepest = 0, skid = 0;
   if (!s.hold) s.stopSide = 0; else if (!s.stopSide) s.stopSide = Math.sign(i.lean) || 1;
@@ -174,8 +177,8 @@ export function step(s, input, dt) {
     const bankTo = clamp(Math.atan(-turn * moving / G) * 0.65 + steer * 0.08, -0.68, 0.68);
     s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -2.6 * dt, 2.6 * dt);
     if (s.rail) s.bank = 0;
-    const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18 * (1 - smooth(s.hold * 3))))));
-    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.9 * Math.min(1, moving / 5)))) : n;
+    const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18))));
+    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), (0.15 + 0.75 * back) * Math.min(1, moving / 5)))) : n;
     const tn = s.rail ? n : norm(add(mul(carving, 1 - slide), mul(skidding, slide)));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
@@ -183,18 +186,22 @@ export function step(s, input, dt) {
     T = add(T, mul(sub(mul(err, 1500), mul(tilt, 250)), str * (1 + s.absorb)));
     // legs steer: they overpower the snow's twisting force and hold the turn rate that was asked for
     let rate = s.rail ? -i.lean * 4 : turn - i.twist * butter * 3; // on a feature A/D swivels the skis
-    if (moving > 2 && !s.rail) {
+    if (moving <= 3 && s.hold > 0.6 && !s.rail) { // at a standstill, keep the skis across the hill so the stop holds
+      const acr = [s.stopSide * s.dir, 0, 0];
+      rate = clamp(Math.atan2(dot(cross(ahead, acr), n), dot(ahead, acr)) * 6, -5, 5);
+    }
+    if (moving > (s.hold > 0.6 ? 3 : 2) && !s.rail) {
       const v = norm(flat), off = Math.atan2(dot(cross(ahead, v), n), dot(ahead, v)); // turn needed to point along travel
       if (slide) { // swing the skis progressively across the travel direction
         const slip = wrap((s.dir < 0 ? wrap(off - Math.PI) : off) - s.stopSide * 1.3 * slide);
-        rate = turn * (1 - slide) + clamp(slip * 4, -3, 3) * slide;
+        rate = turn * (1 - slide) + clamp(slip * 9, -7, 7) * slide;
       } else {
         const near = Math.abs(off) > Math.PI / 2 ? wrap(off - Math.PI) : off; // forwards or switch, whichever is closer
         // snow dragging on a slightly sideways ski swings it back into line
         if (Math.abs(near) < 1.15) rate += near * (s.landing ? 8 : Math.abs(i.lean) < 0.1 ? 3 : 4);
       }
     }
-    T = add(T, mul(up, -dot(snowTorque, up) * 0.9 + clamp((rate - dot(s.w, up)) * 500, -900, 900) * Math.min(1, str)));
+    T = add(T, mul(up, -dot(snowTorque, up) * (s.hold ? 1 : 0.9) + clamp((rate - dot(s.w, up)) * 500, -900 - 1600 * s.hold, 900 + 1600 * s.hold) * Math.min(1, str)));
   }
 
   const small = s.grounded ? s.crouch : Math.max(s.crouch, i.tuck, i.grab * 0.85);
