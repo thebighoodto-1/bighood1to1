@@ -106,7 +106,7 @@ export function step(s, input, dt) {
   if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
   if (i.brake && i.lean * s.stopSide < -0.4) { s.hold = 0; s.stopSide = 0; } // other way: start over
   s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 2.2 : 0) : -3 * dt), 0, 1);
-  const slide = smooth((s.hold - 0.4) / 0.6), sharp = 1 + 0.8 * smooth(s.hold / 0.2); // slide: how far into the skid
+  const slide = smooth((s.hold - 0.4) / 0.6), sharp = 1 + 0.45 * smooth(s.hold / 0.2); // slide: how far into the skid
   let rail = null;
   const butter = s.hold ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
   let F = [0, -MASS * G, 0], T = [0, 0, 0], load = 0, deepest = 0, skid = 0;
@@ -161,12 +161,12 @@ export function step(s, input, dt) {
     if (facing < -0.3) s.dir = -1; else if (facing > 0.3) s.dir = 1;
     const steer = i.lean; // screen-relative: A goes left either way
     // how fast the legs are asked to turn the skis (+ = left), limited by speed
-    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 9, 13 / Math.max(moving, 1)) * sharp;
+    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 7.5, 18 / Math.max(moving, 1)) * sharp;
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));
     // lean as far as this turn needs; in a stop, lean back against the skid
     // roll from edge to edge at a human pace: snapping across would fling the body off the snow
     const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -0.95, 0.95);
-    s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -1.8 * dt, 1.8 * dt);
+    s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -2.3 * dt, 2.3 * dt);
     if (s.rail) s.bank = 0;
     const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18 * (1 - smooth(s.hold * 3))))));
     const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5)))) : n;
