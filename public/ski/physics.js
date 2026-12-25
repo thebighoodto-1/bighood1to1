@@ -33,7 +33,7 @@ export function reset(s) {
   const a = -Math.atan(GRADE) / 2; // pitched to match the slope
   s.q = [Math.sin(a), 0, 0, Math.cos(a)];
   s.p = add([0, height(0, 0), 0], mul(normal(0, 0), LEG - 0.02));
-  s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
+  s.v = [0, -3.6, -9]; s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -52,6 +52,12 @@ export function step(s, input, dt) {
   s.swing *= 1 - 2.2 * dt;
   if (Math.abs(s.twist) > 1.2 && Math.abs(s.twistV) < 3) s.wound = Math.sign(s.twist); // only a swing out of a wind-up counts
   if (s.wound && s.twistV * s.wound < -2 && Math.abs(s.twistV) > Math.abs(s.swing)) s.swing = s.twistV;
+
+  // the same wind-up vertically (+ = thrown forward), so the two can be combined into off-axis spins
+  s.tiltV += ((i.flipIn * 1.9 - s.tilt) * 150 - s.tiltV * 17) * dt; s.tilt += s.tiltV * dt;
+  s.tiltSwing *= 1 - 2.2 * dt;
+  if (Math.abs(s.tilt) > 1.2 && Math.abs(s.tiltV) < 3) s.tiltWound = Math.sign(s.tilt);
+  if (s.tiltWound && s.tiltV * s.tiltWound < -2 && Math.abs(s.tiltV) > Math.abs(s.tiltSwing)) s.tiltSwing = s.tiltV;
 
   const q = s.q, right = rot(q, [1, 0, 0]), up = rot(q, [0, 1, 0]), fwd = rot(q, [0, 0, -1]);
   const n = normal(s.p[0], s.p[2]);
@@ -113,7 +119,7 @@ export function step(s, input, dt) {
 
   if (!s.grounded) { if (was) { s.air = 0; s.spin = 0; s.flip = 0; } const air0 = s.air; s.air += dt;
     // once properly airborne, the swinging shoulders and a thrown head and hips become the whole body's momentum
-    if (air0 <= 0.08 && s.air > 0.08 && !s.crashed) { s.L = add(s.L, add([0, -s.swing * 1.45, 0], mul(right, -i.flipIn * 34))); s.flipping = Math.abs(i.flipIn) > 0.3; s.swing = 0; s.wound = 0; } s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
+    if (air0 <= 0.08 && s.air > 0.08 && !s.crashed) { s.L = add(s.L, add([0, -s.swing * 1.45, 0], mul(right, -s.tiltSwing * 2.3))); s.flipping = Math.abs(s.tiltSwing) > 5; s.swing = 0; s.wound = 0; s.tiltSwing = 0; s.tiltWound = 0; } s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
 
   // crash: head or hips hit the snow, or the legs bottom out on a hard landing
   for (const local of [[0, 0.75, 0], [0, -0.1, 0]]) {

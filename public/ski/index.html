@@ -5,7 +5,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script></head><body>
 <div class="p" id="hud"></div>
 <div class="p" id="help"><b>A/D</b> carve · <b>W/S</b> weight · <b>Space</b> crouch, release to pop · <b>Shift</b> brake · <b>R</b> restart<br>
-<b>← →</b> wind up: hold one way, switch to the other, pop as you swing · <b>↑ ↓</b> front/back flip (hold as you leave the jump)<br>
+<b>Arrows</b> wind up: hold one way, switch to the opposite, pop as you swing · ← → spins · ↑ ↓ flips (↓ then ↑ = front, ↑ then ↓ = back) · hold two for off-axis<br>
 <b>In the air:</b> A/D nudge your spin · W/S tip forward or back · Space tucks to rotate faster<br>
 Gamepad: left stick lean and weight, right stick wind up and flip, A crouch, LT brake, Start restart<br>
 Balance help <input id="assist" type="range" min="0" max="1" step="0.05" value="0.8"><br>
@@ -74,7 +74,7 @@ function pose(s, inp, dt) {
   const hipT = V(-inp.lean * 0.12, -0.12 - 0.14 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
   const hip = follow(sp.hip, hipT, push.clone().multiplyScalar(0.5), dt);
   // angulation: the upper body stays more upright than the legs in a carve, and counters the skis
-  const chestT = hip.clone().add(V(inp.lean * 0.2, 0.5 - 0.16 * c - squat * 0.4, -0.12 - 0.22 * c - inp.fore * 0.14));
+  const chestT = hip.clone().add(V(inp.lean * 0.2, 0.5 - 0.16 * c - squat * 0.4, -0.12 - 0.22 * c - inp.fore * 0.14 - s.tilt * 0.13));
   const chest = follow(sp.chest, chestT, push, dt);
   const head = follow(sp.head, chest.clone().add(V(inp.lean * 0.04, 0.36 - 0.03 * c, -0.05)), push.clone().multiplyScalar(0.6), dt);
   const turn = (v, amount = 1) => v.applyAxisAngle(UP, -s.twist * amount);
@@ -123,7 +123,7 @@ function input(dt) {
     want.lean ||= dz(g.axes[0]) * 0.8; want.fore ||= -dz(g.axes[1]); want.twist ||= dz(g.axes[2]); want.flipIn ||= -dz(g.axes[3]);
     crouch = Math.max(crouch, g.buttons[0].value); brake = Math.max(brake, g.buttons[6].value); if (g.buttons[9].pressed) P.reset(s);
   }
-  for (const k in smooth) smooth[k] += (want[k] - smooth[k]) * Math.min(1, dt * (k === 'twist' ? 30 : 14));
+  for (const k in smooth) smooth[k] += (want[k] - smooth[k]) * Math.min(1, dt * (k === 'twist' || k === 'flipIn' ? 30 : 14));
   return { ...smooth, crouch, brake };
 }
 const hud = document.getElementById('hud'), look = V(0, 0, 0), STEP = 1 / 480; let last = performance.now(), acc = 0, best = 0, heading = V(0, 0, -1);
