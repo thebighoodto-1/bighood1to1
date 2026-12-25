@@ -12,7 +12,7 @@ Balance help <input id="assist" type="range" min="0" max="1" step="0.05" value="
 Physics inspired by <a style="color:#fff" href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive. Independent project, not affiliated.</div>
 <script type="module">
 import * as THREE from 'three';
-import * as P from './physics.js?v=8';
+import * as P from './physics.js?v=9';
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4); scene.fog = new THREE.Fog(0xa9c4e4, 80, 400);
 const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1000);
 const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; document.body.appendChild(ren.domElement);
@@ -200,7 +200,7 @@ ren.setAnimationLoop(now => {
   cam.position.lerp(want, Math.min(1, dt * 6)); look.copy(p).addScaledVector(heading, 3); cam.lookAt(look);
   sun.target.position.copy(p); sun.position.copy(p).add(V(14, 25, 10));
   if (!s.grounded) best = Math.max(best, s.air);
-  hud.innerHTML = `v8 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
+  hud.innerHTML = `v9 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
   ren.render(scene, cam);
 });
 </script></body></html>

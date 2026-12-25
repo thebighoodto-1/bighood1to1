@@ -105,7 +105,7 @@ export function step(s, input, dt) {
   // S + A/D builds up: first a tighter turn, and only if held does it slide out into a hockey stop
   if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
   if (i.brake && i.lean * s.stopSide < -0.4) { s.hold = 0; s.stopSide = 0; } // other way: start over
-  s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 2.2 : 0) : -3 * dt), 0, 1);
+  s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 1.1 : 0) : -3 * dt), 0, 1);
   const slide = smooth((s.hold - 0.4) / 0.6), sharp = 1 + 0.45 * smooth(s.hold / 0.2); // slide: how far into the skid
   let rail = null;
   const butter = s.hold ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
@@ -138,10 +138,10 @@ export function step(s, input, dt) {
     const across = norm(cross(along, gn));
     const vAlong = dot(vp, along), vAcross = dot(vp, across);
     skid += Math.abs(vAcross) * N;
-    const carve = (0.35 + 1.7 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
-    const grip = under.f ? 0.04 : carve + (0.72 - carve) * slide;
+    const carve = (0.6 + 3.2 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
+    const grip = under.f ? 0.04 : carve + (1.4 - carve) * slide;
     const lat = -clamp(vAcross * 2600 * FLEX[k], -grip * N, grip * N);
-    const glide = -(0.012 + slide * 0.03) * N * clamp(vAlong * 4, -1, 1);
+    const glide = -(0.012 + slide * 0.07) * N * clamp(vAlong * 4, -1, 1);
     const force = add(mul(gn, N), add(mul(across, lat), mul(along, glide)));
     F = add(F, force); T = add(T, cross(r, force)); load += N;
   });
@@ -161,15 +161,15 @@ export function step(s, input, dt) {
     if (facing < -0.3) s.dir = -1; else if (facing > 0.3) s.dir = 1;
     const steer = i.lean; // screen-relative: A goes left either way
     // how fast the legs are asked to turn the skis (+ = left), limited by speed
-    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 7.5, 18 / Math.max(moving, 1)) * sharp;
+    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 3.75, 36 / Math.max(moving, 1)) * sharp;
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));
     // lean as far as this turn needs; in a stop, lean back against the skid
     // roll from edge to edge at a human pace: snapping across would fling the body off the snow
-    const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -0.95, 0.95);
-    s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -2.3 * dt, 2.3 * dt);
+    const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -1.05, 1.05);
+    s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -2.6 * dt, 2.6 * dt);
     if (s.rail) s.bank = 0;
     const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18 * (1 - smooth(s.hold * 3))))));
-    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.45 * Math.min(1, moving / 5)))) : n;
+    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), 0.9 * Math.min(1, moving / 5)))) : n;
     const tn = s.rail ? n : norm(add(mul(carving, 1 - slide), mul(skidding, slide)));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
@@ -185,7 +185,7 @@ export function step(s, input, dt) {
       } else {
         const near = Math.abs(off) > Math.PI / 2 ? wrap(off - Math.PI) : off; // forwards or switch, whichever is closer
         // snow dragging on a slightly sideways ski swings it back into line
-        if (Math.abs(near) < 1.15) rate += near * (s.landing ? 8 : Math.abs(i.lean) < 0.1 ? 2.5 : 0.8);
+        if (Math.abs(near) < 1.15) rate += near * (s.landing ? 8 : Math.abs(i.lean) < 0.1 ? 3 : 4);
       }
     }
     T = add(T, mul(up, -dot(snowTorque, up) * 0.9 + clamp((rate - dot(s.w, up)) * 500, -900, 900) * Math.min(1, str)));
