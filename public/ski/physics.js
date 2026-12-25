@@ -105,7 +105,7 @@ export function step(s, input, dt) {
   // S + A/D builds up: first a tighter turn, and only if held does it slide out into a hockey stop
   if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
   if (i.brake && i.lean * s.stopSide < -0.4) { s.hold = 0; s.stopSide = 0; } // other way: start over
-  s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 1.1 : 0) : -3 * dt), 0, 1);
+  s.hold = clamp((s.hold || 0) + (i.brake ? (s.grounded ? dt / 0.55 : 0) : -3 * dt), 0, 1);
   const slide = smooth((s.hold - 0.4) / 0.6), sharp = 1 + 0.45 * smooth(s.hold / 0.2); // slide: how far into the skid
   let rail = null;
   // stopping: weight stays forward, and only shifts back right as the skid bites into the final hockey stop
@@ -142,9 +142,9 @@ export function step(s, input, dt) {
     const vAlong = dot(vp, along), vAcross = dot(vp, across);
     skid += Math.abs(vAcross) * N;
     const carve = (0.6 + 3.2 * Math.min(1, Math.abs(Math.sin(edge)) * 2.2) - butter * 0.6 * Math.min(1, Math.abs(i.twist))) * (1 - 0.75 * s.landing / 0.5);
-    const grip = under.f ? 0.04 : carve + (1.4 - carve) * slide;
+    const grip = under.f ? 0.04 : carve + (0.85 - carve) * slide;
     const lat = -clamp(vAcross * 2600 * FLEX[k], -grip * N, grip * N);
-    const glide = -(0.012 + slide * 0.07) * N * clamp(vAlong * 4, -1, 1);
+    const glide = -(0.012 + slide * 0.1) * N * clamp(vAlong * 4, -1, 1);
     const force = add(mul(gn, N), add(mul(across, lat), mul(along, glide)));
     F = add(F, force); T = add(T, cross(r, force)); load += N;
   });

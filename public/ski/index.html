@@ -12,7 +12,7 @@ Balance help <input id="assist" type="range" min="0" max="1" step="0.05" value="
 Physics inspired by <a style="color:#fff" href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive. Independent project, not affiliated.</div>
 <script type="module">
 import * as THREE from 'three';
-import * as P from './physics.js?v=13';
+import * as P from './physics.js?v=14';
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4); scene.fog = new THREE.Fog(0xa9c4e4, 80, 400);
 const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1000);
 const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; document.body.appendChild(ren.domElement);
@@ -58,23 +58,92 @@ const mats = {}; const mat = c => mats[c] ||= new THREE.MeshStandardMaterial({ c
 const mesh = (g, c) => { const m = new THREE.Mesh(g, mat(c)); m.castShadow = true; rider.add(m); return m; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const PANTS = 0x23303d, JACKET = 0xe06a1f, SLEEVE = 0xffc42e, BLACK = 0x171a1f;
-const skiGeo = () => new THREE.BoxGeometry(0.2, 0.065, 1.85, 1, 1, 32);
+const skiGeo = () => new THREE.BoxGeometry(0.17, 0.042, 1.85, 2, 1, 48);
 const skis = [-1, 1].map(() => mesh(skiGeo(), 0x19c3b1)), base = skiGeo().attributes.position.array;
+const art = document.createElement('canvas'); art.width = 64; art.height = 1024; { // topsheet graphic
+  const g = art.getContext('2d'), fade = g.createLinearGradient(0, 0, 0, 1024); fade.addColorStop(0, '#0d6f78'); fade.addColorStop(0.5, '#19c3b1'); fade.addColorStop(1, '#0b3f52'); g.fillStyle = fade; g.fillRect(0, 0, 64, 1024);
+  g.fillStyle = '#f4f7f8'; for (const y of [90, 130, 170]) { g.beginPath(); g.moveTo(0, y + 40); g.lineTo(32, y); g.lineTo(64, y + 40); g.lineTo(64, y + 58); g.lineTo(32, y + 18); g.lineTo(0, y + 58); g.fill(); }
+  g.fillStyle = '#ff3d7f'; g.fillRect(0, 880, 64, 18); g.fillRect(0, 912, 64, 8);
+  g.save(); g.translate(32, 300); g.rotate(Math.PI / 2); g.fillStyle = '#f4f7f8'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BIG HOOD', 0, 0); g.restore();
+}
+const artTex = new THREE.CanvasTexture(art); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;
+const std = (color, roughness = 0.6, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const steel = std(0xc9d2da, 0.3, 0.85), topsheet = std(0xffffff, 0.35, 0.1, { map: artTex }), pbase = std(0x111418, 0.4);
 skis.forEach(ski => {
-  const add = (w, h, d, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(0, y, z); m.castShadow = true; ski.add(m); };
-  add(0.05, 0.008, 0.95, 0.037, 0, 0xffffff);      // centre stripe
-  add(0.15, 0.03, 0.5, 0.047, 0.03, 0x171a1f);     // binding plate
-  add(0.12, 0.07, 0.11, 0.09, -0.15, 0xff3d7f);    // toe piece
-  add(0.13, 0.1, 0.13, 0.105, 0.2, 0xff3d7f);      // heel piece
+  ski.material = [steel, steel, topsheet, pbase, steel, steel];
+  const add = (w, h, d, y, z, c, m = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(c, 0.45, m)); o.position.set(0, y, z); o.castShadow = true; ski.add(o); return o; };
+  add(0.11, 0.022, 0.46, 0.033, 0.03, 0x171a1f);                                   // binding rail
+  add(0.1, 0.05, 0.1, 0.066, -0.16, 0x22262c); add(0.14, 0.022, 0.045, 0.088, -0.13, 0xff3d7f);   // toe piece and wings
+  add(0.11, 0.075, 0.11, 0.08, 0.21, 0x22262c); add(0.07, 0.03, 0.1, 0.125, 0.25, 0xff3d7f).rotation.x = -0.35; // heel and lever
+  for (const x of [-0.092, 0.092]) add(0.014, 0.014, 0.17, 0.03, 0.2, 0xaab4bd, 0.8); // brake arms
 });
-const bone = (r0, r1, c) => mesh(new THREE.CylinderGeometry(r1, r0, 1, 12), c), ball = (r, c) => mesh(new THREE.SphereGeometry(r, 14, 10), c);
+const bone = (r0, r1, c) => mesh(new THREE.CylinderGeometry(r1, r0, 1, 12), c), ball = (r, c) => mesh(new THREE.SphereGeometry(r, 16, 12), c);
 const side2 = f => [f(), f()];
-const shin = side2(() => bone(0.075, 0.095, PANTS)), thigh = side2(() => bone(0.095, 0.12, PANTS)), knees = side2(() => ball(0.095, PANTS)), boots = side2(() => mesh(new THREE.BoxGeometry(0.13, 0.16, 0.3), BLACK));
-const upper = side2(() => bone(0.095, 0.08, SLEEVE)), fore = side2(() => bone(0.08, 0.065, SLEEVE)), elbows = side2(() => ball(0.082, SLEEVE)), shoulders = side2(() => ball(0.11, SLEEVE)), gloves = side2(() => ball(0.085, BLACK));
-const poles = side2(() => bone(0.012, 0.012, 0xb9c2cc));
-const torso = bone(0.17, 0.24, JACKET), pelvis = ball(0.18, PANTS), chestBall = ball(0.23, JACKET), headM = ball(0.15, BLACK);
-const goggles = mesh(new THREE.BoxGeometry(0.22, 0.085, 0.09), 0x49c6ff);
-const stretch = (m, a, b) => { const d = b.clone().sub(a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
+// Baggy clothing: loose tubes of fabric, re-shaped every frame. The air pushes them downwind, flutters them and they wrinkle.
+const air = { wind: V(0, 0, 0), t: 0 };
+const AROUND = 20, ALONG = 14;
+const fabric = color => std(color, 0.92, 0, { side: THREE.DoubleSide });
+function garment(color, profile, loose, phase, before = 0, after = 0) { // profile: radius at evenly spaced points from a to b
+  const g = new THREE.BufferGeometry(), idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((ALONG + 1) * (AROUND + 1) * 3), 3));
+  for (let j = 0; j < ALONG; j++) for (let i = 0; i < AROUND; i++) { const k = j * (AROUND + 1) + i, n = k + AROUND + 1; idx.push(k, k + 1, n, k + 1, n + 1, n); }
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, fabric(color)); m.castShadow = true; m.frustumCulled = false; rider.add(m);
+  m.userData.cloth = { profile, loose, phase, before, after }; return m;
+}
+function drape(m, a, b) {
+  const { profile, loose, phase, before, after } = m.userData.cloth, p = m.geometry.attributes.position;
+  const dir = b.clone().sub(a).normalize(), from = a.clone().addScaledVector(dir, -before), span = b.clone().addScaledVector(dir, after).sub(from);
+  const u = V(1, 0, 0).addScaledVector(dir, -dir.x); if (u.lengthSq() < 0.01) u.set(0, 0, 1).addScaledVector(dir, -dir.z); u.normalize(); const w = dir.clone().cross(u);
+  const speed = air.wind.length(), blow = air.wind.clone().addScaledVector(dir, -air.wind.dot(dir)).normalize(), gust = Math.min(1, speed / 17);
+  for (let j = 0; j <= ALONG; j++) {
+    const t = j / ALONG, x = t * (profile.length - 1), k = Math.min(profile.length - 2, x | 0), r = profile[k] + (profile[k + 1] - profile[k]) * (x - k), free = loose(t);
+    for (let i = 0; i <= AROUND; i++) {
+      const th = i / AROUND * Math.PI * 2, out = u.clone().multiplyScalar(Math.cos(th)).addScaledVector(w, Math.sin(th)), lee = out.dot(blow);
+      const fold = 0.0035 * Math.sin(th * 2 + t * 11 + phase) + 0.002 * Math.sin(th * 3 - t * 17 + phase * 2);                  // creases
+      const flap = gust * free * (0.008 * Math.sin(air.t * (13 + speed * 0.9) - t * 8 + th * 2 + phase) + 0.003 * Math.sin(air.t * 37 + t * 11 - th * 3));
+      const billow = gust * free * (lee > 0 ? 0.075 * lee : 0.02 * lee);                                                       // pressed flat in front, ballooning behind
+      const q = from.clone().addScaledVector(span, t).addScaledVector(out, r + fold * (0.4 + free) + flap).addScaledVector(blow, billow * r / 0.14);
+      p.setXYZ(j * (AROUND + 1) + i, q.x, q.y, q.z);
+    }
+  }
+  p.needsUpdate = true; m.geometry.computeVertexNormals();
+}
+const mid = t => Math.sin(Math.PI * t) * 0.8 + 0.2;
+const shin = side2(() => garment(PANTS, [0.135, 0.148, 0.128, 0.12, 0.122], t => 1 - t * 0.55, 1.3, -0.07, 0.02));
+const thigh = side2(() => garment(PANTS, [0.12, 0.132, 0.14, 0.135, 0.115], mid, 4.1, 0.02, 0.01));
+const knees = side2(() => ball(0.116, PANTS));
+const upper = side2(() => garment(SLEEVE, [0.098, 0.112, 0.114, 0.104, 0.098], mid, 2.2, 0.02, 0.02));
+const foreArm = side2(() => garment(SLEEVE, [0.098, 0.11, 0.106, 0.086, 0.058], mid, 5.3, 0.02));
+const elbows = side2(() => ball(0.092, SLEEVE)), shoulders = side2(() => ball(0.122, SLEEVE));
+const gloves = side2(() => { const g = ball(0.072, BLACK); g.scale.set(1, 0.85, 1.15); const cuff = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(0x2b2f36)); cuff.position.y = 0.05; g.add(cuff); return g; });
+const poles = side2(() => { const m = bone(0.01, 0.01, 0xb9c2cc); // grip and basket ride along with the shaft
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.16, 8), mat(BLACK)), basket = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.012, 12), mat(0xff3d7f));
+  grip.position.y = -0.46; basket.position.y = 0.42; grip.scale.y = basket.scale.y = 1 / 0.95; m.add(grip, basket); return m; });
+const torso = garment(JACKET, [0.205, 0.222, 0.2, 0.232, 0.25, 0.225, 0.14, 0.085], t => Math.max(0.08, 1 - t * 1.25), 0.4, 0.14, 0.14);
+const pelvis = ball(0.165, PANTS), chestBall = ball(0.17, JACKET);
+const hood = ball(0.115, 0xb24f17);
+const boots = side2(() => {
+  const g = new THREE.Group(); rider.add(g);
+  const part = (w, h, d, y, z, c, r = 0.35) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(c, r)); o.position.set(0, y, z); o.castShadow = true; g.add(o); return o; };
+  part(0.125, 0.035, 0.33, -0.07, -0.01, 0x0c0e11); part(0.118, 0.085, 0.29, -0.015, -0.015, 0x20242a); part(0.122, 0.13, 0.15, 0.075, 0.045, 0x2b3038).rotation.x = -0.18;
+  part(0.132, 0.018, 0.035, 0.04, -0.06, 0xc9d2da, 0.25); part(0.132, 0.018, 0.035, 0.085, 0.04, 0xc9d2da, 0.25); part(0.132, 0.03, 0.16, 0.135, 0.055, 0xff3d7f);
+  return g;
+});
+const headM = new THREE.Group(); rider.add(headM); {
+  const part = (geo, c, r = 0.6, m = 0) => { const o = new THREE.Mesh(geo, std(c, r, m)); o.castShadow = true; headM.add(o); return o; };
+  part(new THREE.SphereGeometry(0.118, 18, 14), 0xd9a27c).position.y = -0.012;                                   // face
+  part(new THREE.SphereGeometry(0.152, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), 0x1b1e24, 0.22, 0.25).position.set(0, 0.012, 0.006); // shell
+  for (const x of [-1, 1]) { const ear = part(new THREE.SphereGeometry(0.066, 14, 10), 0x2b2f36, 0.8); ear.position.set(x * 0.118, -0.04, 0.015); ear.scale.set(0.55, 1.05, 0.9);
+    const strap = part(new THREE.BoxGeometry(0.012, 0.105, 0.018), 0x111418); strap.position.set(x * 0.088, -0.108, -0.035); strap.rotation.z = x * 0.75; }
+  for (const x of [-0.045, 0, 0.045]) part(new THREE.BoxGeometry(0.016, 0.008, 0.08), 0x050607).position.set(x, 0.164, 0.01); // vents
+  part(new THREE.TorusGeometry(0.15, 0.016, 8, 32), 0xff3d7f, 0.8).rotation.x = Math.PI / 2;                       // goggle strap
+  const lens = part(new THREE.CylinderGeometry(0.152, 0.146, 0.082, 24, 1, true, Math.PI - 0.95, 1.9), 0x49c6ff, 0.08, 0.75); lens.material.side = THREE.DoubleSide; lens.position.y = 0.002;
+  part(new THREE.SphereGeometry(0.075, 14, 10), 0x2b2f36, 0.95).position.set(0, -0.092, -0.062);                    // neck gaiter over the chin
+}
+const stretch = (m, a, b) => {
+  if (m.userData.cloth) return drape(m, a, b);
+  const d = b.clone().sub(a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
 const spring = (k, c) => ({ p: null, v: V(0, 0, 0), k, c });
 const follow = (sp, target, push, dt) => {
   sp.p ||= target.clone();
@@ -89,6 +158,11 @@ const joint = (a, b, l1, l2, bend) => { // two-bone limb: where the knee or elbo
 const sp = { hip: spring(190, 16), chest: spring(130, 11), head: spring(150, 12), hands: [spring(60, 6), spring(60, 6)] };
 let flex = 0, shift = 0, grabAmt = 0;
 const J = { sh: [], el: [], hand: [], top: [], knee: [], foot: [], tip: [] }; // last pose, for the ragdoll to start from
+function hang(chest, head, back) { // the hood: behind the neck, lifting and flapping as the air gets faster
+  const g = Math.min(1, air.wind.length() / 17);
+  hood.position.copy(chest).lerp(head, 0.55).addScaledVector(back, 0.12 + 0.02 * g).addScaledVector(air.wind.clone().normalize(), 0.03 * g);
+  hood.position.y += g * (0.012 + 0.01 * Math.sin(air.t * 23)) - 0.04; hood.scale.set(1.25, 0.62 + 0.07 * g * Math.sin(air.t * 31), 0.55 + 0.2 * g);
+}
 function pose(s, inp, dt) {
   if (s.stance != null) inp = { ...inp, fore: s.stance }; // when stopping the body shows where the weight really is
   rider.position.set(...s.p); rider.quaternion.set(...s.q);
@@ -134,13 +208,14 @@ function pose(s, inp, dt) {
     if (grabbing) handT.set((inp.lean * side < -0.3 ? -side : side) * 0.22, -L + 0.1, reach * 2.2 - 0.12);
     if (grabbing) sp.hands[i].p?.lerp(handT, Math.min(1, dt * 18));
     const hand = follow(sp.hands[i], handT, push.clone().multiplyScalar(1.4), dt).clone().sub(sh).clampLength(0, 0.615).add(sh), elbow = joint(sh, hand, 0.31, 0.31, turn(V(side, -0.25, 0.35)));
-    shoulders[i].position.copy(sh); stretch(upper[i], sh, elbow); elbows[i].position.copy(elbow); stretch(fore[i], elbow, hand); gloves[i].position.copy(hand);
+    shoulders[i].position.copy(sh); stretch(upper[i], sh, elbow); elbows[i].position.copy(elbow); stretch(foreArm[i], elbow, hand); gloves[i].position.copy(hand);
     const tip = hand.clone().add(V(side * 0.12, -0.75, 0.6).applyAxisAngle(UP, -s.twist).setLength(0.95)); stretch(poles[i], hand, tip);
     Object.entries({ sh, el: elbow, hand, top, knee, foot, tip }).forEach(([k, v]) => (J[k][i] = v.clone()));
   });
   stretch(torso, hip, chest); pelvis.position.copy(hip); chestBall.position.copy(chest);
+  hang(chest, head, turn(V(0, 0, 1), 0.6));
   headM.position.copy(head); J.hip = hip.clone(); J.chest = chest.clone(); J.head = head.clone();
-  goggles.position.copy(head).add(turn(V(0, 0.02, -0.125), 0.75)); goggles.rotation.set(0, -s.twist * 0.75, 0);
+  headM.rotation.set(0, -s.twist * 0.75, 0);
 }
 
 // Ragdoll: on a crash the body goes limp (points joined by sticks) and the skis and poles come off
@@ -193,9 +268,9 @@ function ragPose() {
   const R = rag, up = R.chest.p.clone().sub(R.hip.p).normalize(), right = R.sh[1].p.clone().sub(R.sh[0].p).normalize();
   const fwd = up.clone().cross(right).normalize(), basis = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(fwd.clone().negate()).normalize(), up, fwd.clone().negate()));
   stretch(torso, R.hip.p, R.chest.p); pelvis.position.copy(R.hip.p); chestBall.position.copy(R.chest.p); headM.position.copy(R.head.p);
-  goggles.position.copy(R.head.p).addScaledVector(fwd, 0.125); goggles.quaternion.copy(basis);
+  headM.quaternion.copy(basis); hang(R.chest.p, R.head.p, fwd.clone().negate());
   for (const i of [0, 1]) {
-    shoulders[i].position.copy(R.sh[i].p); stretch(upper[i], R.sh[i].p, R.el[i].p); elbows[i].position.copy(R.el[i].p); stretch(fore[i], R.el[i].p, R.hand[i].p); gloves[i].position.copy(R.hand[i].p);
+    shoulders[i].position.copy(R.sh[i].p); stretch(upper[i], R.sh[i].p, R.el[i].p); elbows[i].position.copy(R.el[i].p); stretch(foreArm[i], R.el[i].p, R.hand[i].p); gloves[i].position.copy(R.hand[i].p);
     stretch(shin[i], R.foot[i].p, R.knee[i].p); stretch(thigh[i], R.knee[i].p, R.top[i].p); knees[i].position.copy(R.knee[i].p);
     boots[i].position.copy(R.foot[i].p); boots[i].quaternion.setFromUnitVectors(UP, R.knee[i].p.clone().sub(R.foot[i].p).normalize());
     const [a, b] = R.ski[i], z = b.p.clone().sub(a.p).normalize(), mx = (a.p.x + b.p.x) / 2, mz = (a.p.z + b.p.z) / 2, n = V(...P.normal(mx, mz));
@@ -258,6 +333,9 @@ ren.setAnimationLoop(now => {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt;
   const inp = input(dt); let impact = 0; while (acc >= STEP) { P.step(s, inp, STEP); impact = Math.max(impact, s.impact); acc -= STEP; }
   if (-s.p[2] > 450 || Math.abs(s.p[0]) > 55) P.reset(s);
+  air.t = now / 1000;
+  if (rag) air.wind.copy(rag.hip.o).sub(rag.hip.p).multiplyScalar(240);
+  else air.wind.set(...s.v).negate().applyQuaternion(new THREE.Quaternion(...s.q).invert());
   if (!s.crashed) { if (rag) { rag = null; boots.forEach(b => b.quaternion.identity()); } pose(s, inp, dt); }
   else { if (!rag) { pose(s, inp, dt); makeRag(s); } ragStep(dt); ragPose(); }
   snowFx(dt, impact);
@@ -267,7 +345,7 @@ ren.setAnimationLoop(now => {
   cam.position.lerp(want, Math.min(1, dt * 6)); look.copy(p).addScaledVector(heading, 3); cam.lookAt(look);
   sun.target.position.copy(p); sun.position.copy(p).add(V(14, 25, 10));
   if (!s.grounded) best = Math.max(best, s.air);
-  hud.innerHTML = `v13 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
+  hud.innerHTML = `v14 · ${(P.speed(s) * 3.6).toFixed(0)} km/h · air ${s.air.toFixed(2)} s (best ${best.toFixed(2)}) · spin ${Math.abs(s.spin * 57.3).toFixed(0)}° · flip ${Math.abs(s.flip * 57.3).toFixed(0)}°${s.crashed ? '<br><b>Crashed. Press R.</b>' : ''}`;
   ren.render(scene, cam);
 });
 </script></body></html>
