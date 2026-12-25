@@ -151,7 +151,7 @@ export function step(s, input, dt) {
   s.rail = s.grounded ? rail : null;
   if (s.rail) { // a very slight pull toward the middle. Position only: the rotation is all yours
     F[0] += clamp((s.rail.x - s.p[0]) * 220 - s.v[0] * 70, -130, 130);
-  } else if (s.grounded && len(s.v) > 18) F = add(F, mul(norm(s.v), -MASS * (len(s.v) - 18))); // park speed check keeps every jump reachable
+  } else if (s.grounded && len(s.v) > 14) F = add(F, mul(norm(s.v), -MASS * 1.3 * (len(s.v) - 14))); // park speed check keeps every jump reachable
   const snowTorque = T.slice();
   if (s.grounded && !s.crashed) {
     // Muscles: hold the stance the player asks for. They can only push while the skis are loaded.
@@ -161,11 +161,11 @@ export function step(s, input, dt) {
     if (facing < -0.3) s.dir = -1; else if (facing > 0.3) s.dir = 1;
     const steer = i.lean; // screen-relative: A goes left either way
     // how fast the legs are asked to turn the skis (+ = left), limited by speed
-    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 3.75, 36 / Math.max(moving, 1)) * sharp;
+    const turn = -clamp(steer, -0.7, 0.7) * Math.min(moving / 3, 42 / Math.max(moving, 1)) * sharp;
     const side = norm(cross(fwd, n)), ahead = norm(sub(fwd, mul(n, dot(fwd, n))));
     // lean as far as this turn needs; in a stop, lean back against the skid
     // roll from edge to edge at a human pace: snapping across would fling the body off the snow
-    const bankTo = clamp(Math.atan(-turn * moving / G) + steer * 0.12, -1.05, 1.05);
+    const bankTo = clamp(Math.atan(-turn * moving / G) * 0.65 + steer * 0.08, -0.68, 0.68);
     s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -2.6 * dt, 2.6 * dt);
     if (s.rail) s.bank = 0;
     const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18 * (1 - smooth(s.hold * 3))))));
@@ -192,7 +192,7 @@ export function step(s, input, dt) {
   }
 
   const small = s.grounded ? s.crouch : Math.max(s.crouch, i.tuck, i.grab * 0.85);
-  const I = [12 - 6 * small, 4.4 - 1.7 * small, 11 - 5.5 * small]; // tucking lowers inertia
+  const I = [10 - 5 * small, 3.6 - 1.4 * small, 9 - 4.5 * small]; // tucking lowers inertia
   if (!s.grounded && !s.crashed) { // in the air only small body movements: they cannot create much rotation
     T = add(T, add(mul(right, -i.flipIn * 24 - i.fore * 26), [0, -i.twist * 6 - i.lean * 7, 0]));
         if (!s.flipping && !i.flipIn && !i.fore) { // without a thrown flip the rider naturally keeps feet under them
