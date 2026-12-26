@@ -19,7 +19,7 @@ function boughTextures() {
     const along = Math.atan2(by - ay, bx - ax);
     for (let n = 0; n < 75; n++) {
       const t = rnd(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t, a = along + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 7 + rnd() * 12;
-      g.strokeStyle = `hsl(${105 + rnd() * 50},${18 + rnd() * 22}%,${9 + rnd() * 17}%)`; g.lineWidth = 1.6 + rnd();
+      g.strokeStyle = `hsl(${100 + rnd() * 40},${34 + rnd() * 22}%,${19 + rnd() * 22}%)`; g.lineWidth = 1.6 + rnd();
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
     }
   }
@@ -95,7 +95,7 @@ export function createTreeModels(renderer, nearRange) {
         bool bark = vUv.x < -0.5; vec4 t = texture2D(map, vUv);
         if (!bark && t.a < 0.3) discard;
         float ao = vShade * (0.8 + 1.4 * max(vDepth, -0.14));
-        ${bake === 'colour' ? 'gl_FragColor = vec4(bark ? vec3(0.045, 0.032, 0.025) : t.rgb * ao, 1.0);' : 'gl_FragColor = vec4(bark ? 0.0 : texture2D(snowMask, vUv).r, clamp(ao, 0.0, 1.0), 0.0, 1.0);'}
+        ${bake === 'colour' ? 'gl_FragColor = vec4(bark ? vec3(0.045, 0.032, 0.025) : t.rgb * ao * 1.45, 1.0);' : 'gl_FragColor = vec4(bark ? 0.0 : texture2D(snowMask, vUv).r, clamp(ao, 0.0, 1.0), 0.0, 1.0);'}
       }`,
   });
   const clearColour = renderer.getClearColor(new THREE.Color()), clearAlpha = renderer.getClearAlpha(), materials = [flat('colour'), flat('mask')];

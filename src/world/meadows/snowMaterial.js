@@ -55,7 +55,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         diffuseColor.rgb = mix(snow, stone, rock);
         float wood = (1.0 - smoothstep(282.0, 522.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(5000.0, 9000.0, far);
         wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.12, 0.13), wood * 0.8); // forest too distant to draw tree by tree
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.085, 0.045), wood * 0.85); // forest too distant to draw tree by tree
         diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain
         ${patch ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.81, 0.97), clamp(-dent(vAt.xz) * 3.0, 0.0, 1.0) * fade(vAt.xz)); // packed blue inside the trench' : ''}`)
       .replace('#include <normal_fragment_maps>', `

@@ -1,9 +1,9 @@
 // Where every tree stands. Pure and deterministic: the same square of mountain always grows the same forest.
 import { clamp, smooth } from '../../../core/math.js';
 
-const FT4000 = 1219, ORIGIN_ELEV = 1640;
-/** Deepest snow load high up, almost bare branches low down; starts whitening at 4,000 ft. */
-export const snowLoad = elev => 0.08 + 0.6 * smooth(clamp((elev - FT4000) / 620, 0, 1));
+const ORIGIN_ELEV = 1640;
+/** How much snow sits on a tree at this height: none, the trees are plain green. */
+export const snowLoad = () => 0;
 /** 1 = full forest, 0 = above the trees. Thins out around 7,000 ft (2,134 m). */
 export const treeline = (elev, wobble) => 1 - smooth(clamp((elev + wobble - 1952) / 240, 0, 1));
 
