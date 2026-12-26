@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import './style.css';
 import { setWorld } from './world/current.js';
-import { createScene } from './scene.js';
+import { createScene, SUN } from './scene.js';
+import { createSky } from './world/meadows/sky.js';
 import { createSkier, reset, step } from './ski/physics.js';
 import { createRiderModel } from './rider/model.js';
 import { createPoser } from './rider/pose.js';
@@ -28,7 +29,8 @@ const inPark = new URLSearchParams(location.search).has('park');
 async function start() {
   const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
   const { scene, camera, renderer, sun } = createScene(inPark);
-  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world);
+  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN);
+  const sky = inPark ? null : createSky(scene, SUN);
   const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, await loadOsm(`${import.meta.env.BASE_URL}data/`)));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
@@ -51,7 +53,7 @@ async function start() {
   $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : '<a href="./?park">Go to the practice park</a>';
 
   restart(); $('loading').hidden = true;
-  const SUN_AT = new THREE.Vector3(42, 75, 30);
+  const SUN_AT = SUN.clone().multiplyScalar(90);
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const frame = now => {
@@ -70,6 +72,7 @@ async function start() {
     follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
     view.update(camera.position); forest?.update(camera.position);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
+    sky?.follow(camera.position);
     hud.update(s);
     renderer.render(scene, camera);
   };

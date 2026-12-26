@@ -1,0 +1,49 @@
+// What the ground looks like, painted per pixel: wind-textured snow, glitter, banded rock and forest floor.
+import * as THREE from 'three';
+
+export function createSnowMaterial(sunDir) {
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.sunDir = { value: sunDir.clone().normalize() };
+    shader.vertexShader = 'attribute float aLit; varying float vLit; varying vec3 vAt; varying vec3 vUpN;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vUpN = normal; vLit = aLit;');
+    shader.fragmentShader = `uniform vec3 sunDir; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
+      float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      // small relief in the snow surface: wind ripples, lumps and grain (metres)
+      float relief(vec2 p, float far) {
+        vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
+        return noise(w * vec2(0.22, 0.75)) * 0.16 * (1.0 - smoothstep(60.0, 400.0, far)) + noise(p * 1.7) * 0.05 * (1.0 - smoothstep(20.0, 90.0, far)) + noise(p * 9.0) * 0.008 * (1.0 - smoothstep(5.0, 25.0, far));
+      }
+      float rockAmount() { float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
+    ` + shader.fragmentShader
+      .replace('#include <color_fragment>', `
+        float far = length(vViewPosition);
+        float rock = rockAmount();
+        vec3 snow = mix(vec3(0.80, 0.84, 0.91), vec3(0.90, 0.915, 0.945), noise(vAt.xz * 0.018) * 0.7 + noise(vAt.xz * 0.11) * 0.3);
+        float strata = noise(vec2(vAt.y * 0.35 + noise(vAt.xz * 0.02) * 6.0, 1.0)) * 0.6 + noise(vAt.xz * 0.6 + vAt.y * 0.4) * 0.4;
+        vec3 stone = mix(vec3(0.045, 0.04, 0.04), vec3(0.23, 0.19, 0.16), strata);
+        stone = mix(stone, snow, smoothstep(0.62, 0.85, noise(vAt.xz * 1.3 + vAt.y * 2.1)) * 0.8); // snow caught on ledges
+        diffuseColor.rgb = mix(snow, stone, rock);
+        float wood = (1.0 - smoothstep(130.0, 370.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(5000.0, 9000.0, far);
+        wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.12, 0.13), wood * 0.8); // forest too distant to draw tree by tree
+        diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain`)
+      .replace('#include <normal_fragment_maps>', `
+        {
+          float e = 0.04 + far * 0.002, h0 = relief(vAt.xz, far);
+          vec3 bump = vec3(h0 - relief(vAt.xz + vec2(e, 0.0), far), 0.0, h0 - relief(vAt.xz + vec2(0.0, e), far)) / e * (1.0 - rock);
+          bump += vec3(noise(vAt.xz * 0.9 + vAt.y) - 0.5, noise(vAt.xz * 1.4) - 0.5, noise(vAt.zx * 1.1 - vAt.y) - 0.5) * rock * 1.6;
+          normal = normalize(normal + (viewMatrix * vec4(bump, 0.0)).xyz);
+        }`)
+      .replace('#include <emissivemap_fragment>', `
+        { // single flakes catching the sun
+          vec2 cell = floor(vAt.xz * 38.0);
+          vec3 flake = normalize(vec3(hash(cell) - 0.5, 0.45, hash(cell + 17.0) - 0.5));
+          vec3 toEye = normalize(cameraPosition - vAt);
+          float glint = pow(max(dot(reflect(-sunDir, flake), toEye), 0.0), 260.0) * (1.0 - smoothstep(8.0, 45.0, far)) * (1.0 - rock) * vLit;
+          totalEmissiveRadiance += vec3(glint * 1.6);
+        }`);
+  };
+  return material;
+}
