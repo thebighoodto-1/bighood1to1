@@ -5,7 +5,11 @@ import { SPAWNS } from './spawns.js';
 
 export function createMeadows(tiles) {
   const layer = l => makeGrid(tiles.filter(t => t.layer === l));
-  const core = snowSmooth(layer(1)), grids = [core, layer(4), layer(10)];
+  return fromGrids([snowSmooth(layer(1)), layer(4), layer(10)]);
+}
+/** The same world rebuilt from finished grids (the background builder uses this). */
+export function fromGrids(grids) {
+  const core = grids[0];
   const height = composite(grids);
   const normal = (x, z) => norm([height(x - 0.5, z) - height(x + 0.5, z), 1, height(x, z - 0.5) - height(x, z + 0.5)]);
   /** Unit [x, z] pointing downhill. */

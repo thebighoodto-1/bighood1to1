@@ -31,7 +31,7 @@ function boughTextures() {
 }
 
 /** A tree 1 unit tall: trunk plus whorls of drooping boughs. */
-function conifer(seed) {
+function conifer(seed, simple = false) {
   let k = 0; const rnd = () => hash(k++, seed, 9);
   const pos = [], nor = [], uv = [], shade = [], idx = [];
   const vert = (p, n, u, v, s) => { pos.push(...p); nor.push(...n); uv.push(u, v); shade.push(s); return pos.length / 3 - 1; };
@@ -42,16 +42,17 @@ function conifer(seed) {
   for (let i = 0; i < 6; i++) { const a = i * 2, b = (i + 1) % 6 * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const bough = (yaw, y, len, lift, droop, width, s) => {
     const c = Math.cos(yaw), z = Math.sin(yaw), rows = [];
-    for (let i = 0; i < 3; i++) {
-      const t = i / 2, r = len * t, h = y + lift * len * t - droop * len * t * t, w = width * len * (i === 2 ? 0.55 : 1);
+    const spans = simple ? 1 : 2;
+    for (let i = 0; i <= spans; i++) {
+      const t = i / spans, r = len * t, h = y + lift * len * t - droop * len * t * t, w = width * len * (i === spans ? 0.55 : 1) * (simple ? 1.45 : 1);
       const n = [c * 0.55, 0.83, z * 0.55], at = (side, dy) => [c * r - z * w * side, h + dy, z * r + c * w * side];
       rows.push([vert(at(-1, -w * 0.45), n, t, 0, s), vert(at(0, 0), n, t, 0.5, s), vert(at(1, -w * 0.45), n, t, 1, s)]);
     }
-    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const a = rows[i][j], b = rows[i + 1][j]; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    for (let i = 0; i < spans; i++) for (let j = 0; j < 2; j++) { const a = rows[i][j], b = rows[i + 1][j]; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   };
-  const tiers = 21 + seed * 3, girth = [0.2, 0.17, 0.235][seed];
+  const tiers = simple ? 11 + seed : 21 + seed * 3, girth = [0.2, 0.17, 0.235][seed];
   for (let t = 0; t < tiers; t++) {
-    const f = t / tiers, y = 0.08 + 0.87 * f, len = girth * (1 - f) ** 0.8 + 0.018, n = 5 - (f > 0.7 ? 1 : 0);
+    const f = t / tiers, y = 0.08 + 0.87 * f, len = girth * (1 - f) ** 0.8 + 0.018, n = (simple ? 4 : 5) - (f > 0.7 ? 1 : 0);
     for (let b = 0; b < n; b++) bough((b + rnd() * 0.6) / n * Math.PI * 2 + t * 2.4, y + (rnd() - 0.5) * 0.025, len * (0.75 + rnd() * 0.4), 0.05 + f * 0.35, 0.3 + rnd() * 0.25 - f * 0.1, 0.4, 0.55 + 0.45 * f + rnd() * 0.15);
   }
   for (let b = 0; b < 4; b++) bough(b * 1.57, 0.93, 0.055, 1.3, 0.1, 0.4, 1);
@@ -63,8 +64,9 @@ function conifer(seed) {
 
 const SNOW = 'vec3(0.72, 0.78, 0.88)';
 
-export function createTreeModels(renderer) {
-  const tex = boughTextures(), shapes = [conifer(0), conifer(1), conifer(2)];
+export function createTreeModels(renderer, nearRange) {
+  const nearby = { value: nearRange };
+  const tex = boughTextures(), shapes = [conifer(0), conifer(1), conifer(2)], simple = [conifer(0, true), conifer(1, true), conifer(2, true)];
 
   const near = new THREE.MeshLambertMaterial({ map: tex.colour, alphaTest: 0.45, side: THREE.DoubleSide });
   near.onBeforeCompile = sh => {
@@ -106,11 +108,11 @@ export function createTreeModels(renderer) {
     });
     const material = new THREE.MeshLambertMaterial({ map: colour, alphaTest: 0.35 });
     material.onBeforeCompile = sh => {
-      sh.uniforms.snowMask = { value: mask };
-      sh.vertexShader = 'attribute float aSnow; varying float vSnow;\n' + sh.vertexShader
+      sh.uniforms.snowMask = { value: mask }; sh.uniforms.nearby = nearby;
+      sh.vertexShader = 'uniform float nearby; attribute float aSnow; varying float vSnow;\n' + sh.vertexShader
         .replace('#include <beginnormal_vertex>', `vec3 toCam = cameraPosition - instanceMatrix[3].xyz; vec2 face = normalize(toCam.xz);
           vec3 objectNormal = normalize(vec3(face.x * 0.55 + face.y * position.x * 2.5, 0.8, face.y * 0.55 - face.x * position.x * 2.5));`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = vec3(face.y * position.x, position.y, -face.x * position.x); vSnow = aSnow;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = vec3(face.y * position.x, position.y, -face.x * position.x) * step(nearby, length(toCam.xz)); vSnow = aSnow;')
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;');
       sh.fragmentShader = 'uniform sampler2D snowMask; varying float vSnow;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         diffuseColor *= texture2D(map, vMapUv); vec2 info = texture2D(snowMask, vMapUv).rg;
@@ -122,5 +124,5 @@ export function createTreeModels(renderer) {
     return { quad, material };
   });
   renderer.setRenderTarget(null); renderer.setClearColor(clearColour, clearAlpha);
-  return { shapes, near, nearDepth, billboards };
+  return { shapes, simple, near, nearDepth, billboards };
 }

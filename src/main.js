@@ -23,6 +23,7 @@ import { buildMeadowsView } from './world/meadows/view.js';
 import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
+import { createBuilder } from './world/meadows/build/builder.js';
 
 const $ = id => document.getElementById(id);
 const inPark = new URLSearchParams(location.search).has('park');
@@ -30,14 +31,16 @@ const inPark = new URLSearchParams(location.search).has('park');
 async function start() {
   const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
   const { scene, camera, renderer, sun } = createScene(inPark);
-  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN);
+  const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
+  const builder = inPark ? null : createBuilder(world, osm, SUN);
+  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder);
   const sky = inPark ? null : createSky(scene, SUN);
-  const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, await loadOsm(`${import.meta.env.BASE_URL}data/`)));
+  const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, osm), builder);
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-  const restart = () => { fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera.position); };
+  const restart = () => { fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn);
@@ -73,7 +76,7 @@ async function start() {
     view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
-    view.update(camera.position); forest?.update(camera.position);
+    view.update(camera.position); forest?.update(camera, at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
     hud.update(s);

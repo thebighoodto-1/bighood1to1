@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const WINDOW = 64, TEX = 512, TEXEL = WINDOW / TEX; // metres and texels of remembered snow
-const SIZE = 48, SEG = 384, STEP = SIZE / SEG, RECENTRE = 6;
+const SIZE = 48, RECENTRE = 6, HEIGHTS = SIZE * 2 + 3; // a height every 0.5 m
 const FLAT = 128, UNIT = 0.0025; // one texel level = 2.5 mm
 export const FLUFF = 0.05; // loose snow sitting on the packed base the skis ride on
 
@@ -10,17 +10,26 @@ export function createPowderState() {
   const data = new Uint8Array(TEX * TEX).fill(FLAT);
   const map = new THREE.DataTexture(data, TEX, TEX, THREE.RedFormat, THREE.UnsignedByteType);
   map.wrapS = map.wrapT = THREE.RepeatWrapping; map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+  const heights = new Float32Array(HEIGHTS * HEIGHTS), heightMap = new THREE.DataTexture(heights, HEIGHTS, HEIGHTS, THREE.RedFormat, THREE.FloatType);
   // shared with the terrain shader: the deformation picture and the square the patch replaces
-  return { data, map, uniforms: { deformMap: { value: map }, hole: { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) } } };
+  return { data, map, heights, heightMap, uniforms: { deformMap: { value: map }, heightMap: { value: heightMap }, centre: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) } } };
+}
+
+/** Grid lines 12.5 cm apart near the skier, widening toward the edge where the difference cannot be seen. */
+function lines() {
+  const out = [0]; let u = 0;
+  while (u < SIZE / 2) { u = Math.min(SIZE / 2, u + (u < 11 ? 0.125 : Math.min(0.6, 0.125 + (u - 11) * 0.06))); out.push(u); }
+  return [...out.slice(1).reverse().map(v => -v), ...out];
 }
 
 export function createPowder(scene, world, material, state) {
-  const { data, map, uniforms } = state, N = SEG + 1;
-  const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), lit = new Float32Array(N * N).fill(1), idx = new Uint32Array(SEG * SEG * 6);
-  for (let r = 0, k = 0; r < SEG; r++) for (let c = 0; c < SEG; c++, k += 6) { const a = r * N + c, b = a + N; idx.set([a, b, a + 1, a + 1, b, b + 1], k); }
+  const { data, map, uniforms, heights, heightMap } = state, axis = lines(), N = axis.length;
+  const pos = new Float32Array(N * N * 3), up = new Float32Array(N * N * 3), idx = new Uint32Array((N - 1) * (N - 1) * 6);
+  for (let r = 0, i = 0; r < N; r++) for (let c = 0; c < N; c++, i++) { pos[i * 3] = axis[c]; pos[i * 3 + 2] = axis[r]; up[i * 3 + 1] = 1; }
+  for (let r = 0, k = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++, k += 6) { const a = r * N + c, b = a + N; idx.set([a, b, a + 1, a + 1, b, b + 1], k); }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aLit', new THREE.BufferAttribute(lit, 1));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+  geo.setAttribute('aLit', new THREE.BufferAttribute(new Float32Array(N * N).fill(1), 1)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh);
 
   let cx = Infinity, cz = Infinity, win = null; const wrap = i => ((i % TEX) + TEX) % TEX;
@@ -35,19 +44,12 @@ export function createPowder(scene, world, material, state) {
     win = next;
   }
 
+  /** Move the patch: only the small height picture changes, the mesh itself never does. */
   function recentre(x, z) {
-    cx = Math.round(x); cz = Math.round(z); const x0 = cx - SIZE / 2, z0 = cz - SIZE / 2;
-    // heights on a 0.5 m lattice, interpolated: cheap, and smooth enough for snow
-    const G = SIZE * 2 + 3, grid = new Float32Array(G * G);
-    for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) grid[r * G + c] = world.height(x0 + (c - 1) * 0.5, z0 + (r - 1) * 0.5);
-    const at = (u, v) => { const c = Math.min(G - 2, Math.max(0, u | 0)), r = Math.min(G - 2, Math.max(0, v | 0)), fu = u - c, fv = v - r, k = r * G + c; return (grid[k] * (1 - fu) + grid[k + 1] * fu) * (1 - fv) + (grid[k + G] * (1 - fu) + grid[k + G + 1] * fu) * fv; };
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const u = c * STEP * 2 + 1, v = r * STEP * 2 + 1, k = (r * N + c) * 3;
-      const nx = at(u - 2, v) - at(u + 2, v), nz = at(u, v - 2) - at(u, v + 2), l = Math.hypot(nx, 2, nz);
-      pos[k] = x0 + c * STEP; pos[k + 1] = at(u, v); pos[k + 2] = z0 + r * STEP; nor[k] = nx / l; nor[k + 1] = 2 / l; nor[k + 2] = nz / l;
-    }
-    geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
-    uniforms.hole.value.set(x0 + 0.3, z0 + 0.3, x0 + SIZE - 0.3, z0 + SIZE - 0.3);
+    cx = Math.round(x); cz = Math.round(z); const x0 = cx - SIZE / 2 - 0.5, z0 = cz - SIZE / 2 - 0.5;
+    for (let r = 0; r < HEIGHTS; r++) for (let c = 0; c < HEIGHTS; c++) heights[r * HEIGHTS + c] = world.height(x0 + c * 0.5, z0 + r * 0.5);
+    heightMap.needsUpdate = true; uniforms.centre.value.set(cx, cz);
+    uniforms.hole.value.set(cx - SIZE / 2 + 0.3, cz - SIZE / 2 + 0.3, cx + SIZE / 2 - 0.3, cz + SIZE / 2 - 0.3);
   }
 
   /** Press a round dent: a flat-bottomed trench of `depth` metres with a low bank of pushed-out snow round it. */

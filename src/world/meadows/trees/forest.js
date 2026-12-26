@@ -13,6 +13,13 @@ function noise(x, z, k) {
   return (hash(i, j, k) * (1 - u) + hash(i + 1, j, k) * u) * (1 - v) + (hash(i, j + 1, k) * (1 - u) + hash(i + 1, j + 1, k) * u) * v;
 }
 
+export const STRIDE = 8; // x, y, z, height, width, snow, turn, kind
+export function packTrees(list) {
+  const out = new Float32Array(list.length * STRIDE);
+  list.forEach((t, i) => out.set([t.x, t.y, t.z, t.h, t.w, t.snow, t.turn, t.kind], i * STRIDE));
+  return out;
+}
+
 const CELL = 128;
 /** Buckets of line segments to keep clear (runs and lifts), for fast "am I on a run?" tests. */
 function corridors() {

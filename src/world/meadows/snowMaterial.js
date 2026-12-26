@@ -19,9 +19,20 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
       float dent(vec2 p) { return (texture2D(deformMap, p / 64.0).r * 255.0 - 128.0) * 0.0025; }
     `;
     shader.vertexShader = dent + 'attribute float aLit; varying float vLit; varying vec3 vAt; varying vec3 vUpN;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${patch ? 'transformed.y += (dent(position.xz) + 0.05) * fade(position.xz);' : ''}
-        vAt = position; vUpN = normal; vLit = aLit;`);
+      shader.vertexShader
+        .replace('#include <beginnormal_vertex>', patch ? `
+          vec2 world = position.xz + centre, at = position.xz * 2.0 + 49.0;
+          float ground = lay(at);
+          vec3 objectNormal = normalize(vec3(lay(at - vec2(2.0, 0.0)) - lay(at + vec2(2.0, 0.0)), 2.0, lay(at - vec2(0.0, 2.0)) - lay(at + vec2(0.0, 2.0))));` : '#include <beginnormal_vertex>')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${patch ? 'transformed = vec3(world.x, ground + (dent(world) + 0.05) * fade(world), world.y);' : ''}
+        vAt = transformed; vUpN = objectNormal; vLit = aLit;`);
+    if (patch) shader.vertexShader = `uniform sampler2D heightMap; uniform vec2 centre;
+      float lay(vec2 p) { // smooth lookup of the ground height picture
+        ivec2 i = ivec2(clamp(p, 0.0, 97.999)); vec2 f = clamp(p, 0.0, 97.999) - vec2(i);
+        return mix(mix(texelFetch(heightMap, i, 0).r, texelFetch(heightMap, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(heightMap, i + ivec2(0, 1), 0).r, texelFetch(heightMap, i + ivec2(1, 1), 0).r, f.x), f.y);
+      }
+    ` + shader.vertexShader;
     shader.fragmentShader = dent + `uniform vec3 sunDir; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       uniform sampler2D noiseMap; // the same value noise as before, read from a picture instead of computed
