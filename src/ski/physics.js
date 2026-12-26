@@ -19,7 +19,7 @@ export function reset(s, spawn = world.spawns[0]) {
   s.q = fromAxes(cross(f, n), n, mul(f, -1));
   s.p = add([x, world.height(x, z), z], mul(n, LEG - 0.02));
   s.v = mul(f, speed); s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.wound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0; s.stance = null;
+  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0; s.stance = null; s.charge = 0; s.popT = 0; s.push = 0;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -50,6 +50,12 @@ export function step(s, input, dt) {
 
   const q = s.q, right = rot(q, [1, 0, 0]), up = rot(q, [0, 1, 0]), fwd = rot(q, [0, 0, -1]);
   const n = world.normal(s.p[0], s.p[2]);
+  // pop: load the legs with crouch, let go, and they throw you off the snow
+  s.popT = Math.max(0, (s.popT || 0) - dt);
+  if (i.crouch > 0.5) s.charge = Math.max(s.charge || 0, s.crouch);
+  else if (s.charge) { if (s.grounded && !s.crashed && s.charge > 0.2) { s.push = s.charge; s.popT = 0.45; } s.charge = 0; }
+  // the legs spring first; the kick lands as they straighten (or as the skis come unstuck)
+  if (s.push && (s.crouch < 0.3 || !s.grounded)) { s.v = add(s.v, mul(n, 2.6 * s.push)); s.push = 0; }
   // S + A/D builds up: first a tighter turn, and only if held does it slide out into a hockey stop
   if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
   if (i.brake && i.lean * s.stopSide < -0.4) { s.hold = 0; s.stopSide = 0; } // other way: start over
@@ -98,9 +104,9 @@ export function step(s, input, dt) {
   });
 
   F = add(F, mul(s.v, -0.5 * 1.2 * (0.34 - 0.2 * s.crouch) * len(s.v))); // air drag, less when tucked
-  // while turning, the legs reach down to keep the skis on the snow (not at a jump, where air is wanted)
+  // while turning, the legs soak up small bumps; a pop or a real lip (leaving the snow fast) is left alone
   const hop = world.hop(s.p[0], s.p[2]);
-  if ((i.lean || i.brake) && !hop && !s.crashed && s.air < 0.25) {
+  if ((i.lean || i.brake) && !hop && !s.crashed && s.air < 0.12 && !s.popT && i.crouch < 0.5 && dot(s.v, n) < 1.2) {
     const clear = (s.p[1] - world.surface(s.p[0], s.p[2], s.p[1]).h) * n[1] - legLen;
     if (clear < 0.45) F = add(F, mul(n, -MASS * (5 + 14 * Math.max(0, dot(s.v, n)))));
   }
@@ -158,7 +164,7 @@ export function step(s, input, dt) {
   const small = s.grounded ? s.crouch : Math.max(s.crouch, i.tuck, i.grab * 0.85);
   const I = [10 - 5 * small, 3.6 - 1.4 * small, 9 - 4.5 * small]; // tucking lowers inertia
   if (!s.grounded && !s.crashed) { // in the air only small body movements: they cannot create much rotation
-    T = add(T, add(mul(right, -i.flipIn * 24 - i.fore * 26), [0, -i.twist * 6 - i.lean * 7, 0]));
+    T = add(T, add(mul(right, -i.flipIn * 24 - i.fore * 26), [0, -i.twist * 6 - i.lean * 3, 0]));
         if (!s.flipping && !i.flipIn && !i.fore) { // without a thrown flip the rider naturally keeps feet under them
       const tilt = [s.w[0], 0, s.w[2]];
       T = add(T, mul(sub(mul(cross(up, [0, 1, 0]), 45), mul(tilt, 22)), Math.max(0, s.assist - 0.3) * 2));
@@ -185,7 +191,8 @@ export function step(s, input, dt) {
   }
   if (!s.grounded) { if (was) { s.air = 0; s.spin = 0; s.flip = 0; } const air0 = s.air; s.air += dt;
     // once properly airborne, the swinging shoulders and a thrown head and hips become the whole body's momentum
-    if (air0 <= 0.08 && s.air > 0.08 && !s.crashed) { s.L = add(s.L, add([0, -s.swing * 1.45, 0], mul(right, -s.tiltSwing * 2.3))); s.flipping = Math.abs(s.tiltSwing) > 5; s.swing = 0; s.wound = 0; s.tiltSwing = 0; s.tiltWound = 0; } s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
+    if (air0 <= 0.08 && s.air > 0.08 && !s.crashed) { s.L = add(mul(s.L, 0.6), mul(up, -0.45 * dot(s.L, up))); // the carve's turning stays on the snow; only what you throw goes with you
+      s.L = add(s.L, add([0, -s.swing * 1.45, 0], mul(right, -s.tiltSwing * 2.3))); s.flipping = Math.abs(s.tiltSwing) > 5; s.swing = 0; s.wound = 0; s.tiltSwing = 0; s.tiltWound = 0; } s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
 
   // crash: head or hips hit the snow, or the legs bottom out on a hard landing
   for (const local of [[0, 0.75, 0], [0, -0.1, 0]]) {

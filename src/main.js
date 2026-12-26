@@ -62,7 +62,7 @@ async function start() {
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const frame = now => {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
     const inp = input.read(dt); let impact = 0;
     while (acc >= STEP) { step(s, inp, STEP); impact = Math.max(impact, s.impact); acc -= STEP; }
     if (world.outOfBounds(s.p)) { reset(s, spawn); restart(); }

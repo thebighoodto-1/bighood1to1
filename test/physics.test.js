@@ -44,3 +44,14 @@ test('forest whitens with height, stops at treeline, leaves runs clear', async (
   assert.ok(fallLine(flat, 3000, 3000).length > 1);
   assert.ok(a.every(t => Math.abs(t.x - 3000) > 20), 'trees on the run');
 });
+
+test('a pop gets real air on the mountain, turning or not', () => {
+  const dir = new URL('../public/data/', import.meta.url), { files } = JSON.parse(readFileSync(new URL('terrain-manifest.json', dir)));
+  const world = setWorld(createMeadows(files.flatMap(f => parsePack(new Uint8Array(gunzipSync(readFileSync(new URL(f, dir))))))));
+  for (const spawn of world.spawns) for (const lean of [0, 0.5]) {
+    const s = createSkier(spawn); let air = 0;
+    run(s, 4); run(s, 0.6, () => ({ lean, crouch: 1 })); run(s, 2.5, () => ({ lean }), () => { if (!s.grounded) air = Math.max(air, s.air); });
+    assert.ok(air > 0.55, `${spawn.name} lean ${lean}: only ${air.toFixed(2)} s of air`);
+    assert.ok(!s.crashed, `${spawn.name} lean ${lean}: crashed landing`);
+  }
+});
