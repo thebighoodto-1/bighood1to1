@@ -16,7 +16,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
     shader.uniforms.sunDir = { value: sunDir.clone().normalize() };
     const dent = `uniform sampler2D deformMap; uniform vec4 hole;
       float fade(vec2 p) { return smoothstep(0.0, 5.0, min(min(p.x - hole.x, hole.z - p.x), min(p.y - hole.y, hole.w - p.y))); }
-      float dent(vec2 p) { return (texture2D(deformMap, p / 64.0).r * 255.0 - 128.0) * 0.0025; }
+      float dent(vec2 p) { return (texture2D(deformMap, p / 64.0).r * 255.0 - 128.0) * 0.004; }
     `;
     shader.vertexShader = dent + 'attribute float aLit; varying float vLit; varying vec3 vAt; varying vec3 vUpN;\n' +
       shader.vertexShader
@@ -25,7 +25,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           float ground = lay(at);
           vec3 objectNormal = normalize(vec3(lay(at - vec2(2.0, 0.0)) - lay(at + vec2(2.0, 0.0)), 2.0, lay(at - vec2(0.0, 2.0)) - lay(at + vec2(0.0, 2.0))));` : '#include <beginnormal_vertex>')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${patch ? 'transformed = vec3(world.x, ground + (dent(world) + 0.05) * fade(world), world.y);' : ''}
+        ${patch ? 'transformed = vec3(world.x, ground + (dent(world) + 0.3) * fade(world), world.y);' : ''}
         vAt = transformed; vUpN = objectNormal; vLit = aLit;`);
     if (patch) shader.vertexShader = `uniform sampler2D heightMap; uniform vec2 centre;
       float lay(vec2 p) { // smooth lookup of the ground height picture
@@ -53,11 +53,11 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         vec3 stone = mix(vec3(0.045, 0.04, 0.04), vec3(0.23, 0.19, 0.16), strata);
         stone = mix(stone, snow, smoothstep(0.62, 0.85, noise(vAt.xz * 1.3 + vAt.y * 2.1)) * 0.8); // snow caught on ledges
         diffuseColor.rgb = mix(snow, stone, rock);
-        float wood = (1.0 - smoothstep(130.0, 370.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(5000.0, 9000.0, far);
+        float wood = (1.0 - smoothstep(282.0, 522.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(5000.0, 9000.0, far);
         wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.12, 0.13), wood * 0.8); // forest too distant to draw tree by tree
         diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain
-        ${patch ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.81, 0.97), clamp(-dent(vAt.xz) * 9.0, 0.0, 1.0) * fade(vAt.xz)); // packed blue inside the trench' : ''}`)
+        ${patch ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.81, 0.97), clamp(-dent(vAt.xz) * 3.0, 0.0, 1.0) * fade(vAt.xz)); // packed blue inside the trench' : ''}`)
       .replace('#include <normal_fragment_maps>', `
         {
           float e = 0.04 + far * 0.002, h0 = relief(vAt.xz, far);

@@ -52,10 +52,10 @@ function pose(s, inp, dt) {
     skis[i].rotation.set(0, shift, 0);
     const a = skis[i].geometry.attributes.position;
     for (let v = 0; v < a.count; v++) {
-      const z = base[v * 3 + 2], n = z / 0.83, curl = z < -0.55 ? (-z - 0.55) ** 2 * 0.75 : z > 0.57 ? (z - 0.57) ** 2 * 0.65 : 0; // twin tips, rising gently
-      const tip = Math.max(0, (Math.abs(z) - 0.69) / 0.14), end = Math.sqrt(Math.max(0, 1 - tip * tip * 0.98)); // half-round tip and tail
-      const edge = Math.sqrt(1 - 0.75 * Math.min(1, Math.abs(base[v * 3]) / 0.095) ** 6) * (1 - 0.4 * tip * tip); // soft rails, thinner at the very ends
-      a.array[v * 3] = base[v * 3] * (0.86 + 0.28 * n * n) * end; // sidecut: narrow waist, wide ends
+      const z = base[v * 3 + 2], n = z / 1.0, curl = z < -0.66 ? (-z - 0.66) ** 2 * 0.52 : z > 0.69 ? (z - 0.69) ** 2 * 0.45 : 0; // twin tips, rising gently
+      const tip = Math.max(0, (Math.abs(z) - 0.83) / 0.17), end = Math.sqrt(Math.max(0, 1 - tip * tip * 0.98)); // half-round tip and tail
+      const edge = Math.sqrt(1 - 0.75 * Math.min(1, Math.abs(base[v * 3]) / 0.16) ** 6) * (1 - 0.4 * tip * tip); // soft rails, thinner at the very ends
+      a.array[v * 3] = base[v * 3] * (0.88 + 0.2 * n * n) * end; // sidecut: narrow waist, wide ends
       a.array[v * 3 + 1] = base[v * 3 + 1] * edge + flex * n * n * 0.7 + curl; // a stiff ski: little visible bend
     }
     a.needsUpdate = true; skis[i].geometry.computeVertexNormals();

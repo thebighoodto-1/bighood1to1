@@ -4,8 +4,8 @@ import { clamp, smooth } from '../../../core/math.js';
 const FT4000 = 1219, ORIGIN_ELEV = 1640;
 /** Deepest snow load high up, almost bare branches low down; starts whitening at 4,000 ft. */
 export const snowLoad = elev => 0.08 + 0.6 * smooth(clamp((elev - FT4000) / 620, 0, 1));
-/** 1 = full forest, 0 = above the trees. Thins out around 6,500 ft (1,981 m). */
-export const treeline = (elev, wobble) => 1 - smooth(clamp((elev + wobble - 1800) / 240, 0, 1));
+/** 1 = full forest, 0 = above the trees. Thins out around 7,000 ft (2,134 m). */
+export const treeline = (elev, wobble) => 1 - smooth(clamp((elev + wobble - 1952) / 240, 0, 1));
 
 export const hash = (x, z, k = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, z, k) {

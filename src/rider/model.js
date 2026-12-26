@@ -10,7 +10,7 @@ const side2 = f => [f(), f()];
 const black = std(0x121317, 0.55), shell = std(0x0d0e11, 0.24, 0.3), steel = std(0xc9d2da, 0.28, 0.85), trim = std(0xff1f9c, 0.4, 0.2), plastic = std(0x1d2026, 0.42);
 
 // skis: the physics pose bends these boxes, so only the graphic and hardware live here
-const skiGeo = () => new THREE.BoxGeometry(0.19, 0.082, 1.66, 10, 4, 160); // short, fat and thick; rounded off in the pose
+const skiGeo = () => new THREE.BoxGeometry(0.32, 0.082, 2.0, 12, 4, 180); // long, very wide and thick; rounded off in the pose
 // Original arcade-style topsheet: black, with pink and violet lanes, bumpers and checkers.
 const art = document.createElement('canvas'); art.width = 128; art.height = 1024; {
   const g = art.getContext('2d'); let s = 11; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
@@ -26,7 +26,7 @@ const art = document.createElement('canvas'); art.width = 128; art.height = 1024
   for (let i = 0; i < 26; i++) { const x = rnd() * 128, y = 90 + rnd() * 250, r = 4 + rnd() * 17; poly([PINK, VIOLET, PALE][i % 3], [x, y - r], [x + r * 0.35, y - r * 0.2], [x + r, y], [x + r * 0.2, y + r * 0.4], [x, y + r], [x - r * 0.4, y + r * 0.2], [x - r, y], [x - r * 0.3, y - r * 0.3]); }
   for (let i = 0; i < 380; i++) { g.fillStyle = [PINK, VIOLET, PALE][i % 3]; g.beginPath(); g.arc(rnd() * 128, 100 + rnd() * 800, 0.6 + rnd() * 2, 0, 7); g.fill(); }
   g.fillStyle = '#0c0a10'; g.fillRect(0, 0, 128, 70); g.fillRect(0, 910, 128, 114); g.fillRect(34, 96, 60, 300);
-  g.fillStyle = PALE; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 30px sans-serif'; g.fillText('BH', 64, 40); g.font = '900 22px sans-serif'; g.fillText('PLAYFUL 166', 64, 958);
+  g.fillStyle = PALE; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 30px sans-serif'; g.fillText('BH', 64, 40); g.font = '900 22px sans-serif'; g.fillText('PLAYFUL 200', 64, 958);
   g.save(); g.translate(64, 246); g.rotate(Math.PI / 2); g.font = '900 46px sans-serif'; g.fillText('BIG HOOD', 0, 2); g.restore();
 }
 const artTex = new THREE.CanvasTexture(art); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;

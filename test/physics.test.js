@@ -36,7 +36,7 @@ test('meadows: terrain loads and matches known heights', () => {
 test('forest whitens with height, stops at treeline, leaves runs clear', async () => {
   const { createForest, snowLoad, treeline, fallLine } = await import('../src/world/meadows/trees/forest.js');
   assert.ok(snowLoad(1200) < 0.15 && snowLoad(1900) > 0.65);
-  assert.ok(treeline(1700, 0) === 1 && treeline(2100, 0) === 0);
+  assert.ok(treeline(1700, 0) === 1 && treeline(2250, 0) === 0);
   const flat = { height: () => -30, downhill: () => [0, 1], spawns: [{ x: 3000, z: 3000 }] };
   const forest = createForest(flat, null), a = forest.trees(2944, 3072, 128, 6, 1);
   assert.ok(a.length > 20);

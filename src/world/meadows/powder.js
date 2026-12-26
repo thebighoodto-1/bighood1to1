@@ -3,8 +3,8 @@ import * as THREE from 'three';
 
 const WINDOW = 64, TEX = 512, TEXEL = WINDOW / TEX; // metres and texels of remembered snow
 const SIZE = 48, RECENTRE = 6, HEIGHTS = SIZE * 2 + 3; // a height every 0.5 m
-const FLAT = 128, UNIT = 0.0025; // one texel level = 2.5 mm
-export const FLUFF = 0.05; // loose snow sitting on the packed base the skis ride on
+const FLAT = 128, UNIT = 0.004; // one texel level = 4 mm
+export const FLUFF = 0.3; // loose snow sitting on the packed base the skis ride on
 
 export function createPowderState() {
   const data = new Uint8Array(TEX * TEX).fill(FLAT);
@@ -54,7 +54,7 @@ export function createPowder(scene, world, material, state) {
 
   /** Press a round dent: a flat-bottomed trench of `depth` metres with a low bank of pushed-out snow round it. */
   function press(x, z, radius, depth) {
-    const reach = radius * 2.3, low = Math.max(0, FLAT - Math.round(depth / UNIT)), bank = Math.min(0.045, depth * 0.3) / UNIT;
+    const reach = radius * 2.3, low = Math.max(0, FLAT - Math.round(depth / UNIT)), bank = Math.min(0.12, depth * 0.3) / UNIT;
     for (let j = Math.floor((z - reach) / TEXEL); j <= Math.floor((z + reach) / TEXEL); j++) for (let i = Math.floor((x - reach) / TEXEL); i <= Math.floor((x + reach) / TEXEL); i++) {
       const d = Math.hypot((i + 0.5) * TEXEL - x, (j + 0.5) * TEXEL - z) / radius, k = wrap(j) * TEX + wrap(i);
       if (d < 1.35) { const v = d < 0.75 ? low : Math.round(low + (FLAT - low) * (d - 0.75) / 0.6); if (v < data[k]) data[k] = v; }
@@ -67,22 +67,22 @@ export function createPowder(scene, world, material, state) {
   function update(s, rider, impact, body) {
     const at = body || rider.position;
     if (Math.abs(at.x - cx) > RECENTRE || Math.abs(at.z - cz) > RECENTRE || !win) { scroll(at.x, at.z); recentre(at.x, at.z); map.needsUpdate = true; }
-    if (s.crashed) { press(at.x, at.z, 0.34, 0.14); last = [null, null]; map.needsUpdate = true; return; }
+    if (s.crashed) { press(at.x, at.z, 0.45, 0.4); last = [null, null]; map.needsUpdate = true; return; }
     if (!s.grounded || s.rail) { last = [null, null]; return; }
-    const depth = Math.min(0.2, 0.12 + s.skid * 0.025);
+    const depth = Math.min(0.45, 0.34 + s.skid * 0.05);
     [-1, 1].forEach((side, n) => {
-      const ends = [-0.76, 0.76].map(z => { p.set(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); return [p.x, p.z]; });
+      const ends = [-0.98, 0.98].map(z => { p.set(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); return [p.x, p.z]; });
       const prev = last[n] || ends; last[n] = ends;
       const moved = Math.min(3, Math.max(Math.hypot(ends[0][0] - prev[0][0], ends[0][1] - prev[0][1]), Math.hypot(ends[1][0] - prev[1][0], ends[1][1] - prev[1][1])));
-      if (moved < 0.02 || moved >= 3) return; // standing still, or teleported
-      const sweeps = Math.ceil(moved / 0.07);
+      if (moved >= 3) return; // teleported
+      const sweeps = Math.max(1, Math.ceil(moved / 0.07));
       for (let i = 1; i <= sweeps; i++) {
         const t = i / sweeps, mix = (e, axis) => prev[e][axis] + (ends[e][axis] - prev[e][axis]) * t;
-        for (let j = 0; j <= 14; j++) { const u = j / 14; press(mix(0, 0) * (1 - u) + mix(1, 0) * u, mix(0, 1) * (1 - u) + mix(1, 1) * u, 0.14, depth); }
+        for (let j = 0; j <= 14; j++) { const u = j / 14; press(mix(0, 0) * (1 - u) + mix(1, 0) * u, mix(0, 1) * (1 - u) + mix(1, 1) * u, 0.22, depth); }
       }
       map.needsUpdate = true;
     });
-    if (impact > 2) { for (let k = 0; k < 40; k++) press(at.x + (Math.random() - 0.5) * 0.8, at.z + (Math.random() - 0.5) * 1.4, 0.13, Math.min(0.2, impact * 0.03)); map.needsUpdate = true; }
+    if (impact > 2) { for (let k = 0; k < 40; k++) press(at.x + (Math.random() - 0.5) * 0.8, at.z + (Math.random() - 0.5) * 1.4, 0.13, Math.min(0.48, 0.3 + impact * 0.03)); map.needsUpdate = true; }
   }
   return { update, reset() { last = [null, null]; win = null; } };
 }
