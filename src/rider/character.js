@@ -81,13 +81,42 @@ function bind(geo) {
   geo.setAttribute('aSway', new THREE.BufferAttribute(sway, 2));
 }
 
+// how much bigger than the file to cut the jacket (0 = as modelled)
+const BAGGY = { body: 0.34, depth: 0.5, drop: 0.11, sleeve: 0.55 };
+
+/** Puff the jacket out: wider body, longer hem, fatter sleeves. Colours stay tied to the original shape. */
+function loosen(geo) {
+  const p = geo.attributes.position, idx = geo.attributes.skinIndex, wgt = geo.attributes.skinWeight;
+  geo.setAttribute('aPaint', p.clone());
+  const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const v = V(0, 0, 0), q = V(0, 0, 0), ab = V(0, 0, 0), ends = BONES.map(bindEnds);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); if (v.y < -0.114) continue;
+    let torso = 0, move = V(0, 0, 0);
+    for (let j = 0; j < 4; j++) {
+      const k = idx.getComponent(i, j), w = wgt.getComponent(i, j), bone = BONES[k];
+      if (k < 2) torso += w;
+      else if (bone.arm !== undefined && bone.b) { // out from the middle of the sleeve, easing off at the cuff
+        const [a, b] = ends[k]; ab.copy(b).sub(a); const t = Math.max(0, Math.min(1, q.copy(v).sub(a).dot(ab) / ab.lengthSq()));
+        q.copy(a).addScaledVector(ab, t); move.addScaledVector(v.clone().sub(q), w * BAGGY.sleeve * ramp(0.46, 0.37, Math.abs(v.x)));
+      }
+    }
+    const low = ramp(0.52, 0.0, v.y), below = 1 - ramp(0.52, 0.66, v.y); // fullest at the hem, none at the collar
+    move.x += v.x * torso * BAGGY.body * (0.35 + 0.65 * low) * below;
+    move.z += v.z * torso * BAGGY.depth * (0.35 + 0.65 * low) * below;
+    move.y -= BAGGY.drop * torso * ramp(0.22, -0.1, v.y);
+    p.setXYZ(i, v.x + move.x, v.y + move.y, v.z + move.z);
+  }
+  geo.computeVertexNormals();
+}
+
 /** Colours are painted per pixel from where that pixel sat in the A-pose. */
 function outfit(uniforms) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.82, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = 'attribute vec2 aSway; uniform vec3 sway[6]; uniform float time, gust; varying vec3 vBind;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;')
+    sh.vertexShader = 'attribute vec2 aSway; attribute vec3 aPaint; uniform vec3 sway[6]; uniform float time, gust; varying vec3 vBind;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = aPaint;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         {
           int g = int(aSway.x + 0.5);
@@ -121,7 +150,7 @@ export function createCharacter(rider) {
   let ready = false;
   new GLTFLoader().load(`${import.meta.env.BASE_URL}models/skier.glb`, gltf => {
     let geo; gltf.scene.traverse(o => { if (o.isMesh) geo ||= o.geometry; });
-    bind(geo);
+    bind(geo); loosen(geo);
     const mesh = new THREE.SkinnedMesh(geo, outfit(uniforms)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     rider.add(mesh); mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
     ready = true;
