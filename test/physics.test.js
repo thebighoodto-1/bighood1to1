@@ -55,3 +55,41 @@ test('a pop gets real air on the mountain, turning or not', () => {
     assert.ok(!s.crashed, `${spawn.name} lean ${lean}: crashed landing`);
   }
 });
+
+const meadows = () => {
+  const dir = new URL('../public/data/', import.meta.url), { files } = JSON.parse(readFileSync(new URL('terrain-manifest.json', dir)));
+  return setWorld(createMeadows(files.flatMap(f => parsePack(new Uint8Array(gunzipSync(readFileSync(new URL(f, dir))))))));
+};
+const flying = () => { const s = createSkier(park.spawns[0]); s.assist = 0; s.p = [s.p[0], s.p[1] + 500, s.p[2]]; s.grounded = false; run(s, 0.2); return s; };
+const mag = v => Math.hypot(...v);
+
+test('air: momentum is conserved whatever the keys do, and nudging cannot add spin', () => {
+  setWorld(park); const s = flying(); s.L = [3, 30, 4]; const before = [...s.L];
+  run(s, 1.5, t => ({ lean: t < 0.5 ? 1 : -1, fore: t < 0.7 ? 1 : -1, twist: t < 1 ? -1 : 1, flipIn: t < 0.9 ? 1 : -1, tuck: t > 0.6 ? 1 : 0 }));
+  assert.ok(mag(s.L.map((v, k) => v - before[k])) < 1e-6);
+  const still = flying(); run(still, 1, () => ({ lean: 0.7 })); run(still, 1);
+  assert.ok(mag(still.w) < 0.2, `left spinning at ${mag(still.w)}`);
+});
+
+test('air: tucking speeds rotation by a believable amount', () => {
+  setWorld(park);
+  for (const [axis, lo, hi] of [[0, 1.4, 2.6], [1, 0.98, 1.6]]) {
+    const open = flying(), tucked = flying(); open.L = [0, 0, 0]; open.L[axis] = 25; tucked.L = [...open.L];
+    run(open, 0.4); run(tucked, 0.4, () => ({ tuck: 1 }));
+    const ratio = tucked.I[axis] ? open.I[axis] / tucked.I[axis] : 0;
+    assert.ok(ratio > lo && ratio < hi, `axis ${axis}: ${ratio.toFixed(2)}x`);
+  }
+});
+
+test('wind-up and release off the snow makes rotation; no wind-up makes little', () => {
+  const world = meadows(), spawn = world.spawns[2];
+  const jump = (wind, release) => {
+    const s = createSkier(spawn); run(s, 4); run(s, 0.6, () => ({ ...wind, crouch: 1 }));
+    let L = 0, air = 0; run(s, 1.4, () => release, () => { if (!s.grounded && s.air > 0.1 && s.air < 0.2) L = mag(s.L); if (!s.grounded) air = Math.max(air, s.air); });
+    return { L, air };
+  };
+  const plain = jump({}, {}), spin = jump({ twist: -1 }, { twist: 1 }), flip = jump({ flipIn: -1 }, { flipIn: 1 });
+  assert.ok(plain.air > 0.4, `air ${plain.air}`);
+  assert.ok(spin.L > plain.L + 12, `spin ${spin.L.toFixed(0)} vs ${plain.L.toFixed(0)}`);
+  assert.ok(flip.L > plain.L + 12, `flip ${flip.L.toFixed(0)} vs ${plain.L.toFixed(0)}`);
+});

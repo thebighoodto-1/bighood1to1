@@ -3,6 +3,7 @@
 // Inspired by the feel of Jibbers (Off-Balance Interactive). Independent code.
 import { add, sub, mul, dot, cross, len, norm, rot, inv, clamp, smooth, wrap, fromAxes } from '../core/math.js';
 import { world } from '../world/current.js';
+import { bodyState, solve } from './body.js';
 
 const MASS = 80, G = 9.81, LEG = 1.0, SIDECUT = 10;
 const POINTS = [-0.77, -0.37, 0.08, 0.53, 0.93]; // along each ski, negative = tip. Body sits a bit ahead of the ski's middle
@@ -18,8 +19,8 @@ export function reset(s, spawn = world.spawns[0]) {
   let f = [heading[0], 0, heading[1]]; f = norm(sub(f, mul(n, dot(f, n))));
   s.q = fromAxes(cross(f, n), n, mul(f, -1));
   s.p = add([x, world.height(x, z), z], mul(n, LEG - 0.02));
-  s.v = mul(f, speed); s.twist = 0; s.twistV = 0; s.swing = 0; s.tilt = 0; s.tiltV = 0; s.tiltSwing = 0; s.tiltWound = 0; s.wound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
-  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0; s.stance = null; s.charge = 0; s.popT = 0; s.push = 0;
+  s.v = mul(f, speed); s.twist = 0; s.twistV = 0; s.tilt = 0; s.tiltV = 0; s.tiltWound = 0; s.wound = 0; s.L = [0, 0, 0]; s.w = [0, 0, 0]; s.crouch = 0; s.air = 0; s.spin = 0; s.flip = 0; s.crashed = false; s.grounded = true;
+  s.legs = [0, 0]; s.touch = [true, true]; s.bank = 0; s.dir = 1; s.absorb = 0; s.landing = 0; s.skid = 0; s.impact = 0; s.stopSide = 0; s.rail = null; s.hold = 0; s.stance = null; s.popT = 0; s.loaded = false; s.fold = 0; s.memo = []; s.thrown = false; s.I = null; s.armed = 0;
 }
 
 /** input: lean -1..1 (right +), fore -1..1 (forward +), twist -1..1 (right +), crouch 0..1, brake 0..1 */
@@ -30,32 +31,32 @@ export function step(s, input, dt) {
   const before = s.crouch;
   s.absorb = Math.max(0, s.absorb - 1.1 * dt); s.landing = Math.max(0, s.landing - dt);
   const want = Math.max(i.crouch, s.absorb);
-  s.crouch += clamp(want - s.crouch, -(i.crouch < before && !s.landing ? 4.5 : 1.6) * dt, (s.landing ? 7 : 2.2) * dt);
-  const legLen = LEG - 0.38 * s.crouch, legRate = -(s.crouch - before) * 0.38 / dt;
+  s.crouch += clamp(want - s.crouch, -(i.crouch < before && !s.landing ? 8 : 1.6) * dt, (s.landing ? 7 : 2.2) * dt);
+  const legLen = LEG - 0.56 * s.crouch, legRate = -(s.crouch - before) * 0.56 / dt;
 
-  // upper body: muscles swing it toward the wind-up target (+ = wound to the left of the rider's right-hand side)
-  const release = !i.twist && s.wound && i.lean * s.wound < -0.3 ? -s.wound : 0;
-  const acc = ((i.twist || release) * 1.9 - s.twist) * 150 - s.twistV * 17;
-  s.twistV += acc * dt; s.twist += s.twistV * dt;
-  // the hardest recent swing is what you carry off the snow; it fades if you wait
-  s.swing *= 1 - 2.2 * dt;
-  if (Math.abs(s.twist) > 1.2 && Math.abs(s.twistV) < 3) s.wound = Math.sign(s.twist); // only a swing out of a wind-up counts
-  if (s.wound && s.twistV * s.wound < -2 && Math.abs(s.twistV) > Math.abs(s.swing)) s.swing = s.twistV;
-
-  // the same wind-up vertically (+ = thrown forward), so the two can be combined into off-axis spins
-  s.tiltV += (((i.flipIn || i.fore) * 1.9 - s.tilt) * 150 - s.tiltV * 17) * dt; s.tilt += s.tiltV * dt;
-  s.tiltSwing *= 1 - 2.2 * dt;
+  // Upper body: muscles swing torso and arms toward what is asked, with human limits on strength and speed.
+  // Arrows wind up (sideways and up/down). In the air, A/D and W/S can only move the body, which turns the
+  // legs a little the other way and back again; nothing here can create momentum in the air.
+  const flying = !s.grounded && !s.crashed;
+  const swing = (at, vel, to) => { const v = clamp(vel + clamp((to - at) * 150 - vel * 17, -90, 90) * dt, -11, 11); return [at + v * dt, v]; };
+  [s.twist, s.twistV] = swing(s.twist, s.twistV, clamp(i.twist + (flying ? i.lean * 0.4 : 0), -1, 1) * 1.9);
+  [s.tilt, s.tiltV] = swing(s.tilt, s.tiltV, (i.flipIn || i.fore * (flying ? 0.45 : 0.35)) * 1.9);
+  // While the skis still grip, the legs drive the throw too: that push against the snow is where most momentum is from.
+  s.armed = Math.max(0, (s.armed || 0) - dt); if (i.twist || i.flipIn) s.armed = 0.5;
+  // only the swing back out of a wind-up is a throw, and only with the legs loaded or popping
+  if (Math.abs(s.twist) > 1.2 && Math.abs(s.twistV) < 3) s.wound = Math.sign(s.twist);
   if (Math.abs(s.tilt) > 1.2 && Math.abs(s.tiltV) < 3) s.tiltWound = Math.sign(s.tilt);
-  if (s.tiltWound && s.tiltV * s.tiltWound < -2 && Math.abs(s.tiltV) > Math.abs(s.tiltSwing)) s.tiltSwing = s.tiltV;
+  const jumping = s.loaded || s.popT > 0;
+  const throwYaw = jumping && s.twistV * s.wound < -2 ? -s.twistV * 0.55 : 0;
+  const throwPitch = jumping && s.tiltV * s.tiltWound < -2 ? -s.tiltV * 0.72 : 0; // about the right-hand axis; forward is negative
+  // tucking: the limbs take time to get there
+  s.fold += clamp((flying ? Math.max(i.tuck, i.grab * 0.85, s.crouch) : s.crouch * 0.6) - s.fold, -3.5 * dt, 3.5 * dt);
 
   const q = s.q, right = rot(q, [1, 0, 0]), up = rot(q, [0, 1, 0]), fwd = rot(q, [0, 0, -1]);
   const n = world.normal(s.p[0], s.p[2]);
-  // pop: load the legs with crouch, let go, and they throw you off the snow
+  // letting go of a loaded crouch is a pop: the legs extend and push; nothing holds them to the snow meanwhile
   s.popT = Math.max(0, (s.popT || 0) - dt);
-  if (i.crouch > 0.5) s.charge = Math.max(s.charge || 0, s.crouch);
-  else if (s.charge) { if (s.grounded && !s.crashed && s.charge > 0.2) { s.push = s.charge; s.popT = 0.45; } s.charge = 0; }
-  // the legs spring first; the kick lands as they straighten (or as the skis come unstuck)
-  if (s.push && (s.crouch < 0.3 || !s.grounded)) { s.v = add(s.v, mul(n, 2.6 * s.push)); s.push = 0; }
+  if (i.crouch > 0.5) s.loaded = true; else if (s.loaded) { s.loaded = false; s.popT = 0.45; }
   // S + A/D builds up: first a tighter turn, and only if held does it slide out into a hockey stop
   if (i.fore < -0.5 && Math.abs(i.lean) > 0.4 && !s.rail) i.brake = 1;
   if (i.brake && i.lean * s.stopSide < -0.4) { s.hold = 0; s.stopSide = 0; } // other way: start over
@@ -108,7 +109,7 @@ export function step(s, input, dt) {
   const hop = world.hop(s.p[0], s.p[2]);
   if ((i.lean || i.brake) && !hop && !s.crashed && s.air < 0.12 && !s.popT && i.crouch < 0.5 && dot(s.v, n) < 1.2) {
     const clear = (s.p[1] - world.surface(s.p[0], s.p[2], s.p[1]).h) * n[1] - legLen;
-    if (clear < 0.45) F = add(F, mul(n, -MASS * (5 + 14 * Math.max(0, dot(s.v, n)))));
+    if (clear < 0.45) F = add(F, mul(n, -MASS * s.assist * (5 + 14 * Math.max(0, dot(s.v, n))))); // balance help
   }
   const was = s.grounded; s.grounded = load > 40;
   s.rail = s.grounded ? rail : null;
@@ -139,9 +140,9 @@ export function step(s, input, dt) {
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
     T = add(T, mul(snowTilt, -s.assist)); // balance help: absorb part of the tipping torque from the snow
-    T = add(T, mul(sub(mul(err, 1500), mul(tilt, 250)), str * (1 + s.absorb)));
+    T = add(T, mul(sub(mul(err, 1500), mul(sub(tilt, mul(right, throwPitch)), 250)), str * (1 + s.absorb)));
     // legs steer: they overpower the snow's twisting force and hold the turn rate that was asked for
-    let rate = s.rail ? -i.lean * 4 : turn - i.twist * butter * 3; // on a feature A/D swivels the skis
+    let rate = s.rail ? -i.lean * 4 : turn - i.twist * butter * 3 + throwYaw; // on a feature A/D swivels the skis
     if (moving <= 3 && s.hold > 0.6 && !s.rail) { // at a standstill, keep the skis across the hill so the stop holds
       const fall = norm([n[0], 0, n[2]]), right90 = cross(fall, [0, 1, 0]); // across the fall line, on the side being turned to
       const acr = mul(right90, s.stopSide * s.dir);
@@ -161,21 +162,18 @@ export function step(s, input, dt) {
     T = add(T, mul(up, -dot(snowTorque, up) * (s.hold ? 1 : 0.9) + clamp((rate - dot(s.w, up)) * 500, -900 - 1600 * s.hold, 900 + 1600 * s.hold) * Math.min(1, str)));
   }
 
-  const small = s.grounded ? s.crouch : Math.max(s.crouch, i.tuck, i.grab * 0.85);
-  const I = [10 - 5 * small, 3.6 - 1.4 * small, 9 - 4.5 * small]; // tucking lowers inertia
-  if (!s.grounded && !s.crashed) { // in the air only small body movements: they cannot create much rotation
-    T = add(T, add(mul(right, -i.flipIn * 24 - i.fore * 26), [0, -i.twist * 6 - i.lean * 3, 0]));
-        if (!s.flipping && !i.flipIn && !i.fore) { // without a thrown flip the rider naturally keeps feet under them
-      const tilt = [s.w[0], 0, s.w[2]];
-      T = add(T, mul(sub(mul(cross(up, [0, 1, 0]), 45), mul(tilt, 22)), Math.max(0, s.assist - 0.3) * 2));
-    }
+  // Balance help, and the only one: on an unwound air (no real momentum) it keeps your feet under you. At 0 it is off.
+  if (flying && !s.thrown && !i.twist && !i.flipIn) {
+    const tip = sub(s.w, mul(up, dot(s.w, up)));
+    T = add(T, mul(add(sub(mul(cross(up, [0, 1, 0]), 60), mul(tip, 24)), mul(up, -3 * dot(s.L, up))), s.assist));
   }
   s.load = load / (MASS * G); s.skid = skid / (MASS * G);
   s.felt = mul(add(F, [0, MASS * G, 0]), 1 / MASS); // what the body feels: zero in free fall, large on a hard landing
   s.v = add(s.v, mul(F, dt / MASS)); s.p = add(s.p, mul(s.v, dt));
   s.L = add(s.L, mul(T, dt));
-  if (s.grounded) s.L = mul(s.L, 1 - 0.6 * dt);
-  const lb = rot(inv(s.q), s.L); s.w = rot(s.q, [lb[0] / I[0], lb[1] / I[1], lb[2] / I[2]]); // spin speed = momentum / inertia
+  // spin speed = (total momentum - what the swinging limbs are carrying) / inertia of the pose right now
+  const body = bodyState(legLen, s.twist, s.tilt, s.fold, s.memo, dt); s.I = body.I;
+  s.w = rot(s.q, solve(body.I, sub(rot(inv(s.q), s.L), body.h)));
   const [wx, wy, wz] = s.w, [x, y, z, w] = s.q, h = dt / 2;
   const nq = [x + h * (wx * w + wy * z - wz * y), y + h * (wy * w + wz * x - wx * z), z + h * (wz * w + wx * y - wy * x), w - h * (wx * x + wy * y + wz * z)];
   const m = Math.hypot(...nq); s.q = nq.map(c => c / m);
@@ -187,12 +185,10 @@ export function step(s, input, dt) {
     const flat = sub(s.v, mul(n, dot(s.v, n))), head = sub(fwd, mul(n, dot(fwd, n)));
     const c = Math.abs(dot(norm(flat), norm(head)));
     if (!s.rail && len(flat) > 8 && c < 0.3) s.crashed = true; // close to fully sideways: the edges catch
-    else s.L = mul(s.L, 0.45); // the snow takes most of the leftover rotation
   }
   if (!s.grounded) { if (was) { s.air = 0; s.spin = 0; s.flip = 0; } const air0 = s.air; s.air += dt;
-    // once properly airborne, the swinging shoulders and a thrown head and hips become the whole body's momentum
-    if (air0 <= 0.08 && s.air > 0.08 && !s.crashed) { s.L = add(mul(s.L, 0.6), mul(up, -0.45 * dot(s.L, up))); // the carve's turning stays on the snow; only what you throw goes with you
-      s.L = add(s.L, add([0, -s.swing * 1.45, 0], mul(right, -s.tiltSwing * 2.3))); s.flipping = Math.abs(s.tiltSwing) > 5; s.swing = 0; s.wound = 0; s.tiltSwing = 0; s.tiltWound = 0; } s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
+    // was real momentum carried off the snow? (decides whether balance help stays out of the way)
+    if (air0 <= 0.08 && s.air > 0.08) s.thrown = s.armed > 0; s.wound = 0; s.tiltWound = 0; s.spin += dot(s.w, up) * dt; s.flip += dot(s.w, right) * dt; }
 
   // crash: head or hips hit the snow, or the legs bottom out on a hard landing
   for (const local of [[0, 0.75, 0], [0, -0.1, 0]]) {
