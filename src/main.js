@@ -33,10 +33,10 @@ async function start() {
   const sky = inPark ? null : createSky(scene, SUN);
   const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, await loadOsm(`${import.meta.env.BASE_URL}data/`)));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
-  const fx = createSnowFx(scene, model.rider), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
+  const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-  const restart = () => { fx.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera.position); };
+  const restart = () => { fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera.position); };
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn);
@@ -68,6 +68,7 @@ async function start() {
     if (!s.crashed) { ragdoll.clear(); poser.pose(s, inp, dt); }
     else { if (!ragdoll.active) { poser.pose(s, inp, dt); ragdoll.start(s); } ragdoll.update(dt); }
     fx.update(dt, s, impact);
+    view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
     view.update(camera.position); forest?.update(camera.position);

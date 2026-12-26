@@ -23,3 +23,9 @@ World coordinates are meters from the lodge (45.3318, -121.6650): +x east, +z so
 
 Skiing physics and controls are inspired by [Jibbers](https://store.steampowered.com/app/4314170/Jibbers/) by Off-Balance Interactive. This is an independent project, not affiliated with or endorsed by them, and contains none of their code or assets.
 Terrain: Oregon DOGAMI lidar and USGS 3D Elevation Program. Lift and run data: OpenStreetMap contributors (ODbL).
+
+## Trees and snow
+
+- `src/world/meadows/trees/`: where trees stand (`forest.js`), their shapes (`models.js`) and drawing (`view.js`).
+- `src/world/meadows/powder.js` and `snowMaterial.js`: the snow the skis cut into.
+- Run `/bake/osm.html` and put `meadows-osm.json` in `public/data` for mapped woodland, runs and lift lines. Without it, woodland and runs are generated.

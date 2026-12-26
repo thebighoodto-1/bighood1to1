@@ -1,13 +1,22 @@
 // What the ground looks like, painted per pixel: wind-textured snow, glitter, banded rock and forest floor.
 import * as THREE from 'three';
 
-export function createSnowMaterial(sunDir) {
+/** powder = shared deformation state; patch = true for the fine mesh that the skis dent. */
+export function createSnowMaterial(sunDir, powder, patch = false) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  material.customProgramCacheKey = () => (patch ? 'powder' : 'ground');
   material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, powder.uniforms);
     shader.uniforms.sunDir = { value: sunDir.clone().normalize() };
-    shader.vertexShader = 'attribute float aLit; varying float vLit; varying vec3 vAt; varying vec3 vUpN;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vUpN = normal; vLit = aLit;');
-    shader.fragmentShader = `uniform vec3 sunDir; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
+    const dent = `uniform sampler2D deformMap; uniform vec4 hole;
+      float fade(vec2 p) { return smoothstep(0.0, 5.0, min(min(p.x - hole.x, hole.z - p.x), min(p.y - hole.y, hole.w - p.y))); }
+      float dent(vec2 p) { return (texture2D(deformMap, p / 64.0).r * 255.0 - 128.0) * 0.0025; }
+    `;
+    shader.vertexShader = dent + 'attribute float aLit; varying float vLit; varying vec3 vAt; varying vec3 vUpN;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${patch ? 'transformed.y += (dent(position.xz) + 0.05) * fade(position.xz);' : ''}
+        vAt = position; vUpN = normal; vLit = aLit;`);
+    shader.fragmentShader = dent + `uniform vec3 sunDir; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       // small relief in the snow surface: wind ripples, lumps and grain (metres)
@@ -18,6 +27,7 @@ export function createSnowMaterial(sunDir) {
       float rockAmount() { float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
     ` + shader.fragmentShader
       .replace('#include <color_fragment>', `
+        ${patch ? '' : 'if (vAt.x > hole.x && vAt.x < hole.z && vAt.z > hole.y && vAt.z < hole.w) discard;'}
         float far = length(vViewPosition);
         float rock = rockAmount();
         vec3 snow = mix(vec3(0.80, 0.84, 0.91), vec3(0.90, 0.915, 0.945), noise(vAt.xz * 0.018) * 0.7 + noise(vAt.xz * 0.11) * 0.3);
@@ -28,12 +38,15 @@ export function createSnowMaterial(sunDir) {
         float wood = (1.0 - smoothstep(130.0, 370.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(5000.0, 9000.0, far);
         wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.12, 0.13), wood * 0.8); // forest too distant to draw tree by tree
-        diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain`)
+        diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain
+        ${patch ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.81, 0.97), clamp(-dent(vAt.xz) * 9.0, 0.0, 1.0) * fade(vAt.xz)); // packed blue inside the trench' : ''}`)
       .replace('#include <normal_fragment_maps>', `
         {
           float e = 0.04 + far * 0.002, h0 = relief(vAt.xz, far);
           vec3 bump = vec3(h0 - relief(vAt.xz + vec2(e, 0.0), far), 0.0, h0 - relief(vAt.xz + vec2(0.0, e), far)) / e * (1.0 - rock);
           bump += vec3(noise(vAt.xz * 0.9 + vAt.y) - 0.5, noise(vAt.xz * 1.4) - 0.5, noise(vAt.zx * 1.1 - vAt.y) - 0.5) * rock * 1.6;
+          ${patch ? `vec2 dx = vec2(0.1, 0.0), dz = vec2(0.0, 0.1);
+          bump += vec3(dent(vAt.xz - dx) - dent(vAt.xz + dx), 0.0, dent(vAt.xz - dz) - dent(vAt.xz + dz)) / 0.2 * 1.3 * fade(vAt.xz);` : ''}
           normal = normalize(normal + (viewMatrix * vec4(bump, 0.0)).xyz);
         }`)
       .replace('#include <emissivemap_fragment>', `

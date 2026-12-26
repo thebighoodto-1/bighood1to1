@@ -1,10 +1,12 @@
 // Draws the mountain as a quadtree of square chunks: 1 m detail close by, coarser with distance.
 import * as THREE from 'three';
 import { createSnowMaterial } from './snowMaterial.js';
+import { createPowder, createPowderState } from './powder.js';
 
 const SEG = 64, ROOT = 32768, KEEP = 700;
 export function buildMeadowsView(scene, world, sunDir) {
-  const material = createSnowMaterial(sunDir), flat = Math.hypot(sunDir.x, sunDir.z), sx = sunDir.x / flat, sz = sunDir.z / flat, rise = sunDir.y / flat;
+  const state = createPowderState(), material = createSnowMaterial(sunDir, state);
+  const powder = createPowder(scene, world, createSnowMaterial(sunDir, state, true), state), flat = Math.hypot(sunDir.x, sunDir.z), sx = sunDir.x / flat, sz = sunDir.z / flat, rise = sunDir.y / flat;
   /** 0 where a ridge stands between this spot and the sun. */
   const sunlit = (x, y, z) => { let worst = 0; for (let d = 12; d < 3000; d *= 1.7) worst = Math.max(worst, (h(x + sx * d, z + sz * d) - y - rise * d) / d); return Math.max(0, 1 - worst * 14); };
   const [core, mid] = world.grids, h = world.height, cache = new Map(); let frame = 0;
@@ -49,5 +51,5 @@ export function buildMeadowsView(scene, world, sunDir) {
     for (const t of show) t.m.visible = true;
     if (cache.size > KEEP) for (const [k, t] of cache) if (frame - t.used > 120) { scene.remove(t.m); t.m.geometry.dispose(); cache.delete(k); }
   }
-  return { update, prime: cam => { for (let i = 0; i < 12; i++) update(cam, 1e9); } };
+  return { update, powder, prime: cam => { for (let i = 0; i < 12; i++) update(cam, 1e9); } };
 }

@@ -1,35 +1,84 @@
-// Powder spray from scraping skis and landings, and the two grooves left in the snow.
+// Powder thrown by the skis and by landings: fine crystals plus soft clouds that hang and drift.
 import * as THREE from 'three';
 import { len } from '../core/math.js';
 import { world } from '../world/current.js';
 
-export function createSnowFx(scene, rider) {
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const N_P = 1500, pPos = new Float32Array(N_P * 3).fill(-9999), pVel = Array.from({ length: N_P }, () => [0, 0, 0, 0]); let next = 0, emit = 0;
-const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const dot2 = document.createElement('canvas'); dot2.width = dot2.height = 64; { const g = dot2.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,0.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
-const spray = new THREE.Points(pGeo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot2), size: 0.24, transparent: true, opacity: 0.5, depthWrite: false })); spray.frustumCulled = false; scene.add(spray);
-const puff = (x, y, z, vx, vy, vz, life) => { pPos.set([x, y, z], next * 3); pVel[next] = [vx, vy, vz, life]; next = (next + 1) % N_P; };
-// tracks: two grooves left in the snow
-const N_T = 2400, tPos = new Float32Array(N_T * 6), tGeo = new THREE.BufferGeometry(); tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
-const tracks = new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ color: 0x8fa6c4, transparent: true, opacity: 0.75 })); tracks.frustumCulled = false; scene.add(tracks);
-let seg = 0, prev = [null, null];
-function update(dt, s, impact) {
-  const speed = len(s.v), r = () => Math.random() - 0.5;
-  [-1, 1].forEach((side, i) => {
-    const q = rider.quaternion, at = z => { const p = V(side * 0.19, 0, z).applyQuaternion(q).add(rider.position); p.y = world.height(p.x, p.z) + 0.04; return p; };
-    if (!s.grounded || s.rail || s.crashed) { prev[i] = null; return; }
-    const mid = at(0); if (prev[i] && prev[i].distanceToSquared(mid) > 0.09) { tPos.set([...prev[i].toArray(), ...mid.toArray()], seg * 6); seg = (seg + 1) % N_T; tGeo.attributes.position.needsUpdate = true; prev[i] = mid; }
-    prev[i] ||= mid;
-    emit += dt * Math.min(350, s.skid * 90 + Math.max(0, speed - 6) * 3);
-    for (; emit >= 1; emit--) { const p = at(Math.random() * 0.9); puff(p.x + r() * 0.3, p.y, p.z + r() * 0.3, s.v[0] * 0.35 + r() * 3, 0.6 + Math.random() * Math.min(3.5, s.skid * 1.4), s.v[2] * 0.35 + r() * 3, 0.4 + Math.random() * 0.6); }
-  });
-  if (impact) for (let k = 0; k < Math.min(450, impact * 55); k++) puff(s.p[0] + r() * 1.4, world.height(s.p[0], s.p[2]) + 0.1, s.p[2] + r() * 1.8, s.v[0] * 0.4 + r() * 7, Math.random() * 4.5, s.v[2] * 0.4 + r() * 7, 0.5 + Math.random() * 0.8);
-  for (let k = 0; k < N_P; k++) {
-    const v = pVel[k]; if (v[3] <= 0) continue; v[3] -= dt; const drag = Math.exp(-2.2 * dt); v[0] *= drag; v[2] *= drag; v[1] = v[1] * drag - 4 * dt;
-    pPos[k * 3] += v[0] * dt; pPos[k * 3 + 1] = v[3] <= 0 ? -9999 : pPos[k * 3 + 1] + v[1] * dt; pPos[k * 3 + 2] += v[2] * dt;
+function flake() { // a clumpy soft sprite, so puffs do not look like round dots
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * 6.283, d = Math.random() ** 0.7 * 44, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = 5 + Math.random() * 15;
+    const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,0.22)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  pGeo.attributes.position.needsUpdate = true;
+  for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(20 + Math.random() * 88, 20 + Math.random() * 88, 1.6, 1.6); }
+  return new THREE.CanvasTexture(c);
 }
-return { update, reset() { prev = [null, null]; } };
+
+export function createSnowFx(scene, rider, { tracks: drawTracks = true } = {}) {
+  const N = 6000, pos = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+  const live = Array.from({ length: N }, () => ({ vx: 0, vy: 0, vz: 0, age: 1, life: 0, s0: 0, s1: 0, a: 0, fall: 0 })); let next = 0, emit = 0;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { map: { value: flake() }, height: { value: 800 } },
+    vertexShader: `#include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute float aSize, aAlpha; uniform float height; varying float vAlpha;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = min(aSize * height * projectionMatrix[1][1] * 0.5 / -mv.z, 220.0); vAlpha = aAlpha * smoothstep(0.4, 2.0, -mv.z);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `#include <logdepthbuf_pars_fragment>
+      uniform sampler2D map; varying float vAlpha;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float a = texture2D(map, gl_PointCoord).a * vAlpha; if (a < 0.01) discard;
+        gl_FragColor = vec4(mix(vec3(0.78, 0.84, 0.95), vec3(1.0), 1.0 - gl_PointCoord.y), a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const spray = new THREE.Points(geo, material); spray.frustumCulled = false; scene.add(spray);
+  const view = new THREE.Vector2();
+  spray.onBeforeRender = renderer => { material.uniforms.height.value = renderer.getDrawingBufferSize(view).y; };
+
+  const add = (x, y, z, vx, vy, vz, life, s0, s1, a, fall) => { pos.set([x, y, z], next * 3); Object.assign(live[next], { vx, vy, vz, life, age: 0, s0, s1, a, fall }); next = (next + 1) % N; };
+  const r = () => Math.random() - 0.5;
+  /** One handful: mostly small grains that fall fast, now and then a big slow cloud. */
+  const puff = (x, y, z, vx, vy, vz) => Math.random() < 0.22
+    ? add(x, y, z, vx * 0.55, vy * 0.45, vz * 0.55, 0.9 + Math.random(), 0.25, 1.1 + Math.random() * 0.9, 0.42, 0.8)
+    : add(x, y, z, vx + r() * 1.5, vy + Math.random(), vz + r() * 1.5, 0.35 + Math.random() * 0.55, 0.05 + Math.random() * 0.09, 0.04, 0.95, 7);
+
+  // Grooves as thin lines, for worlds without deformable snow (the park).
+  const N_T = 2400, tPos = new Float32Array(N_T * 6), tGeo = new THREE.BufferGeometry(); tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+  const tracks = new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ color: 0x8fa6c4, transparent: true, opacity: 0.75 })); tracks.frustumCulled = false; tracks.visible = drawTracks; scene.add(tracks);
+  let seg = 0, prev = [null, null];
+
+  function update(dt, s, impact) {
+    const speed = len(s.v);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rider.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(rider.quaternion);
+    const slip = right.x * s.v[0] + right.z * s.v[2], out = Math.sign(slip) || 1; // the skis throw snow the way they are sliding
+    [-1, 1].forEach((side, i) => {
+      const at = z => { const p = new THREE.Vector3(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); p.y = world.height(p.x, p.z) + 0.04; return p; };
+      if (!s.grounded || s.rail || s.crashed) { prev[i] = null; return; }
+      const mid = at(0); if (prev[i] && prev[i].distanceToSquared(mid) > 0.09) { tPos.set([...prev[i].toArray(), ...mid.toArray()], seg * 6); seg = (seg + 1) % N_T; tGeo.attributes.position.needsUpdate = true; prev[i] = mid; }
+      prev[i] ||= mid;
+      if (speed < 1.5) return;
+      emit += dt * Math.min(900, s.skid * 260 + Math.max(0, speed - 4) * 14);
+      for (; emit >= 1; emit--) {
+        const p = at(-0.2 + Math.random() * 1.05), kick = Math.min(6, s.skid * 1.7), throwOut = out * kick * (0.3 + Math.random() * 0.6);
+        puff(p.x + r() * 0.2, p.y, p.z + r() * 0.2, s.v[0] * 0.3 + right.x * throwOut - forward.x * speed * 0.08, 0.5 + Math.random() * (0.6 + kick * 0.8), s.v[2] * 0.3 + right.z * throwOut - forward.z * speed * 0.08);
+      }
+    });
+    if (impact > 1.5) for (let k = 0; k < Math.min(900, impact * 110); k++) puff(s.p[0] + r() * 1.4, world.height(s.p[0], s.p[2]) + 0.1, s.p[2] + r() * 1.8, s.v[0] * 0.4 + r() * 7, Math.random() * 4.5, s.v[2] * 0.4 + r() * 7);
+    const drag = Math.exp(-2.2 * dt);
+    for (let k = 0; k < N; k++) {
+      const q = live[k]; if (q.age >= q.life) { alpha[k] = 0; continue; }
+      q.age += dt; const t = Math.min(1, q.age / q.life);
+      q.vx *= drag; q.vz *= drag; q.vy = q.vy * drag - q.fall * dt;
+      pos[k * 3] += q.vx * dt; pos[k * 3 + 1] += q.vy * dt; pos[k * 3 + 2] += q.vz * dt;
+      size[k] = q.s0 + (q.s1 - q.s0) * Math.sqrt(t); alpha[k] = q.a * (1 - t * t);
+    }
+    for (const n in geo.attributes) geo.attributes[n].needsUpdate = true;
+  }
+  return { update, reset() { prev = [null, null]; } };
 }
