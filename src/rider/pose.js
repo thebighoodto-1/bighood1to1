@@ -19,15 +19,15 @@ const joint = (a, b, l1, l2, bend) => { // two-bone limb: where the knee or elbo
 };
 const sp = { hip: spring(190, 16), chest: spring(130, 11), head: spring(150, 12), hands: [spring(400, 30), spring(400, 30)] };
 let flex = 0, shift = 0, grabAmt = 0, tucked = 0;
-  // how the arms are carried when not winding up: out to the sides, a little low and forward
-  const relaxed = (side) => V(side * 0.91, -0.34, -0.23);
+  // how the arms are carried when not winding up: down against the sides of the torso
+  const relaxed = (side) => V(side * 0.36, -0.93, -0.1);
 const J = { sh: [], el: [], hand: [], top: [], knee: [], foot: [], tip: [] }; // last pose, for the ragdoll to start from
 function pose(s, inp, dt) {
   if (s.stance != null) inp = { ...inp, fore: s.stance }; // when stopping the body shows where the weight really is
   rider.position.set(...s.p); rider.quaternion.set(...s.q);
   const inv = rider.quaternion.clone().invert();
   const push = V(...(s.felt || [0, 9.8, 0])).applyQuaternion(inv).multiplyScalar(-1).add(V(0, 9.81, 0).applyQuaternion(inv)).clampLength(0, 30);
-  const c = s.grounded ? s.crouch : Math.max(s.crouch, inp.tuck * 0.45, inp.grab), g = !s.grounded && !s.crashed ? inp.grab : 0;
+  const c = s.grounded ? s.crouch : Math.max(s.crouch, inp.tuck, inp.grab), g = !s.grounded && !s.crashed ? inp.grab : 0;
   grabAmt += (g - grabAmt) * Math.min(1, dt * 14);
   tucked += ((s.crashed ? 0 : inp.tuck) - tucked) * Math.min(1, dt * 9);
   const wound = THREE.MathUtils.clamp(Math.max(Math.abs(s.twist) / 0.6, Math.abs(s.tilt) / 0.5), 0, 1); // wind-ups swing the arms as the physics has them
@@ -35,10 +35,10 @@ function pose(s, inp, dt) {
    air = s.grounded ? 0 : Math.min(1, s.air * 3), load = Math.min(3, s.load || 0);
   flex += ((s.grounded ? (load - 0.4) * 0.11 : -0.035) - flex) * Math.min(1, dt * 14);
   const squat = Math.min(0.06, Math.max(0, load - 1) * 0.04); // stays tall through turns
-  const lx = inp.lean * (s.dir || 1); const hipT = V(-lx * 0.12, -0.025 - 0.2 * c - squat + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
+  const lx = inp.lean * (s.dir || 1); const hipT = V(-lx * 0.12, -0.025 - 0.2 * c - squat - 0.22 * tucked + 0.05 * air, 0.09 * c - inp.fore * 0.07 + squat * 0.5);
   const hip = follow(sp.hip, hipT, push.clone().multiplyScalar(0.5), dt);
   // angulation: the upper body stays more upright than the legs in a carve, and counters the skis
-  const bend = spineBend(s.tilt, s.fold) + 0.06;
+  const bend = spineBend(s.tilt, s.fold) + 0.06 + 0.45 * tucked;
   const chestT = hip.clone().add(V(lx * 0.16, 0.39 * Math.cos(bend) - squat * 0.3, -0.39 * Math.sin(bend)));
   chestT.lerp(hip.clone().add(V(lx * 0.08, 0.1, -0.36 - reach * 0.3)), grabAmt); // fold at the waist
   const chest = follow(sp.chest, chestT, push, dt);
@@ -70,6 +70,7 @@ function pose(s, inp, dt) {
     const grabbing = !s.grounded && !s.crashed && (side < 0 ? inp.gl : inp.gr);
     if (grabbing) handT.set((inp.lean * side < -0.3 ? -side : side) * 0.22, -L + 0.1, reach * 2.2 - 0.12);
     if (grabbing) sp.hands[i].p?.lerp(handT, Math.min(1, dt * 18));
+    handT.lerp(chest.clone().add(turn(V(side * 0.08, -0.08, -0.27))), tucked * (1 - grabAmt)); // tuck: fists close in to the chest
     const hand = follow(sp.hands[i], handT, push.clone().multiplyScalar(0.15), dt).clone().sub(sh).clampLength(0, 0.615).add(sh), elbow = joint(sh, hand, 0.31, 0.31, turn(V(side, -0.25, 0.35)));
     // poles aimed out and down on the diagonal; tucking swings them straight out
     const tip = hand.clone().add(V(side * 0.66, -0.68, 0.32).lerp(V(side, -0.08, 0.18), tucked).applyAxisAngle(UP, -s.twist * UPPER_YAW).setLength(0.95)); stretch(poles[i], hand, tip);
