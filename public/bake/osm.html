@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Download lifts and runs</title>
+<html lang="en"><head><meta charset="utf-8"><title>Download lifts, runs and forest</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body{font-family:system-ui,sans-serif;margin:16px;background:#1b2026;color:#e8edf2;max-width:960px}
@@ -7,8 +7,8 @@
   pre{background:#11151a;padding:10px;min-height:120px;font-size:12px;white-space:pre-wrap}
   canvas{width:100%;max-width:760px;border:1px solid #445;background:#f1f5f9;margin-top:8px} .ok{color:#6fd48a}.bad{color:#ff7b7b}.dim{color:#8a96a3}
 </style></head><body>
-<h2>Download lifts and runs: Mt. Hood Meadows</h2>
-<p class="dim">Open in a normal browser tab. Downloads lift lines, towers, stations and ski runs from OpenStreetMap (an 16 km square around the lodge), shows them on a map, and saves <b>meadows-osm.json</b>. Put that file in the repo's <b>public/data</b> folder, or drop it on the game page. Data &copy; OpenStreetMap contributors (ODbL).</p>
+<h2>Download lifts, runs and forest: Mt. Hood Meadows</h2>
+<p class="dim">Open in a normal browser tab. Downloads lift lines, towers, stations, ski runs and woodland from OpenStreetMap (an 16 km square around the lodge), shows them on a map, and saves <b>meadows-osm.json</b>. Put that file in the repo's <b>public/data</b> folder. Data &copy; OpenStreetMap contributors (ODbL).</p>
 <button id="go">Download from OpenStreetMap</button><button id="save" disabled>Save meadows-osm.json</button>
 <pre id="log">Click Download.</pre>
 <canvas id="cv" width="760" height="760"></canvas>
@@ -32,6 +32,28 @@ function project(line, px, pz) {
     acc += len;
   }
   return best;
+}
+
+/** Outer rings of woodland ways and multipolygons, joining relation pieces end to end. */
+function woodland(osm, toWorld) {
+  const woods = [], same = (a, b) => a.lat === b.lat && a.lon === b.lon;
+  for (const e of osm.elements || []) {
+    const t = e.tags || {}; if (t.natural !== 'wood' && t.landuse !== 'forest') continue;
+    const parts = e.type === 'way' ? [e.geometry] : (e.members || []).filter(m => m.role !== 'inner' && m.geometry).map(m => m.geometry);
+    while (parts.length) {
+      let ring = parts.shift().slice(), grew = true;
+      while (grew && !same(ring[0], ring[ring.length - 1])) {
+        grew = false;
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i], end = ring[ring.length - 1];
+          if (same(p[0], end)) ring.push(...p.slice(1)); else if (same(p[p.length - 1], end)) ring.push(...p.slice(0, -1).reverse()); else continue;
+          parts.splice(i, 1); grew = true; break;
+        }
+      }
+      if (ring.length > 3) woods.push(ring.map(q => toWorld(q.lat, q.lon).map(r1)));
+    }
+  }
+  return woods;
 }
 
 function processOsm(osm, toWorld) { // toWorld(lat, lon) -> [x, z]
@@ -75,19 +97,20 @@ function processOsm(osm, toWorld) { // toWorld(lat, lon) -> [x, z]
   }
   const stats = { lifts: lifts.length, pylonsAssigned: lifts.reduce((n, L) => n + L.pylons.length, 0), pylonsTotal: seen.length, stations: stations.length, runs: runs.length, areas: areas.length,
     liftTypes: lifts.reduce((m, L) => (m[L.type] = (m[L.type] || 0) + 1, m), {}), difficulty: runs.reduce((m, r) => (m[r.difficulty || 'unknown'] = (m[r.difficulty || 'unknown'] || 0) + 1, m), {}) };
-  return { version: 1, source: 'OpenStreetMap contributors (ODbL)', lifts, runs, areas, stats };
+  return { version: 1, source: 'OpenStreetMap contributors (ODbL)', lifts, runs, areas, woods: woodland(osm, toWorld), stats };
 }
 
 const $ = id => document.getElementById(id);
 const log = (m, c = '') => $('log').insertAdjacentHTML('beforeend', `<span class="${c}">${String(m).replace(/</g, '&lt;')}</span>\n`);
 const HALF = 8000, DLAT = HALF / 111195, DLON = HALF / (111195 * COS_LAT);
 const bb = `${ORIGIN.lat - DLAT},${ORIGIN.lon - DLON},${ORIGIN.lat + DLAT},${ORIGIN.lon + DLON}`;
-const QUERY = `[out:json][timeout:90];(way["aerialway"](${bb});node["aerialway"](${bb});way["piste:type"](${bb});relation["piste:type"](${bb}););out geom;`;
+const QUERY = `[out:json][timeout:90];(way["aerialway"](${bb});node["aerialway"](${bb});way["piste:type"](${bb});relation["piste:type"](${bb});way["natural"="wood"](${bb});relation["natural"="wood"](${bb});way["landuse"="forest"](${bb});relation["landuse"="forest"](${bb}););out geom;`;
 let result = null;
 
 function draw(d) {
   const cv = $('cv'), g = cv.getContext('2d'), S = cv.width / (2 * HALF), px = p => [(p[0] + HALF) * S, (p[1] + HALF) * S];
   g.clearRect(0, 0, cv.width, cv.height); g.lineJoin = 'round';
+  g.fillStyle = '#b7d3b0'; for (const w of d.woods) { g.beginPath(); w.forEach((p, i) => { const q = px(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.fill(); }
   const col = { novice: '#2fa84f', easy: '#2fa84f', intermediate: '#2a6fdb', advanced: '#15181c', expert: '#15181c' };
   const path = (line, close) => { g.beginPath(); line.forEach((p, i) => { const q = px(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); if (close) g.closePath(); g.stroke(); };
   g.lineWidth = 1.5; for (const a of d.areas) { g.strokeStyle = col[a.difficulty] || '#e08a1e'; path(a.line, true); }
@@ -110,9 +133,9 @@ $('go').onclick = async () => {
   }
   $('go').disabled = false; if (!json) { log('Could not get data. Wait a minute and try again.', 'bad'); return; }
   result = processOsm(json, toWorld); result.origin = { lat: ORIGIN.lat, lon: ORIGIN.lon }; const s = result.stats;
-  log(`\nLifts: ${s.lifts} (${Object.entries(s.liftTypes).map(([k, v]) => v + ' ' + k).join(', ')})\nTowers matched to lifts: ${s.pylonsAssigned} of ${s.pylonsTotal}; stations: ${s.stations}\nRuns: ${s.runs} lines + ${s.areas} areas (${Object.entries(s.difficulty).map(([k, v]) => v + ' ' + k).join(', ')})`, 'ok');
+  log(`\nLifts: ${s.lifts} (${Object.entries(s.liftTypes).map(([k, v]) => v + ' ' + k).join(', ')})\nTowers matched to lifts: ${s.pylonsAssigned} of ${s.pylonsTotal}; stations: ${s.stations}\nRuns: ${s.runs} lines + ${s.areas} areas (${Object.entries(s.difficulty).map(([k, v]) => v + ' ' + k).join(', ')})\nWoodland areas: ${result.woods.length}`, 'ok');
   for (const l of result.lifts) log(`  ${l.name || '(unnamed)'}: ${l.type}, ${Math.round(l.length)} m, ${l.pylons.length} towers, ${l.speed} m/s`);
   draw(result); $('save').disabled = false; log(`\nFile size about ${(JSON.stringify(result).length / 1024).toFixed(0)} KB. Click Save.`);
 };
-$('save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: 'application/json' })); a.download = 'meadows-osm.json'; a.click(); log('Saved. Put it in public/data, or drop it on the game page.', 'ok'); };
+$('save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: 'application/json' })); a.download = 'meadows-osm.json'; a.click(); log('Saved. Put it in public/data.', 'ok'); };
 </script></body></html>

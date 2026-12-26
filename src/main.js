@@ -18,6 +18,9 @@ import { buildParkView } from './world/park/view.js';
 import { loadPacks } from './world/meadows/pack.js';
 import { createMeadows } from './world/meadows/terrain.js';
 import { buildMeadowsView } from './world/meadows/view.js';
+import { createForest } from './world/meadows/trees/forest.js';
+import { buildForestView } from './world/meadows/trees/view.js';
+import { loadOsm } from './world/meadows/osm.js';
 
 const $ = id => document.getElementById(id);
 const inPark = new URLSearchParams(location.search).has('park');
@@ -26,11 +29,12 @@ async function start() {
   const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
   const { scene, camera, renderer, sun } = createScene(inPark);
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world);
+  const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, await loadOsm(`${import.meta.env.BASE_URL}data/`)));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-  const restart = () => { fx.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); };
+  const restart = () => { fx.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera.position); };
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn);
@@ -47,6 +51,7 @@ async function start() {
   $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : '<a href="./?park">Go to the practice park</a>';
 
   restart(); $('loading').hidden = true;
+  const SUN_AT = new THREE.Vector3(42, 75, 30);
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const frame = now => {
@@ -54,6 +59,7 @@ async function start() {
     const inp = input.read(dt); let impact = 0;
     while (acc >= STEP) { step(s, inp, STEP); impact = Math.max(impact, s.impact); acc -= STEP; }
     if (world.outOfBounds(s.p)) { reset(s, spawn); restart(); }
+    if (!s.crashed && forest?.hit(s.p)) { s.crashed = true; s.v = s.v.map(v => v * -0.1); }
     air.t = now / 1000;
     if (ragdoll.active) air.wind.copy(ragdoll.hip.o).sub(ragdoll.hip.p).multiplyScalar(240);
     else air.wind.set(...s.v).negate().applyQuaternion(wind.set(...s.q).invert());
@@ -62,8 +68,8 @@ async function start() {
     fx.update(dt, s, impact);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
-    view.update(camera.position);
-    sun.target.position.copy(at); sun.position.copy(at).add(new THREE.Vector3(14, 25, 10));
+    view.update(camera.position); forest?.update(camera.position);
+    sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     hud.update(s);
     renderer.render(scene, camera);
   };

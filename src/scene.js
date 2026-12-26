@@ -10,7 +10,7 @@ export function createScene(inPark) {
   document.body.prepend(renderer.domElement);
   scene.add(new THREE.HemisphereLight(0xdcebff, 0x8090a8, inPark ? 1.4 : 1.1));
   const sun = new THREE.DirectionalLight(0xfff0dd, inPark ? 1.8 : 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, far: 100 }); scene.add(sun, sun.target);
+  const half = inPark ? 15 : 45; Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: 200 }); sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
   return { scene, camera, renderer, sun };
 }
