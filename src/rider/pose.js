@@ -52,12 +52,13 @@ function pose(s, inp, dt) {
     skis[i].rotation.set(0, shift, 0);
     const a = skis[i].geometry.attributes.position;
     for (let v = 0; v < a.count; v++) {
-      const z = base[v * 3 + 2], n = z / 0.83, curl = z < -0.6 ? (-z - 0.6) ** 1.5 * 1.7 : z > 0.62 ? (z - 0.62) ** 1.5 * 1.6 : 0; // twin tips
-      const end = Math.abs(n) > 0.9 ? 1 - (Math.abs(n) - 0.9) * 4 : 1; // rounded tip and tail
+      const z = base[v * 3 + 2], n = z / 0.83, curl = z < -0.55 ? (-z - 0.55) ** 2 * 0.75 : z > 0.57 ? (z - 0.57) ** 2 * 0.65 : 0; // twin tips, rising gently
+      const tip = Math.max(0, (Math.abs(z) - 0.69) / 0.14), end = Math.sqrt(Math.max(0, 1 - tip * tip * 0.98)); // half-round tip and tail
+      const edge = Math.sqrt(1 - 0.75 * Math.min(1, Math.abs(base[v * 3]) / 0.095) ** 6) * (1 - 0.4 * tip * tip); // soft rails, thinner at the very ends
       a.array[v * 3] = base[v * 3] * (0.86 + 0.28 * n * n) * end; // sidecut: narrow waist, wide ends
-      a.array[v * 3 + 1] = base[v * 3 + 1] + flex * n * n * 0.7 + curl; // a stiff ski: little visible bend
+      a.array[v * 3 + 1] = base[v * 3 + 1] * edge + flex * n * n * 0.7 + curl; // a stiff ski: little visible bend
     }
-    a.needsUpdate = true;
+    a.needsUpdate = true; skis[i].geometry.computeVertexNormals();
     const sh = chest.clone().add(turn(V(side * 0.25, 0.09, 0)));
     // hands go where the physics has the arms
     const handT = sh.clone().add(turn(V(...armDir(side, s.twist, s.tilt, s.fold)).multiplyScalar(0.6)));

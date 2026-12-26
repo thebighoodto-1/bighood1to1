@@ -10,7 +10,7 @@ const side2 = f => [f(), f()];
 const black = std(0x121317, 0.55), shell = std(0x0d0e11, 0.24, 0.3), steel = std(0xc9d2da, 0.28, 0.85), trim = std(0xff1f9c, 0.4, 0.2), plastic = std(0x1d2026, 0.42);
 
 // skis: the physics pose bends these boxes, so only the graphic and hardware live here
-const skiGeo = () => new THREE.BoxGeometry(0.184, 0.054, 1.66, 4, 1, 64); // short, fat and thick
+const skiGeo = () => new THREE.BoxGeometry(0.19, 0.082, 1.66, 10, 4, 160); // short, fat and thick; rounded off in the pose
 // Original arcade-style topsheet: black, with pink and violet lanes, bumpers and checkers.
 const art = document.createElement('canvas'); art.width = 128; art.height = 1024; {
   const g = art.getContext('2d'); let s = 11; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
@@ -33,7 +33,7 @@ const artTex = new THREE.CanvasTexture(art); artTex.colorSpace = THREE.SRGBColor
 const topsheet = std(0xffffff, 0.3, 0.1, { map: artTex }), pbase = std(0x140a1c, 0.35), side = std(0x141018, 0.4), base = skiGeo().attributes.position.array;
 const skis = side2(() => {
   const ski = put(rider, skiGeo(), [side, side, topsheet, pbase, side, side]);
-  const box = (w, h, d, y, z, m) => put(ski, new THREE.BoxGeometry(w, h, d), m, 0, y + 0.01, z);
+  const box = (w, h, d, y, z, m) => put(ski, new THREE.BoxGeometry(w, h, d), m, 0, y + 0.024, z);
   box(0.09, 0.016, 0.5, 0.027, 0.03, black); box(0.11, 0.045, 0.09, 0.055, -0.17, plastic); box(0.15, 0.02, 0.04, 0.078, -0.145, trim);
   box(0.11, 0.065, 0.1, 0.066, 0.2, plastic); box(0.065, 0.026, 0.11, 0.108, 0.25, trim).rotation.x = -0.4;
   for (const x of [-0.092, 0.092]) box(0.012, 0.012, 0.19, 0.024, 0.19, steel);
