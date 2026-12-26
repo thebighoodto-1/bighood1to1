@@ -1,0 +1,11 @@
+{
+ "source": "1 m: DOGAMI OLC lidar; 4 m and 10 m: USGS 3DEP",
+ "files": [
+  "terrain-10m-1.mht.gz",
+  "terrain-1m-1.mht.gz",
+  "terrain-1m-2.mht.gz",
+  "terrain-1m-3.mht.gz",
+  "terrain-4m-1.mht.gz",
+  "terrain-4m-2.mht.gz"
+ ]
+}

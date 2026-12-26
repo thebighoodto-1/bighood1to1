@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { setWorld } from '../src/world/current.js';
+import { createSkier, step, speed } from '../src/ski/physics.js';
+import { park } from '../src/world/park/course.js';
+import { parsePack } from '../src/world/meadows/pack.js';
+import { createMeadows } from '../src/world/meadows/terrain.js';
+
+const run = (s, seconds, input = () => ({}), each = () => {}) => { for (let i = 0; i < seconds * 480; i++) { step(s, input(i / 480), 1 / 480); each(i / 480); } };
+const heading = s => Math.atan2(s.v[0], -s.v[2]);
+
+test('park: a straight run lands every jump', () => {
+  setWorld(park); const s = createSkier(park.spawns[0]); let airs = 0, was = true;
+  run(s, 40, () => ({}), () => { if (-s.p[2] < 440) { if (was && !s.grounded && -s.p[2] > 140) airs++; was = s.grounded; assert.ok(!s.crashed, `crashed at ${-s.p[2]}`); } });
+  assert.ok(airs >= 4);
+});
+
+test('meadows: terrain loads and matches known heights', () => {
+  const dir = new URL('../public/data/', import.meta.url), { files } = JSON.parse(readFileSync(new URL('terrain-manifest.json', dir)));
+  const tiles = files.flatMap(f => parsePack(new Uint8Array(gunzipSync(readFileSync(new URL(f, dir))))));
+  const world = setWorld(createMeadows(tiles));
+  assert.ok(Math.abs(world.height(0, 0) + 1640 - 1638) < 8, 'lodge');
+  let top = -1e9; for (let x = -3900; x < -1500; x += 10) for (let z = -5600; z < -3600; z += 10) top = Math.max(top, world.height(x, z) + 1640);
+  assert.ok(top > 3400 && top < 3440, `summit ${top}`);
+
+  for (const spawn of world.spawns) {
+    const s = createSkier(spawn), e0 = s.p[1]; run(s, 8);
+    assert.ok(!s.crashed, `${spawn.name} crashed`); assert.ok(e0 - s.p[1] > 10, `${spawn.name} did not slide downhill`);
+    const before = heading(s); run(s, 0.8, () => ({ lean: 0.7 })); assert.ok(Math.abs(heading(s) - before) > 0.3, `${spawn.name} did not turn`);
+    run(s, 6, () => ({ lean: 0.7, fore: -1 })); assert.ok(!s.crashed, `${spawn.name} crashed stopping`); assert.ok(speed(s) < 3, `${spawn.name} did not stop (${speed(s).toFixed(1)} m/s)`);
+  }
+});

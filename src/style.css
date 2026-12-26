@@ -1,0 +1,10 @@
+html, body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; background: #a9c4e4; }
+canvas { display: block; touch-action: none; }
+.panel { position: fixed; left: 12px; color: #fff; text-shadow: 0 1px 3px #000c, 0 0 8px #0008; font-size: 13px; line-height: 1.5; }
+.panel a { color: #fff; }
+#hud { top: 10px; } #help { bottom: 10px; max-width: 760px; } input { vertical-align: middle; }
+#map { position: fixed; inset: 0; background: #000a; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+#map[hidden] { display: none; }
+#map canvas { width: min(92vw, 82vh); height: min(92vw, 82vh); cursor: crosshair; border-radius: 8px; }
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #16324f; }
+#loading[hidden] { display: none; }

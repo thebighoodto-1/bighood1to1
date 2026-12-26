@@ -1,81 +1,73 @@
+// Entry point: load a world, then run input -> physics -> rider -> effects -> camera -> render.
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Terrain } from './terrain/Terrain.js';
-import { importPack } from './terrain/BakedStore.js';
-import { importPack as importTrees } from './vegetation/TreeStore.js';
-import { TreeField } from './vegetation/TreeField.js';
-import { LiftSystem } from './lifts/LiftSystem.js';
-import { RunOverlay } from './lifts/RunOverlay.js';
-import { fetchOsm } from './lifts/osmData.js';
-import { CONFIG } from './core/config.js';
-import { autoLoad } from './core/autoload.js';
-import * as bakedStore from './terrain/BakedStore.js';
-import * as treeStore from './vegetation/TreeStore.js';
+import './style.css';
+import { setWorld } from './world/current.js';
+import { createScene } from './scene.js';
+import { createSkier, reset, step } from './ski/physics.js';
+import { createRiderModel } from './rider/model.js';
+import { createPoser } from './rider/pose.js';
+import { createRagdoll } from './rider/ragdoll.js';
+import { air } from './rider/cloth.js';
+import { createSnowFx } from './fx/snow.js';
+import { createFollowCamera } from './camera/follow.js';
+import { createInput } from './input.js';
+import { createHud } from './ui/hud.js';
+import { createMap } from './ui/map.js';
+import { park } from './world/park/course.js';
+import { buildParkView } from './world/park/view.js';
+import { loadPacks } from './world/meadows/pack.js';
+import { createMeadows } from './world/meadows/terrain.js';
+import { buildMeadowsView } from './world/meadows/view.js';
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xaec6dc);
-scene.fog = new THREE.Fog(0xaec6dc, 6000, 22000);
+const $ = id => document.getElementById(id);
+const inPark = new URLSearchParams(location.search).has('park');
 
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 40000);
-camera.position.set(250, 300, 350);
+async function start() {
+  const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
+  const { scene, camera, renderer, sun } = createScene(inPark);
+  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world);
+  const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
+  const fx = createSnowFx(scene, model.rider), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
+  let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-document.body.appendChild(renderer.domElement);
+  const restart = () => { fx.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); };
+  const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
+  const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
+  const map = inPark ? null : createMap(world, dropIn);
+  const input = createInput(code => {
+    if (code === 'KeyR') respawn();
+    if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
+    if (code === 'KeyV') follow.next();
+    if (code === 'KeyC') follow.center();
+    if (code === 'KeyM') map?.toggle(s.p);
+    const n = { Digit7: 0, Digit8: 1, Digit9: 2 }[code];
+    if (n !== undefined && world.spawns[n]) dropIn(world.spawns[n]);
+  });
+  $('assist').oninput = e => { s.assist = +e.target.value; e.target.blur(); };
+  $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : '<a href="./?park">Go to the practice park</a>';
 
-scene.add(new THREE.HemisphereLight(0xdfefff, 0x8a9aa8, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-sun.position.set(600, 900, 400);
-scene.add(sun);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.maxPolarAngle = Math.PI * 0.49;
-const terrain = new Terrain(scene);
-const trees = new TreeField(scene, terrain, camera);
-const lifts = new LiftSystem(scene, terrain);
-const runs = new RunOverlay(scene, terrain);
-const setOsm = d => { lifts.setData(d); runs.setData(d); };
-
-// Once ground exists under the origin, drop the camera onto it (runs once).
-let placed = false;
-terrain.onTileLoaded = () => {
-  if (placed) return;
-  const h = terrain.getHeight(0, 0);
-  if (h === undefined) return;
-  placed = true;
-  controls.target.set(0, h, 0);
-  camera.position.set(250, h + 200, 350);
-};
-
-const hud = document.getElementById('hud');
-let msg = '';
-navigator.storage?.persist?.(); // ask the browser not to evict baked terrain
-// Drop a terrain pack file (from the bake tool's Download) onto the page to restore baked lidar.
-addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', async e => {
-  e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return;
-  if (f.name.includes('osm')) { try { setOsm(JSON.parse(await f.text())); msg = 'Lifts and runs loaded.'; } catch (err) { msg = 'Import failed: ' + err.message; } return; }
-  msg = 'Importing terrain pack...';
-  try { msg = f.name.includes('trees') ? `Imported ${await importTrees(f)} tree chunks. Reload the page.` : `Imported ${await importPack(f)} baked tiles. Reload the page.`; } catch (err) { msg = 'Import failed: ' + err.message; }
-});
-const tick = () => {
-  terrain.update(controls.target.x, controls.target.z);
-  trees.update();
-  lifts.update();
-  runs.update();
-  hud.textContent = 'Meadows Ski | ' + (msg ? msg + ' | ' : '') + terrain.stats() + ' | ' + trees.stats() + ' | ' + lifts.stats() + ' | ' + runs.stats();
-};
-// New browser or address: fetch the baked packs that ship with the site (data/ next to index.html, or CONFIG.dataUrl), then start.
-const bases = [import.meta.env.BASE_URL + 'data/', CONFIG.dataUrl].filter(Boolean);
-autoLoad([{ name: 'terrain', store: bakedStore, file: 'meadows-terrain-pack.bin.gz', bases }, { name: 'trees', store: treeStore, file: 'meadows-trees-pack.bin.gz', bases }],
-  s => { msg = s; hud.textContent = 'Meadows Ski | ' + s; })
-  .finally(() => { setTimeout(() => { if (/loaded|no pack/.test(msg)) msg = ''; }, 6000); setInterval(tick, 250); fetchOsm(bases).then(d => d && setOsm(d)); });
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { lifts.animate(Math.min(clock.getDelta(), 0.1)); controls.update(); renderer.render(scene, camera); });
+  restart(); $('loading').hidden = true;
+  const STEP = 1 / 480; let last = performance.now(), acc = 0;
+  const wind = new THREE.Quaternion();
+  const frame = now => {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
+    const inp = input.read(dt); let impact = 0;
+    while (acc >= STEP) { step(s, inp, STEP); impact = Math.max(impact, s.impact); acc -= STEP; }
+    if (world.outOfBounds(s.p)) { reset(s, spawn); restart(); }
+    air.t = now / 1000;
+    if (ragdoll.active) air.wind.copy(ragdoll.hip.o).sub(ragdoll.hip.p).multiplyScalar(240);
+    else air.wind.set(...s.v).negate().applyQuaternion(wind.set(...s.q).invert());
+    if (!s.crashed) { ragdoll.clear(); poser.pose(s, inp, dt); }
+    else { if (!ragdoll.active) { poser.pose(s, inp, dt); ragdoll.start(s); } ragdoll.update(dt); }
+    fx.update(dt, s, impact);
+    const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
+    follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
+    view.update(camera.position);
+    sun.target.position.copy(at); sun.position.copy(at).add(new THREE.Vector3(14, 25, 10));
+    hud.update(s);
+    renderer.render(scene, camera);
+  };
+  renderer.setAnimationLoop(frame);
+  window.game = { get skier() { return s; }, world, dropIn, camera }; // handy from the browser console
+}
+start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });
