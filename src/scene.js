@@ -8,9 +8,9 @@ export const SUN = new THREE.Vector3(-0.55, 0.52, 0.66).normalize();
 export function createScene(inPark) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
   scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(HAZE, 0.000065);
-  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.2, inPark ? 1000 : 60000);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: !inPark });
-  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
+  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!inPark) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
   document.body.prepend(renderer.domElement);

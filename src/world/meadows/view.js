@@ -5,7 +5,7 @@ import { createPowder, createPowderState } from './powder.js';
 
 const SEG = 64, ROOT = 32768, KEEP = 700;
 export function buildMeadowsView(scene, world, sunDir) {
-  const state = createPowderState(), material = createSnowMaterial(sunDir, state);
+  const state = createPowderState(), material = createSnowMaterial(sunDir, state), cut = createSnowMaterial(sunDir, state, false, true);
   const powder = createPowder(scene, world, createSnowMaterial(sunDir, state, true), state), flat = Math.hypot(sunDir.x, sunDir.z), sx = sunDir.x / flat, sz = sunDir.z / flat, rise = sunDir.y / flat;
   /** 0 where a ridge stands between this spot and the sun. */
   const sunlit = (x, y, z) => { let worst = 0; for (let d = 12; d < 3000; d *= 1.7) worst = Math.max(worst, (h(x + sx * d, z + sz * d) - y - rise * d) / d); return Math.max(0, 1 - worst * 14); };
@@ -27,7 +27,7 @@ export function buildMeadowsView(scene, world, sunDir) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aLit', new THREE.BufferAttribute(lit, 1)); g.setIndex(idx);
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; scene.add(m);
-    return { m, used: 0 };
+    return { m, used: 0, x, z, size };
   }
 
   function update(cam, budget = 3) {
@@ -48,7 +48,8 @@ export function buildMeadowsView(scene, world, sunDir) {
     };
     visit(-ROOT / 2, -ROOT / 2, ROOT, get(-ROOT / 2, -ROOT / 2, ROOT, true));
     for (const t of cache.values()) t.m.visible = false;
-    for (const t of show) t.m.visible = true;
+    const hole = state.uniforms.hole.value;
+    for (const t of show) { t.m.visible = true; t.m.material = t.x < hole.z && t.x + t.size > hole.x && t.z < hole.w && t.z + t.size > hole.y ? cut : material; }
     if (cache.size > KEEP) for (const [k, t] of cache) if (frame - t.used > 120) { scene.remove(t.m); t.m.geometry.dispose(); cache.delete(k); }
   }
   return { update, powder, prime: cam => { for (let i = 0; i < 12; i++) update(cam, 1e9); } };

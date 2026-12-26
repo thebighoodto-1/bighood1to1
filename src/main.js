@@ -14,6 +14,7 @@ import { createFollowCamera } from './camera/follow.js';
 import { createInput } from './input.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
+import { createMeter } from './ui/meter.js';
 import { park } from './world/park/course.js';
 import { buildParkView } from './world/park/view.js';
 import { loadPacks } from './world/meadows/pack.js';
@@ -54,6 +55,7 @@ async function start() {
 
   restart(); $('loading').hidden = true;
   const SUN_AT = SUN.clone().multiplyScalar(90);
+  const meter = createMeter(renderer, $('fps'));
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const frame = now => {
@@ -76,6 +78,7 @@ async function start() {
     sky?.follow(camera.position);
     hud.update(s);
     renderer.render(scene, camera);
+    meter.frame(now);
   };
   renderer.setAnimationLoop(frame);
   window.game = { get skier() { return s; }, world, dropIn, camera }; // handy from the browser console

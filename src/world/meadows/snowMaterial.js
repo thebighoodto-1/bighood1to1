@@ -1,12 +1,18 @@
 // What the ground looks like, painted per pixel: wind-textured snow, glitter, banded rock and forest floor.
 import * as THREE from 'three';
 
+const noiseMap = (() => {
+  const data = new Uint8Array(256 * 256); let s = 1;
+  for (let i = 0; i < data.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; data[i] = s >>> 24; }
+  const t = new THREE.DataTexture(data, 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+})();
+
 /** powder = shared deformation state; patch = true for the fine mesh that the skis dent. */
-export function createSnowMaterial(sunDir, powder, patch = false) {
+export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
-  material.customProgramCacheKey = () => (patch ? 'powder' : 'ground');
+  material.customProgramCacheKey = () => (patch ? 'powder' : cut ? 'cut' : 'ground');
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, powder.uniforms);
+    Object.assign(shader.uniforms, powder.uniforms, { noiseMap: { value: noiseMap } });
     shader.uniforms.sunDir = { value: sunDir.clone().normalize() };
     const dent = `uniform sampler2D deformMap; uniform vec4 hole;
       float fade(vec2 p) { return smoothstep(0.0, 5.0, min(min(p.x - hole.x, hole.z - p.x), min(p.y - hole.y, hole.w - p.y))); }
@@ -18,7 +24,8 @@ export function createSnowMaterial(sunDir, powder, patch = false) {
         vAt = position; vUpN = normal; vLit = aLit;`);
     shader.fragmentShader = dent + `uniform vec3 sunDir; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      uniform sampler2D noiseMap; // the same value noise as before, read from a picture instead of computed
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); return textureLod(noiseMap, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
       // small relief in the snow surface: wind ripples, lumps and grain (metres)
       float relief(vec2 p, float far) {
         vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
@@ -27,7 +34,7 @@ export function createSnowMaterial(sunDir, powder, patch = false) {
       float rockAmount() { float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
     ` + shader.fragmentShader
       .replace('#include <color_fragment>', `
-        ${patch ? '' : 'if (vAt.x > hole.x && vAt.x < hole.z && vAt.z > hole.y && vAt.z < hole.w) discard;'}
+        ${!cut ? '' : 'if (vAt.x > hole.x && vAt.x < hole.z && vAt.z > hole.y && vAt.z < hole.w) discard;'}
         float far = length(vViewPosition);
         float rock = rockAmount();
         vec3 snow = mix(vec3(0.80, 0.84, 0.91), vec3(0.90, 0.915, 0.945), noise(vAt.xz * 0.018) * 0.7 + noise(vAt.xz * 0.11) * 0.3);

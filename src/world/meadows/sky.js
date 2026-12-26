@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export const HAZE = 0xb8cbe4;
 export function createSky(scene, sunDir) {
   const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { sunDir: { value: sunDir.clone().normalize() }, haze: { value: new THREE.Color(HAZE) } },
-    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    side: THREE.BackSide, depthWrite: false, uniforms: { sunDir: { value: sunDir.clone().normalize() }, haze: { value: new THREE.Color(HAZE) } },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }',
     fragmentShader: `uniform vec3 sunDir, haze; varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -24,6 +24,6 @@ export function createSky(scene, sunDir) {
       }`,
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), material);
-  dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
+  dome.frustumCulled = false; dome.renderOrder = 10; // drawn last, so only the pixels that show sky are shaded scene.add(dome);
   return { follow: p => dome.position.copy(p) };
 }
