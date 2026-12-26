@@ -71,7 +71,7 @@ export function createPowder(scene, world, material, state) {
     if (!s.grounded || s.rail) { last = [null, null]; return; }
     const depth = Math.min(0.2, 0.12 + s.skid * 0.025);
     [-1, 1].forEach((side, n) => {
-      const ends = [-0.85, 0.85].map(z => { p.set(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); return [p.x, p.z]; });
+      const ends = [-0.76, 0.76].map(z => { p.set(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); return [p.x, p.z]; });
       const prev = last[n] || ends; last[n] = ends;
       const moved = Math.min(3, Math.max(Math.hypot(ends[0][0] - prev[0][0], ends[0][1] - prev[0][1]), Math.hypot(ends[1][0] - prev[1][0], ends[1][1] - prev[1][1])));
       if (moved < 0.02 || moved >= 3) return; // standing still, or teleported

@@ -52,10 +52,10 @@ function pose(s, inp, dt) {
     skis[i].rotation.set(0, shift, 0);
     const a = skis[i].geometry.attributes.position;
     for (let v = 0; v < a.count; v++) {
-      const z = base[v * 3 + 2], n = z / 0.92, curl = z < -0.7 ? (-z - 0.7) ** 1.5 * 1.8 : z > 0.78 ? (z - 0.78) ** 1.5 * 1.4 : 0;
+      const z = base[v * 3 + 2], n = z / 0.83, curl = z < -0.6 ? (-z - 0.6) ** 1.5 * 1.7 : z > 0.62 ? (z - 0.62) ** 1.5 * 1.6 : 0; // twin tips
       const end = Math.abs(n) > 0.9 ? 1 - (Math.abs(n) - 0.9) * 4 : 1; // rounded tip and tail
-      a.array[v * 3] = base[v * 3] * (0.78 + 0.34 * n * n) * end; // sidecut: narrow waist, wide ends
-      a.array[v * 3 + 1] = base[v * 3 + 1] + flex * n * n * 2 + curl;
+      a.array[v * 3] = base[v * 3] * (0.86 + 0.28 * n * n) * end; // sidecut: narrow waist, wide ends
+      a.array[v * 3 + 1] = base[v * 3 + 1] + flex * n * n * 0.7 + curl; // a stiff ski: little visible bend
     }
     a.needsUpdate = true;
     const sh = chest.clone().add(turn(V(side * 0.25, 0.09, 0)));

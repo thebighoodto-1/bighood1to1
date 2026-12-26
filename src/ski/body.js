@@ -25,7 +25,7 @@ function place(leg, twist, tilt, fold) {
   let k = 0; const put = (x, y, z) => { pts[k++] = x; pts[k++] = y; pts[k++] = z; };
   const l = leg * (1 - 0.32 * fold), knee = Math.sqrt(Math.max(0, 1.05 - l * l)) * 0.42; // tucking draws skis and knees up to the body
   for (const side of [-1, 1]) {
-    for (const z of [-0.77, -0.37, 0.08, 0.53, 0.93]) put(side * 0.19, -l, z);
+    for (const z of [-0.69, -0.33, 0.07, 0.47, 0.83]) put(side * 0.19, -l, z);
     put(side * 0.19, -l + 0.1, 0); put(side * 0.16, -l * 0.7, -knee * 0.6); put(side * 0.13, -l * 0.28, -knee * 0.6);
   }
   const yaw = -twist * UPPER_YAW, c = Math.cos(yaw), s = Math.sin(yaw), b = spineBend(tilt, fold), sy = Math.cos(b), sz = -Math.sin(b);

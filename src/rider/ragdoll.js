@@ -27,7 +27,7 @@ function makeRag(s) {
     stick(top[i], knee[i], 0.48); stick(knee[i], foot[i], 0.48); stick(top[i], foot[i], 0.5, true);
   }
   stick(knee[0], knee[1], 0.2, true); stick(foot[0], foot[1], 0.22, true);
-  const ski = [0, 1].map(i => { const a = pt(J.foot[i].clone().add(V(0, -0.11, -0.92)), 0.04, 0.42, 4), b = pt(J.foot[i].clone().add(V(0, -0.11, 0.92)), 0.04, 0.42, 4); stick(a, b, 1.84); return [a, b]; });
+  const ski = [0, 1].map(i => { const a = pt(J.foot[i].clone().add(V(0, -0.11, -0.83)), 0.04, 0.42, 4), b = pt(J.foot[i].clone().add(V(0, -0.11, 0.83)), 0.04, 0.42, 4); stick(a, b, 1.66); return [a, b]; });
   const pole = [0, 1].map(i => { const a = pt(J.hand[i], 0.03, 0.55, 3), b = pt(J.tip[i], 0.02, 0.55, 3); stick(a, b, 0.95); return [a, b]; });
   rag = { pts, sticks, hip, chest, head, sh, el, hand, top, knee, foot, ski, pole, t: 0 };
 }

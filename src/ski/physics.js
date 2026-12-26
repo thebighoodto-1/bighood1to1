@@ -6,7 +6,7 @@ import { world } from '../world/current.js';
 import { bodyState, solve } from './body.js';
 
 const MASS = 80, G = 9.81, LEG = 1.0, SIDECUT = 10;
-const POINTS = [-0.77, -0.37, 0.08, 0.53, 0.93]; // along each ski, negative = tip. Body sits a bit ahead of the ski's middle
+const POINTS = [-0.69, -0.33, 0.07, 0.47, 0.83]; // along each ski, negative = tip. Body sits a bit ahead of the ski's middle
 const FLEX = [0.55, 0.85, 1.2, 0.85, 0.55];   // tips and tails are softer than underfoot
 
 export function createSkier(spawn) {
