@@ -4,8 +4,8 @@ import { V, UP } from './materials.js';
 import { world } from '../world/current.js';
 
 export function createRagdoll(model, poser) {
-const { rider, skis, shin, thigh, knees, upper, foreArm, elbows, shoulders, gloves, poles, torso, pelvis, chestBall, boots, headM, stretch } = model;
-const { hang, joints: J } = poser;
+const { rider, skis, poles, stretch, dress } = model;
+const { joints: J } = poser;
 let rag = null;
 function makeRag(s) {
   rider.updateMatrixWorld();
@@ -54,12 +54,10 @@ function ragPose() {
   rider.position.set(0, 0, 0); rider.quaternion.identity();
   const R = rag, up = R.chest.p.clone().sub(R.hip.p).normalize(), right = R.sh[1].p.clone().sub(R.sh[0].p).normalize();
   const fwd = up.clone().cross(right).normalize(), basis = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(fwd.clone().negate()).normalize(), up, fwd.clone().negate()));
-  stretch(torso, R.hip.p, R.chest.p); pelvis.position.copy(R.hip.p); chestBall.position.copy(R.chest.p); headM.position.copy(R.head.p);
-  headM.quaternion.copy(basis); hang(R.chest.p, R.head.p, fwd.clone().negate());
+  const at = list => list.map(q => q.p);
+  dress({ hip: R.hip.p, chest: R.chest.p, head: R.head.p, sh: at(R.sh), el: at(R.el), hand: at(R.hand), top: at(R.top), knee: at(R.knee), foot: at(R.foot),
+    footUp: [0, 1].map(i => R.knee[i].p.clone().sub(R.foot[i].p).normalize()) });
   for (const i of [0, 1]) {
-    shoulders[i].position.copy(R.sh[i].p); stretch(upper[i], R.sh[i].p, R.el[i].p); elbows[i].position.copy(R.el[i].p); stretch(foreArm[i], R.el[i].p, R.hand[i].p); gloves[i].position.copy(R.hand[i].p);
-    stretch(shin[i], R.foot[i].p, R.knee[i].p); stretch(thigh[i], R.knee[i].p, R.top[i].p); knees[i].position.copy(R.knee[i].p);
-    boots[i].position.copy(R.foot[i].p); boots[i].quaternion.setFromUnitVectors(UP, R.knee[i].p.clone().sub(R.foot[i].p).normalize());
     const [a, b] = R.ski[i], z = b.p.clone().sub(a.p).normalize(), mx = (a.p.x + b.p.x) / 2, mz = (a.p.z + b.p.z) / 2, n = V(...world.normal(mx, mz));
     const x = n.clone().cross(z).normalize();
     skis[i].position.copy(a.p).add(b.p).multiplyScalar(0.5); skis[i].quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
@@ -71,6 +69,6 @@ return {
   get hip() { return rag?.hip; },
   start: makeRag,
   update(dt) { ragStep(dt); ragPose(); },
-  clear() { if (rag) { rag = null; boots.forEach(b => b.quaternion.identity()); skis.forEach(k => k.quaternion.identity()); } },
+  clear() { if (rag) { rag = null; skis.forEach(k => k.quaternion.identity()); } },
 };
 }

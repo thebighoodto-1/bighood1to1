@@ -1,12 +1,11 @@
 // Turns the physics state into a body: hips, chest, head and hands hang on springs, so they lag, absorb and swing with the forces.
 import * as THREE from 'three';
 import { V, UP } from './materials.js';
-import { air } from './cloth.js';
 import { world } from '../world/current.js';
 import { armDir, spineBend, UPPER_YAW } from '../ski/body.js';
 
 export function createPoser(model) {
-const { rider, skis, base, shin, thigh, knees, upper, foreArm, elbows, shoulders, gloves, poles, torso, pelvis, chestBall, hood, boots, headM, stretch } = model;
+const { rider, skis, base, poles, stretch, dress } = model;
 const spring = (k, c) => ({ p: null, v: V(0, 0, 0), k, c });
 const follow = (sp, target, push, dt) => {
   sp.p ||= target.clone();
@@ -21,11 +20,6 @@ const joint = (a, b, l1, l2, bend) => { // two-bone limb: where the knee or elbo
 const sp = { hip: spring(190, 16), chest: spring(130, 11), head: spring(150, 12), hands: [spring(400, 30), spring(400, 30)] };
 let flex = 0, shift = 0, grabAmt = 0;
 const J = { sh: [], el: [], hand: [], top: [], knee: [], foot: [], tip: [] }; // last pose, for the ragdoll to start from
-function hang(chest, head, back) { // the hood: behind the neck, lifting and flapping as the air gets faster
-  const g = Math.min(1, air.wind.length() / 17);
-  hood.position.copy(chest).lerp(head, 0.55).addScaledVector(back, 0.12 + 0.02 * g).addScaledVector(air.wind.clone().normalize(), 0.03 * g);
-  hood.position.y += g * (0.012 + 0.01 * Math.sin(air.t * 23)) - 0.04; hood.scale.set(1.25, 0.62 + 0.07 * g * Math.sin(air.t * 31), 0.55 + 0.2 * g);
-}
 function pose(s, inp, dt) {
   if (s.stance != null) inp = { ...inp, fore: s.stance }; // when stopping the body shows where the weight really is
   rider.position.set(...s.p); rider.quaternion.set(...s.q);
@@ -52,7 +46,7 @@ function pose(s, inp, dt) {
     const lift = s.grounded ? Math.max(-0.08, Math.min(0.2, world.height(probe.x, probe.z) - probe.y)) : 0.1 * c + 0.04 * Math.sin(performance.now() / 180 + i * 2);
     const foot = V(side * 0.19, -L - s.legs[i] + 0.11, side * inp.lean * 0.05 + reach * grabAmt);
     const top = hip.clone().add(V(side * 0.12, 0, 0)), knee = joint(foot, top, 0.48, 0.48, V(side * 0.15 + lx * 0.35, 0, -1));
-    stretch(shin[i], foot, knee); stretch(thigh[i], knee, top); knees[i].position.copy(knee); boots[i].position.copy(foot).add(V(0, -0.03, -0.02));
+    
     skis[i].position.set(foot.x, foot.y - 0.11, reach * grabAmt); const shifty = !s.grounded && inp.lean * inp.twist < -0.1 ? -inp.lean * 0.9 : 0;
     shift += (shifty - shift) * Math.min(1, dt * 8);
     skis[i].rotation.set(0, shift, 0);
@@ -72,14 +66,11 @@ function pose(s, inp, dt) {
     if (grabbing) handT.set((inp.lean * side < -0.3 ? -side : side) * 0.22, -L + 0.1, reach * 2.2 - 0.12);
     if (grabbing) sp.hands[i].p?.lerp(handT, Math.min(1, dt * 18));
     const hand = follow(sp.hands[i], handT, push.clone().multiplyScalar(0.5), dt).clone().sub(sh).clampLength(0, 0.615).add(sh), elbow = joint(sh, hand, 0.31, 0.31, turn(V(side, -0.25, 0.35)));
-    shoulders[i].position.copy(sh); stretch(upper[i], sh, elbow); elbows[i].position.copy(elbow); stretch(foreArm[i], elbow, hand); gloves[i].position.copy(hand);
     const tip = hand.clone().add(V(side * 0.12, -0.75, 0.6).applyAxisAngle(UP, -s.twist * UPPER_YAW).setLength(0.95)); stretch(poles[i], hand, tip);
     Object.entries({ sh, el: elbow, hand, top, knee, foot, tip }).forEach(([k, v]) => (J[k][i] = v.clone()));
   });
-  stretch(torso, hip, chest); pelvis.position.copy(hip); chestBall.position.copy(chest);
-  hang(chest, head, turn(V(0, 0, 1), 0.6));
-  headM.position.copy(head); J.hip = hip.clone(); J.chest = chest.clone(); J.head = head.clone();
-  headM.rotation.set(0, -s.twist * UPPER_YAW, 0);
+  J.look = turn(V(1, 0, 0)); J.skiSide = [0, 1].map(() => V(Math.cos(shift), 0, -Math.sin(shift))); J.hip = hip.clone(); J.chest = chest.clone(); J.head = head.clone();
+  dress(J);
 }
-return { pose, hang, joints: J };
+return { pose, joints: J };
 }

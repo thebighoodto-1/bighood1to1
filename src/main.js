@@ -8,7 +8,7 @@ import { createSkier, reset, step } from './ski/physics.js';
 import { createRiderModel } from './rider/model.js';
 import { createPoser } from './rider/pose.js';
 import { createRagdoll } from './rider/ragdoll.js';
-import { air } from './rider/cloth.js';
+import { air } from './rider/wind.js';
 import { createSnowFx } from './fx/snow.js';
 import { createFollowCamera } from './camera/follow.js';
 import { createInput } from './input.js';
