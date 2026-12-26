@@ -110,7 +110,7 @@ export function step(s, input, dt) {
   let rail = null;
   // stopping: weight stays forward, and only shifts back right as the skid bites into the final hockey stop
   const back = smooth((s.hold - 0.75) / 0.25) * smooth((10 - len(s.v)) / 4);
-  s.stance = null; if (s.hold && s.grounded && !s.rail) s.stance = i.fore = 0.3 - 0.8 * back;
+  s.stance = null; if (s.hold && s.grounded && !s.rail) s.stance = i.fore = 0.55 - 0.3 * back;
   const butter = s.hold ? 0 : Math.max(0, Math.abs(i.fore) - 0.3); // weight on nose or tail frees the ski to pivot
   let F = [0, -MASS * G, 0], T = [0, 0, 0], load = 0, deepest = 0, skid = 0;
   if (!s.hold) s.stopSide = 0; else if (!s.stopSide) s.stopSide = Math.sign(i.lean) || 1;
@@ -178,7 +178,7 @@ export function step(s, input, dt) {
     s.bank = (s.bank || 0) + clamp(bankTo - (s.bank || 0), -2.6 * dt, 2.6 * dt);
     if (s.rail) s.bank = 0;
     const carving = norm(add(n, add(mul(side, s.dir * Math.tan(s.bank)), mul(ahead, i.fore * 0.18))));
-    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), (0.15 + 0.75 * back) * Math.min(1, moving / 5)))) : n;
+    const skidding = moving > 0.6 ? norm(sub(n, mul(norm(flat), (0.04 + 0.14 * back) * Math.min(1, moving / 5)))) : n;
     const tn = s.rail ? n : norm(add(mul(carving, 1 - slide), mul(skidding, slide)));
     const err = cross(up, tn), str = clamp(load / (MASS * G), 0, 1.5);
     const tilt = sub(s.w, mul(up, dot(s.w, up))), snowTilt = sub(T, mul(up, dot(T, up)));
