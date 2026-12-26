@@ -79,5 +79,19 @@ function pose(s, inp, dt) {
   J.look = turn(V(1, 0, 0)); J.skiSide = [0, 1].map(() => V(Math.cos(shift), 0, -Math.sin(shift))); J.hip = hip.clone(); J.chest = chest.clone(); J.head = head.clone();
   dress(J);
 }
-return { pose, joints: J };
+/** Sitting on a chair: thighs forward, shins hanging, skis level, poles held across. */
+function sit(s) {
+  rider.position.set(...s.p); rider.quaternion.set(...s.q);
+  const hip = V(0, 0, 0), chest = V(0, 0.39, 0.04), head = V(0, 0.75, 0.01);
+  [-1, 1].forEach((side, i) => {
+    const top = V(side * 0.12, 0, 0), knee = V(side * 0.17, -0.01, -0.46), foot = V(side * 0.19, -0.47, -0.47 + (s.swing || 0) * 0.5 + 0.02 * Math.sin(performance.now() / 700 + i * 2)), sh = V(side * 0.24, 0.48, 0.04), hand = V(side * 0.17, 0.1, -0.27);
+    const elbow = joint(sh, hand, 0.31, 0.31, V(side, -0.3, 0.3)), tip = hand.clone().add(V(side * 0.1, -0.2, -0.92));
+    skis[i].position.set(foot.x, foot.y - 0.11, foot.z); skis[i].rotation.set(0, 0, 0); stretch(poles[i], hand, tip);
+    Object.entries({ sh, el: elbow, hand, top, knee, foot, tip }).forEach(([k, v]) => (J[k][i] = v));
+  });
+  J.look = V(1, 0, 0); J.skiSide = [V(1, 0, 0), V(1, 0, 0)]; J.hip = hip; J.chest = chest; J.head = head;
+  for (const k of [sp.hip, sp.chest, sp.head, ...sp.hands]) { k.p = null; k.v.set(0, 0, 0); }
+  dress(J);
+}
+return { pose, sit, joints: J };
 }
