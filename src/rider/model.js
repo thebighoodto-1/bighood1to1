@@ -10,7 +10,7 @@ const side2 = f => [f(), f()];
 const black = std(0x121317, 0.55), shell = std(0x0d0e11, 0.24, 0.3), steel = std(0xc9d2da, 0.28, 0.85), trim = std(0xff1f9c, 0.4, 0.2), plastic = std(0x1d2026, 0.42);
 
 // skis: the physics pose bends these boxes, so only the graphic and hardware live here
-const skiGeo = () => new THREE.BoxGeometry(0.22, 0.082, 1.9, 10, 4, 160); // short, fat and thick; rounded off in the pose
+const skiGeo = () => new THREE.BoxGeometry(0.19, 0.082, 1.9, 10, 4, 190); // short, fat and thick; rounded off in the pose
 // Original arcade-style topsheet: black, with pink and violet lanes, bumpers and checkers.
 const art = document.createElement('canvas'); art.width = 128; art.height = 1024; {
   const g = art.getContext('2d'); let s = 11; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
