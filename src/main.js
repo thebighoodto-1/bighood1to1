@@ -44,7 +44,7 @@ async function start() {
   const lifts = LIFTS.flatMap(spec => {
     const data = osm?.lifts?.find(l => l.name === spec.map); if (!data) return [];
     const line = createLine(world, data, spec);
-    return [{ line, view: buildLiftView(scene, line), ride: createRide(world, line), swing: createSwing(line), chairs: null }];
+    return [{ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null }];
   });
   const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
@@ -113,7 +113,7 @@ async function start() {
     view.update(camera.position); forest?.update(camera, at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
-    for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null);
+    for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
     hud.update(s);
     renderer.render(scene, camera);
     meter.frame(now);

@@ -8,8 +8,8 @@ const steel = std(0xaab2b8, 0.38, 0.65), dark = std(0x23272c, 0.6, 0.3), pad = s
   shell = std(0xb9bfc4, 0.45, 0.35), roof = std(0x2a2422, 0.35, 0.55), glass = std(0x29404f, 0.1, 0.6), yellow = std(0xd9a514, 0.6);
 
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-const tube = (pts, r, n = 24) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p)), false, 'catmullrom', 0.15), n, r, 7);
-const rod = (a, b, r, n = 8) => {
+const tube = (pts, r, n = 14) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p)), false, 'catmullrom', 0.15), n, r, 5);
+const rod = (a, b, r, n = 5) => {
   const A = V(...a), d = V(...b).sub(A), len = d.length(), g = new THREE.CylinderGeometry(r, r, len, n);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
   return g.translate(...A.addScaledVector(d, len / 2).toArray());
@@ -37,7 +37,7 @@ function chairParts(seats) {
   const frame = merged([
     box(0.16, 0.12, 0.42, 0, 0.02, 0), rod([-0.14, 0.09, 0.22], [0.14, 0.09, 0.22], 0.035),
     tube([[0, 0, 0], [0, -0.35, -0.12], [0, -1.05, -0.5], [0, -1.8, -0.45], [0, -2.2, -0.12], [0, top, -0.05]], 0.07),
-    tube([[-W, bottom + 0.1, -0.2], [-W - 0.05, -2.75, -0.18], [-W + 0.28, top, -0.08], [0, top, -0.05], [W - 0.28, top, -0.08], [W + 0.05, -2.75, -0.18], [W, bottom + 0.1, -0.2]], 0.048, 56),
+    tube([[-W, bottom + 0.1, -0.2], [-W - 0.05, -2.75, -0.18], [-W + 0.28, top, -0.08], [0, top, -0.05], [W - 0.28, top, -0.08], [W + 0.05, -2.75, -0.18], [W, bottom + 0.1, -0.2]], 0.048, 30),
     rod([-W, bottom + 0.05, -0.22], [W, bottom + 0.05, -0.22], 0.045),
     rod([-W + 0.12, top - 0.2, 0.08], [W - 0.12, top - 0.2, 0.08], 0.022), // safety bar, raised
     ...[-0.54 * W, 0, 0.54 * W].map(x => rod([x, top, -0.05], [x, top - 0.34, 0.14], 0.018)),
@@ -48,11 +48,11 @@ function chairParts(seats) {
 /** A seated rider: jacket (tinted per person) and everything else. Origin at the hips. */
 function riderParts() {
   const jacket = merged([
-    new THREE.CapsuleGeometry(0.17, 0.3, 3, 8).scale(1.15, 1, 0.9).translate(0, 0.33, -0.02),
+    new THREE.CapsuleGeometry(0.17, 0.3, 2, 6).scale(1.15, 1, 0.9).translate(0, 0.33, -0.02),
     ...[-1, 1].flatMap(s => [rod([s * 0.2, 0.52, -0.02], [s * 0.23, 0.25, 0.08], 0.065), rod([s * 0.23, 0.25, 0.08], [s * 0.1, 0.18, 0.28], 0.055)]),
   ]);
   const rest = merged([
-    new THREE.SphereGeometry(0.135, 10, 8).translate(0, 0.74, 0),
+    new THREE.SphereGeometry(0.135, 7, 5).translate(0, 0.74, 0),
     ...[-0.1, 0.1].flatMap(x => [rod([x, 0.04, 0], [x, 0.03, 0.42], 0.095), rod([x, 0.03, 0.42], [x, -0.38, 0.45], 0.08), box(0.13, 0.11, 0.26, x, -0.43, 0.49), box(0.1, 0.025, 1.75, x, -0.5, 0.55)]),
   ]);
   return { jacket, rest };
@@ -66,7 +66,7 @@ function towerHead(x) {
     ...[-x, x].flatMap(s => [box(0.12, 0.16, 3.1, s + 0.19, -0.3, 0), box(0.14, 0.45, 0.3, s + 0.19, -0.55, 0)]),
   ];
   const wheels = [];
-  for (const s of [-x, x]) for (let i = -3.5; i <= 3.5; i++) wheels.push(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 12).rotateZ(Math.PI / 2).translate(s, -0.22, i * 0.4));
+  for (const s of [-x, x]) for (let i = -3.5; i <= 3.5; i++) wheels.push(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 8).rotateZ(Math.PI / 2).translate(s, -0.22, i * 0.4));
   return { frame: merged(parts), wheels: merged(wheels), lamps: merged([-1.3, 1.3].map(p => box(0.35, 0.2, 0.22, p, 0.72, 0))) };
 }
 
@@ -90,7 +90,23 @@ function terminal(name, GAUGE, roofColor) {
   return g;
 }
 
-export function buildLiftView(scene, line) {
+// What is worth drawing: close enough, on screen, and not hidden behind a ridge.
+const CHAIRS = 900, DETAIL = 160, RIDERS = 220, TOWERS = 1600, TERMINALS = 2000, ROPE = 1100;
+const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
+function hidden(world, eye, x, y, z) {
+  for (let i = 1; i < 14; i++) { const t = i / 14; if (world.height(eye.x + (x - eye.x) * t, eye.z + (z - eye.z) * t) > eye.y + (y - eye.y) * t + 3) return true; }
+  return false;
+}
+/** Distance to the thing if it should be drawn, otherwise -1. Anything very close stays, for its shadow. */
+function seen(eye, x, y, z, radius, far) {
+  const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+  if (d < 45) return d;
+  if (d > far) return -1;
+  ball.center.set(x, y, z); ball.radius = radius;
+  return frustum.intersectsSphere(ball) ? d : -1;
+}
+
+export function buildLiftView(scene, line, world) {
   const root = new THREE.Group(); scene.add(root);
   const shadowed = m => { m.castShadow = true; m.frustumCulled = false; root.add(m); return m; };
   const instanced = (geo, m, n) => shadowed(new THREE.InstancedMesh(geo, m, n));
@@ -112,15 +128,20 @@ export function buildLiftView(scene, line) {
     tags.setMatrixAt(i, M.compose(P.set(c.x - c.fx * 0.46, g + 3.2, c.z - c.fz * 0.46), Q, ONE));
   });
 
+  const towerMeshes = [...heads, poles, pads, ladders, tags];
+  const towers = line.towers.map((t, i) => ({ c: line.centre(t.u), y: t.y, m: towerMeshes.map(mesh => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }), hid: false }));
+  const terminals = [];
+
   for (const u of [0, line.length]) {
+    const group = new THREE.Group(); root.add(group);
     const c = line.centre(u), dir = u ? -1 : 1, t = terminal(line.spec.sign, line.spec.gauge, line.spec.roof), y = line.cableY(u);
-    t.position.set(c.x, y, c.z); t.rotation.y = Math.atan2(c.fx * dir, c.fz * dir); root.add(t);
+    t.position.set(c.x, y, c.z); t.rotation.y = Math.atan2(c.fx * dir, c.fz * dir); group.add(t); terminals.push({ group, x: c.x, y, z: c.z });
     for (const z of [3.5, 11.5]) { // the two big legs, standing on the snow
       const x = c.x + c.fx * dir * z, zz = c.z + c.fz * dir * z, g = line.ground(u + dir * z) - 1, leg = new THREE.Mesh(new THREE.BoxGeometry(0.85, y + 0.4 - g, 1.3), steel);
-      leg.position.set(x, (y + 0.4 + g) / 2, zz); leg.rotation.y = t.rotation.y; leg.castShadow = true; root.add(leg);
+      leg.position.set(x, (y + 0.4 + g) / 2, zz); leg.rotation.y = t.rotation.y; leg.castShadow = true; group.add(leg);
     }
     const hx = c.x - c.fz * 8 + c.fx * dir * 9, hz = c.z + c.fx * 8 + c.fz * dir * 9, hy = line.ground(u + dir * 9);
-    const hut = new THREE.Group(); hut.position.set(hx, hy, hz); hut.rotation.y = t.rotation.y; root.add(hut);
+    const hut = new THREE.Group(); hut.position.set(hx, hy, hz); hut.rotation.y = t.rotation.y; group.add(hut);
     for (const [geo, m, py] of [[box(2.6, 2.4, 3.2), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.85 }), 1.1], [box(3, 0.2, 3.6), roof, 2.4], [box(2.64, 0.8, 2), glass, 1.55]]) {
       const mesh = new THREE.Mesh(geo, m); mesh.position.y = py; mesh.castShadow = true; hut.add(mesh);
     }
@@ -129,31 +150,62 @@ export function buildLiftView(scene, line) {
   // the haul rope, all the way round
   const rope = [];
   for (let d = 0; d < line.total; d += d % 1 === 0 && (line.place(d).u < 6 || line.place(d).u > line.length - 6) ? 1 : 3) { const p = line.place(d); rope.push(V(p.x, p.y, p.z)); }
-  const path = new THREE.CurvePath();
-  rope.forEach((p, i) => path.add(new THREE.LineCurve3(p, rope[(i + 1) % rope.length])));
-  shadowed(new THREE.Mesh(new THREE.TubeGeometry(path, rope.length, 0.04, 5), dark));
+  const ropes = [];
+  for (let i = 0; i < rope.length; i += 24) {
+    const path = new THREE.CurvePath(), end = Math.min(rope.length, i + 24);
+    for (let j = i; j < end; j++) path.add(new THREE.LineCurve3(rope[j], rope[(j + 1) % rope.length]));
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, end - i, 0.04, 4), dark); root.add(mesh);
+    ropes.push({ mesh, at: rope[Math.min(rope.length - 1, i + 12)] });
+  }
 
   const seats = line.spec.seats, parts = chairParts(seats), person = riderParts(), N = line.count, x0 = -(seats - 1) * 0.265;
-  const frames = instanced(parts.frame, steel, N), cushions = instanced(parts.cushion, seat, N);
+  const frames = instanced(parts.frame, steel, N), farFrames = instanced(merged([box(0.1, 2.4, 0.1, 0, -1.2, 0), box(seats * 0.53 + 0.14, 0.09, 0.09, 0, -2.35, 0), ...[-1, 1].map(x => box(0.09, 1.5, 0.09, x * (seats * 0.265 + 0.05), -3.1, 0))]), steel, N), cushions = instanced(parts.cushion, seat, N);
   const jackets = instanced(person.jacket, std(0xffffff, 0.8), N * seats), bodies = instanced(person.rest, std(0x22252b, 0.7), N * seats);
   const colors = [0xb3121f, 0x1d5fa8, 0x151515, 0x2f6b3c, 0xd46a12, 0x5a2a82, 0x8d949b, 0x0f8a8a].map(c => new THREE.Color(c));
   for (let i = 0; i < N * seats; i++) jackets.setColorAt(i, colors[(i * 7 + (i >> 3)) % colors.length]);
-  const local = V(0, 0, 0);
+  const local = V(0, 0, 0), tint = new THREE.Color(), hid = new Uint8Array(N);
+  farFrames.castShadow = jackets.castShadow = bodies.castShadow = false;
+  let frame = 0;
   return {
     /** Move every chair. `mine` = { k, seat } leaves the player's seat empty of a stand-in. */
-    update(chairs, mine) {
+    update(chairs, mine, camera) {
+      frame++;
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const eye = camera.position;
+      let near = 0, far = 0, shown = 0, people = 0;
       for (let k = 0; k < N; k++) {
-        const c = chairs[k];
+        const c = chairs[k], d = seen(eye, c.x, c.y - 2.5, c.z, 3.5, CHAIRS);
+        if (d < 0) continue;
+        if ((frame + k) % 12 === 0) hid[k] = d > 90 && hidden(world, eye, c.x, c.y, c.z);
+        if (hid[k] && d > 90) continue;
         Q.copy(c.q);
-        M.compose(P.set(c.x, c.y, c.z), Q, ONE); frames.setMatrixAt(k, M); cushions.setMatrixAt(k, M);
-        const loaded = c.up && c.u > line.load && c.u < line.unload, full = [6, 4, 6, 5, 2, 6, 3, 6][((k * 5 + c.trip * 3) % 8 + 8) % 8];
+        M.compose(P.set(c.x, c.y, c.z), Q, ONE);
+        if (d < DETAIL) frames.setMatrixAt(near++, M); else farFrames.setMatrixAt(far++, M);
+        cushions.setMatrixAt(shown++, M);
+        if (d > RIDERS || !(c.up && c.u > line.load && c.u < line.unload)) continue;
+        const full = [6, 4, 6, 5, 2, 6, 3, 6][((k * 5 + c.trip * 3) % 8 + 8) % 8];
         for (let j = 0; j < seats; j++) {
-          const sits = loaded && (mine?.k === k ? j !== mine.seat : j < Math.ceil(full * seats / 6));
-          if (sits) { local.set(x0 + j * 0.53, -HANG + 0.13, -0.02).applyQuaternion(Q).add(P.set(c.x, c.y, c.z)); M.compose(local, Q, ONE); }
-          jackets.setMatrixAt(k * seats + j, sits ? M : NONE); bodies.setMatrixAt(k * seats + j, sits ? M : NONE);
+          if (!(mine?.k === k ? j !== mine.seat : j < Math.ceil(full * seats / 6))) continue;
+          local.set(x0 + j * 0.53, -HANG + 0.13, -0.02).applyQuaternion(Q).add(P.set(c.x, c.y, c.z)); M.compose(local, Q, ONE);
+          jackets.setColorAt(people, tint.copy(colors[((k * seats + j) * 7 + ((k * seats + j) >> 3)) % colors.length]));
+          jackets.setMatrixAt(people, M); bodies.setMatrixAt(people++, M);
         }
       }
-      for (const m of [frames, cushions, jackets, bodies]) m.instanceMatrix.needsUpdate = true;
+      for (const [m, n] of [[frames, near], [farFrames, far], [cushions, shown], [jackets, people], [bodies, people]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
+      jackets.instanceColor.needsUpdate = true;
+
+      let posts = 0;
+      towers.forEach((t, i) => {
+        const d = seen(eye, t.c.x, t.y - 6, t.c.z, 9, TOWERS);
+        if (d < 0) return;
+        if ((frame + i) % 12 === 0) t.hid = d > 120 && hidden(world, eye, t.c.x, t.y, t.c.z);
+        if (t.hid && d > 120) return;
+        towerMeshes.forEach((mesh, j) => mesh.setMatrixAt(posts, t.m[j])); posts++;
+      });
+      for (const m of towerMeshes) { m.count = posts; m.visible = posts > 0; m.instanceMatrix.needsUpdate = true; }
+      for (const t of terminals) t.group.visible = seen(eye, t.x, t.y, t.z, 25, TERMINALS) >= 0;
+      for (const r of ropes) r.mesh.visible = r.at.distanceTo(eye) < ROPE;
     },
   };
 }
