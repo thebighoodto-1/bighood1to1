@@ -23,6 +23,7 @@ import { buildMeadowsView } from './world/meadows/view.js';
 import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
+import { createSound } from './audio/sound.js';
 import { LIFTS } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
 import { buildLiftView } from './world/meadows/lift/view.js';
@@ -64,7 +65,12 @@ async function start() {
     reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
     cancelRides(); ragdoll.clear(); follow.snap(s.p, s.v);
   };
+  const sound = createSound(), right = new THREE.Vector3();
+  for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.start()); // browsers only allow sound after a press
   const input = createInput(code => {
+    sound.start();
+    if (code === 'KeyN') sound.mute();
+    if (['Digit2', 'KeyL', 'KeyV', 'KeyC', 'KeyM'].includes(code)) sound.blip();
     if (code === 'KeyR') (s.crashed ? getUp : respawn)();
     if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
     if (code === 'KeyL') lifts.forEach(l => l.ride.call(s));
@@ -114,11 +120,12 @@ async function start() {
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
+    sound.update({ s, inp, dt, impact, eye: camera.position, right: right.setFromMatrixColumn(camera.matrixWorld, 0), list: lifts, ride: sitting, body: ragdoll.active });
     hud.update(s);
     renderer.render(scene, camera);
     meter.frame(now);
   };
   renderer.setAnimationLoop(frame);
-  window.game = { get skier() { return s; }, world, dropIn, camera }; // handy from the browser console
+  window.game = { get skier() { return s; }, world, dropIn, camera, sound }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });
