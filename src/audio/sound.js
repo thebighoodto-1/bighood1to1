@@ -31,7 +31,7 @@ export function createSound() {
     beds = {
       wind: loop('lowpass', 500, 0.5), trees: loop('bandpass', 900, 0.4), glide: loop('lowpass', 750, 0.3), powder: loop('lowpass', 260, 0.5),
       carve: loop('lowpass', 1300, 0.4), rail: loop('bandpass', 2300, 14), flap: loop('bandpass', 260, 1.2), rope: loop('bandpass', 340, 5),
-      tyres: loop('lowpass', 180, 2), motor: drone([['sawtooth', 58, 0.5], ['sawtooth', 58.7, 0.4], ['sine', 116, 0.5], ['triangle', 232, 0.15]]),
+      tyres: loop('lowpass', 180, 2), motor: drone([['sine', 80.3, 1], ['sine', 93.2, 0.25], ['sine', 73.6, 0.12], ['triangle', 160.6, 0.14]]),
       ring: drone([['sine', 196, 0.5], ['sine', 587, 0.25]]),
     };
   }
@@ -55,12 +55,15 @@ export function createSound() {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + long);
     o.connect(g); o.start(t); o.stop(t + long + 0.05); o.onended = () => p.disconnect();
   }
-  /** One wheel of a grip rolling over one sheave. */
+  // Matched to a recording of a real tower: a ringing "tick-tock" every 0.136 s, alternately strong and weak.
   const clack = (level, pan, after) => {
-    burst({ f: 420 + Math.random() * 120, q: 2, level: level * 0.9, long: 0.07, pan, after });
-    tone({ f: 80 + Math.random() * 16, to: 42, level: level * 0.9, long: 0.13, type: 'triangle', pan, after });
-    tone({ f: 255, to: 240, level: level * 0.12, long: 0.25, pan, after });
+    burst({ f: 1130, q: 7, level: level * 1.3, long: 0.06, pan, after });
+    burst({ f: 2450, q: 9, level: level * 0.8, long: 0.04, pan, after: after + 0.004 });
+    tone({ f: 1345, to: 1320, level: level * 0.12, long: 0.09, pan, after });
+    tone({ f: 93, to: 70, level: level * 0.6, long: 0.09, pan, after });
   };
+  /** A grip rolling over a whole row of sheaves. */
+  const train = (level, pan, ticks) => { for (let n = 0; n < ticks; n++) clack(level * (n % 2 ? 0.6 : 1) * Math.min(1, (n + 2) / 5, (ticks - n + 1) / 5), pan, n * 0.136); };
   const every = (key, seconds, now) => { if (now < (clock[key] || 0)) return false; clock[key] = now + seconds; return true; };
 
   function lifts(list, eye, right, dt) {
@@ -81,8 +84,8 @@ export function createSound() {
         const h = hear(c.x, c.y, c.z, 60); if (h.level > rope) { rope = h.level; ropePan = h.pan; }
         const crossed = u => (c.wasU - u) * (c.u - u) < 0;
         for (const t of posts) if (crossed(t.u)) {
-          if (k === mine) { for (let n = 0; n < 8; n++) clack(0.5 - Math.abs(n - 3.5) * 0.04, (n - 3.5) * 0.1, n * 0.42 / Math.max(1, c.speed)); burst({ f: 140, q: 1, level: 0.3, long: 0.8, type: 'lowpass' }); }
-          else { const at = hear(t.x, t.y, t.z, TOWER_HEAR); for (let n = 0; n < 4; n++) clack(at.level * 1.6, at.pan, n * 0.085); }
+          if (k === mine) train(0.4, 0, 18);
+          else if (every(`tower${line.name}${t.u}`, 1.5, ctx.currentTime)) { const at = hear(t.x, t.y, t.z, TOWER_HEAR); if (at.level > 0.01) train(at.level, at.pan, 12); }
         }
         if (crossed(14) || crossed(line.length - 14)) { // the grip letting go of, or catching, the rope
           const loud = k === mine ? 0.5 : h.level * 1.4;
@@ -91,8 +94,9 @@ export function createSound() {
         if (k === mine && Math.abs(c.pv) > 0.025 && every('creak', 1.1 + Math.random(), ctx.currentTime)) tone({ f: 420 + Math.random() * 180, to: 300, level: Math.min(0.09, Math.abs(c.pv)), long: 0.35, type: 'sawtooth' });
       });
     }
-    set(beds.motor.g.gain, motor * 0.16, 0.2);
-    set(beds.tyres.g.gain, motor * motor * 0.55 * (0.8 + 0.2 * Math.sin(ctx.currentTime * 26)), 0.03); set(beds.tyres.pan.pan, clamp(motorPan, -1, 1));
+    if (list.some(l => l.ride.state && !l.ride.state.waiting)) motor = Math.max(motor, 0.45); // the hum comes up the rope to your chair
+    set(beds.motor.g.gain, motor * 0.3, 0.2);
+    set(beds.tyres.g.gain, motor * motor * 0.3 * (0.8 + 0.2 * Math.sin(ctx.currentTime * 26)), 0.03); set(beds.tyres.pan.pan, clamp(motorPan, -1, 1));
     set(beds.rope.g.gain, rope * 0.9, 0.2); set(beds.rope.pan.pan, clamp(ropePan, -1, 1));
   }
 
