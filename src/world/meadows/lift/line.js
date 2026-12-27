@@ -1,10 +1,13 @@
-// Mt. Hood Express as numbers: where the cable runs, where the towers stand, and where every chair is at any moment.
-// Leitner-Poma six-pack, about 3,600 riders an hour: a chair every 6 s, ~1,000 ft/min on the line, 1 m/s in the terminals.
-export const LINE_SPEED = 5.08, STATION_SPEED = 1, INTERVAL = 6, GAUGE = 3.1, HANG = 3.9;
+// A detachable chairlift as numbers: where the cable runs, where the towers stand, and where every chair is at any moment.
+// Fast on the line, 1 m/s through the terminals.
+export const STATION_SPEED = 1, HANG = 3.9;
 const STATION = 14, ACCEL = 0.8, TOWER = 11.5, CLEAR = 7.2, LOAD = 9;
 
-export function createLine(world, lift) {
-  const pts = lift.line, at = [0];
+export function createLine(world, lift, spec) {
+  const GAUGE = spec.gauge, ends = [lift.line[0], lift.line.at(-1)].map(p => world.height(p[0], p[1]));
+  const flip = ends[0] > ends[1], run = lift.line.reduce((n, p, i) => i ? n + Math.hypot(p[0] - lift.line[i - 1][0], p[1] - lift.line[i - 1][1]) : 0, 0);
+  const pylons = (lift.pylons || []).map(p => ({ ...p, s: flip ? run - p.s : p.s })).sort((a, b) => a.s - b.s);
+  const pts = flip ? [...lift.line].reverse() : lift.line, at = [0]; // always from the bottom up
   for (let i = 1; i < pts.length; i++) at[i] = at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const length = at.at(-1);
   const seg = u => { let i = 1; while (i < pts.length - 1 && at[i] < u) i++; return i; };
@@ -19,7 +22,7 @@ export function createLine(world, lift) {
   const sup = [{ u: 0, y: low }, { u: 17, y: low }, { u: length - 17, y: high }, { u: length, y: high }];
   const tower = u => sup.push({ u, y: ground(u) + TOWER, tower: true });
   let last = 17;
-  for (const p of lift.pylons || []) if (p.s > 34 && p.s < length - 34 && p.s - last > 14) { tower(p.s); last = p.s; }
+  for (const p of pylons) if (p.s > 34 && p.s < length - 34 && p.s - last > 14) { tower(p.s); last = p.s; }
   if (!sup.some(s => s.tower && s.u < 60)) tower(38);
   if (!sup.some(s => s.tower && s.u > length - 60)) tower(length - 38);
   sup.sort((a, b) => a.u - b.u);
@@ -36,7 +39,7 @@ export function createLine(world, lift) {
     if (!worst) break;
     tower(worst.u); sup.sort((a, b) => a.u - b.u);
   }
-  while (sup.filter(s => s.tower).length < 19) { // the real lift has 19: fill the longest spans
+  while (sup.filter(s => s.tower).length < spec.towers) { // as many as the real one: fill the longest spans
     let gap = null;
     for (let i = 1; i < sup.length; i++) { const w = sup[i].u - sup[i - 1].u; if (sup[i].u > 30 && sup[i - 1].u < length - 30 && (!gap || w > gap.w)) gap = { w, u: (sup[i].u + sup[i - 1].u) / 2 }; }
     tower(gap.u); sup.sort((a, b) => a.u - b.u);
@@ -63,10 +66,10 @@ export function createLine(world, lift) {
   };
 
   // speed along the loop: crawl in the terminals, accelerate out, brake in
-  const speedAt = u => { const d = Math.min(u, length - u) - STATION; return d <= 0 ? STATION_SPEED : Math.min(LINE_SPEED, Math.sqrt(STATION_SPEED ** 2 + 2 * ACCEL * d)); };
+  const speedAt = u => { const d = Math.min(u, length - u) - STATION; return d <= 0 ? STATION_SPEED : Math.min(spec.speed, Math.sqrt(STATION_SPEED ** 2 + 2 * ACCEL * d)); };
   const STEP = 0.5, times = [0];
   for (let d = 0; d < total; d += STEP) times.push(times.at(-1) + Math.min(STEP, total - d) / speedAt(place(d + STEP / 2).u));
-  const period = times.at(-1), count = Math.round(period / INTERVAL), gap = period / count;
+  const period = times.at(-1), count = Math.round(period / spec.interval), gap = period / count;
   const distanceAt = t => {
     let lo = 0, hi = times.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m; else hi = m; }
@@ -80,5 +83,5 @@ export function createLine(world, lift) {
   const poles = sup.filter(s => s.tower).map(s => ({ ...centre(s.u), top: s.y }));
   /** Did you ski into a tower? */
   const hit = p => poles.some(t => (p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < 0.8 && p[1] < t.top);
-  return { hit, name: lift.name, length, total, count, gap, period, supports: sup, towers: sup.filter(s => s.tower), centre, ground, cableY, place, chair, load: LOAD, unload: length - LOAD };
+  return { hit, spec, name: lift.name, length, total, count, gap, period, supports: sup, towers: sup.filter(s => s.tower), centre, ground, cableY, place, chair, load: LOAD, unload: length - LOAD };
 }

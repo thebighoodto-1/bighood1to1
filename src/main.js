@@ -23,6 +23,7 @@ import { buildMeadowsView } from './world/meadows/view.js';
 import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
+import { LIFTS } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
 import { buildLiftView } from './world/meadows/lift/view.js';
 import { createSwing } from './world/meadows/lift/swing.js';
@@ -40,13 +41,17 @@ async function start() {
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder);
   const sky = inPark ? null : createSky(scene, SUN);
   const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, osm), builder);
-  const mex = osm?.lifts?.find(l => l.name === 'Mount Hood Express');
-  const line = mex ? createLine(world, mex) : null, lift = line && buildLiftView(scene, line), ride = line && createRide(world, line), swing = line && createSwing(line);
+  const lifts = LIFTS.flatMap(spec => {
+    const data = osm?.lifts?.find(l => l.name === spec.map); if (!data) return [];
+    const line = createLine(world, data, spec);
+    return [{ line, view: buildLiftView(scene, line), ride: createRide(world, line), swing: createSwing(line), chairs: null }];
+  });
+  const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-  const restart = () => { ride?.cancel(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
+  const restart = () => { cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn);
@@ -54,15 +59,19 @@ async function start() {
   const getUp = () => {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p), help = s.assist;
     let x = at.x, z = at.z;
-    const blocked = () => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || line?.hit(p); };
+    const blocked = () => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
     for (let i = 1; i <= 24 && blocked(); i++) { const r = 0.6 + i * 0.25; x = at.x + Math.cos(i * 2.4) * r; z = at.z + Math.sin(i * 2.4) * r; }
     reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
-    ride?.cancel(); ragdoll.clear(); follow.snap(s.p, s.v);
+    cancelRides(); ragdoll.clear(); follow.snap(s.p, s.v);
   };
   const input = createInput(code => {
     if (code === 'KeyR') (s.crashed ? getUp : respawn)();
     if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
-    if (code === 'KeyL') ride?.call(s);
+    if (code === 'KeyL') lifts.forEach(l => l.ride.call(s));
+    if (code === 'Digit6' && lifts[1]) { // drop in on the slope above Shooting Star's bottom terminal
+      const c = lifts[1].line.centre(180), x = c.x - c.fz * 14, z = c.z + c.fx * 14, at = lifts[1].ride.spot(), l = Math.hypot(at.x - x, at.z - z);
+      dropIn({ x, z, heading: [(at.x - x) / l, (at.z - z) / l], speed: 3 });
+    }
     if (code === 'KeyV') follow.next();
     if (code === 'KeyC') follow.center();
     if (code === 'KeyM') map?.toggle(s.p);
@@ -80,16 +89,21 @@ async function start() {
   const frame = now => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
     const inp = input.read(dt); let impact = 0;
-    const seated = ride?.state && !ride.state.waiting ? ride.state : null;
-    const chairs = swing?.update(now / 1000, seated && { k: seated.k, amount: Math.abs(inp.fore) });
-    const riding = ride?.update(s, chairs, inp, dt); if (riding) acc = 0;
+    s.hint = '';
+    let ridden = null;
+    for (const l of lifts) {
+      const seat = l.ride.state && !l.ride.state.waiting ? l.ride.state : null;
+      l.chairs = l.swing.update(now / 1000, seat && { k: seat.k, amount: Math.abs(inp.fore) });
+      if (l.ride.update(s, l.chairs, inp, dt)) ridden = l;
+    }
+    const riding = !!ridden, sitting = riding && !ridden.ride.state.waiting; if (riding) acc = 0;
     while (acc >= STEP) { step(s, inp, STEP); impact = Math.max(impact, s.impact); acc -= STEP; }
     if (world.outOfBounds(s.p)) { reset(s, spawn); restart(); }
-    if (!s.crashed && !riding && (forest?.hit(s.p) || line?.hit(s.p))) { s.crashed = true; s.v = s.v.map(v => v * -0.1); }
+    if (!s.crashed && !riding && (forest?.hit(s.p) || towerHit(s.p))) { s.crashed = true; s.v = s.v.map(v => v * -0.1); }
     air.t = now / 1000;
     if (ragdoll.active) air.wind.copy(ragdoll.hip.o).sub(ragdoll.hip.p).multiplyScalar(240);
     else air.wind.set(...s.v).negate().applyQuaternion(wind.set(...s.q).invert());
-    if (riding && !ride.state.waiting) { ragdoll.clear(); poser.sit(s); }
+    if (sitting) { ragdoll.clear(); poser.sit(s); }
     else if (!s.crashed) { ragdoll.clear(); poser.pose(s, inp, dt); }
     else { if (!ragdoll.active) { poser.pose(s, inp, dt); ragdoll.start(s); } ragdoll.update(dt); }
     fx.update(dt, s, impact);
@@ -99,7 +113,7 @@ async function start() {
     view.update(camera.position); forest?.update(camera, at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
-    lift?.update(chairs, riding && !ride.state.waiting ? ride.state : null);
+    for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null);
     hud.update(s);
     renderer.render(scene, camera);
     meter.frame(now);
