@@ -29,8 +29,8 @@ export function createSound() {
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     beds = {
-      wind: loop('lowpass', 500, 0.5), trees: loop('bandpass', 900, 0.4), glide: loop('bandpass', 1700, 0.6), powder: loop('lowpass', 420, 0.7),
-      carve: loop('highpass', 2600, 0.7), rail: loop('bandpass', 2300, 14), flap: loop('bandpass', 260, 1.2), rope: loop('bandpass', 340, 5),
+      wind: loop('lowpass', 500, 0.5), trees: loop('bandpass', 900, 0.4), glide: loop('lowpass', 750, 0.3), powder: loop('lowpass', 260, 0.5),
+      carve: loop('lowpass', 1300, 0.4), rail: loop('bandpass', 2300, 14), flap: loop('bandpass', 260, 1.2), rope: loop('bandpass', 340, 5),
       tyres: loop('lowpass', 180, 2), motor: drone([['sawtooth', 58, 0.5], ['sawtooth', 58.7, 0.4], ['sine', 116, 0.5], ['triangle', 232, 0.15]]),
       ring: drone([['sine', 196, 0.5], ['sine', 587, 0.25]]),
     };
@@ -57,9 +57,9 @@ export function createSound() {
   }
   /** One wheel of a grip rolling over one sheave. */
   const clack = (level, pan, after) => {
-    burst({ f: 1900 + Math.random() * 500, q: 3, level: level * 0.9, long: 0.05, pan, after });
-    tone({ f: 190 + Math.random() * 40, to: 90, level: level * 0.7, long: 0.09, type: 'triangle', pan, after });
-    tone({ f: 1240, to: 1180, level: level * 0.12, long: 0.3, pan, after });
+    burst({ f: 420 + Math.random() * 120, q: 2, level: level * 0.9, long: 0.07, pan, after });
+    tone({ f: 80 + Math.random() * 16, to: 42, level: level * 0.9, long: 0.13, type: 'triangle', pan, after });
+    tone({ f: 255, to: 240, level: level * 0.12, long: 0.25, pan, after });
   };
   const every = (key, seconds, now) => { if (now < (clock[key] || 0)) return false; clock[key] = now + seconds; return true; };
 
@@ -109,23 +109,23 @@ export function createSound() {
       const speed = Math.hypot(...s.v), snow = s.grounded && !s.crashed && !ride && !s.rail, t = ctx.currentTime, fast = clamp(speed / 25);
       set(beds.wind.g.gain, 0.04 + fast * fast * 0.75 + (s.grounded ? 0 : fast * 0.2)); set(beds.wind.filter.frequency, 280 + speed * 55);
       set(beds.trees.g.gain, 0.012 + 0.01 * Math.sin(t * 0.23) + 0.008 * Math.sin(t * 0.61), 0.5);
-      set(beds.glide.g.gain, snow ? clamp(speed / 16) * 0.22 * (0.85 + Math.random() * 0.3) : 0, 0.04); set(beds.glide.filter.frequency, 1100 + speed * 70);
-      set(beds.powder.g.gain, snow ? clamp(speed / 14) * 0.4 : 0);
-      set(beds.carve.g.gain, snow ? clamp((s.skid || 0) * 0.9) * clamp(speed / 6) * 0.45 + clamp(Math.abs(inp.lean)) * fast * 0.12 : 0, 0.03);
+      set(beds.glide.g.gain, snow ? clamp(speed / 14) * 0.32 * (0.9 + 0.1 * Math.sin(t * 9)) : 0, 0.12); set(beds.glide.filter.frequency, 450 + speed * 22);
+      set(beds.powder.g.gain, snow ? clamp(speed / 12) * 0.75 : 0, 0.15);
+      set(beds.carve.g.gain, snow ? clamp((s.skid || 0) * 0.9) * clamp(speed / 6) * 0.5 + clamp(Math.abs(inp.lean)) * fast * 0.2 : 0, 0.1);
       set(beds.rail.g.gain, s.rail && !s.crashed ? 0.5 + clamp(speed / 12) : 0, 0.02); set(beds.ring.g.gain, s.rail && !s.crashed ? 0.07 : 0, 0.03);
       set(beds.flap.g.gain, !ride && speed > 6 ? clamp((speed - 6) / 20) * 0.3 * (0.5 + 0.5 * Math.sin(t * (30 + speed))) : 0, 0.01);
 
       const spin = Math.hypot(...(s.w || [0, 0, 0]));
       if (!s.grounded && !ride && spin > 3 && every('spin', Math.PI * 2 / spin / 2, t)) burst({ f: 350, to: 900, q: 1.5, level: clamp(spin / 14) * 0.25, long: 0.28 });
       if (was.grounded && !s.grounded && !ride && !s.crashed && (was.crouch > 0.3 || was.rail)) { burst({ f: 700, to: 2400, q: 0.8, level: 0.3, long: 0.22 }); tone({ f: 170, to: 80, level: 0.18, long: 0.12 }); }
-      if (snow && inp.crouch && !was.press) burst({ f: 600, q: 1, level: 0.09, long: 0.2 });
-      if (impact > 0.8) { const hard = clamp(impact / 8); tone({ f: 110, to: 38, level: 0.25 + hard * 0.6, long: 0.3 }); burst({ f: 900, to: 250, q: 0.6, level: 0.2 + hard * 0.55, long: 0.35, type: 'lowpass' }); burst({ f: 3200, q: 2, level: hard * 0.25, long: 0.07 }); }
+      if (snow && inp.crouch && !was.press) burst({ f: 350, q: 0.5, level: 0.1, long: 0.25, type: 'lowpass' });
+      if (impact > 0.8) { const hard = clamp(impact / 8); tone({ f: 110, to: 38, level: 0.25 + hard * 0.6, long: 0.3 }); burst({ f: 700, to: 150, q: 0.3, level: 0.3 + hard * 0.6, long: 0.55, type: 'lowpass' }); }
       if (s.rail && !was.rail) { tone({ f: 880, to: 840, level: 0.25, long: 0.5, type: 'triangle' }); burst({ f: 2600, q: 4, level: 0.35, long: 0.1 }); }
       if (inp.grab && !was.grab && !s.grounded) burst({ f: 1400, to: 500, q: 1, level: 0.16, long: 0.18 });
       if (s.crashed && !was.crashed) { tone({ f: 90, to: 30, level: 0.8, long: 0.5 }); burst({ f: 1200, to: 200, q: 0.5, level: 0.7, long: 0.8, type: 'lowpass' }); for (let n = 1; n < 6; n++) burst({ f: 500 + Math.random() * 2500, q: 2, level: 0.3 / n + 0.05, long: 0.12, after: n * 0.11 + Math.random() * 0.06 }); }
       if (s.crashed && body && speed > 2 && every('tumble', 0.16, t)) burst({ f: 500, q: 0.7, level: clamp(speed / 20) * 0.3, long: 0.2, type: 'lowpass' });
       if (was.crashed && !s.crashed) burst({ f: 500, to: 1400, q: 0.8, level: 0.15, long: 0.4 });
-      if (snow && inp.fore > 0.3 && speed < 6 && every('push', 0.65, t)) { burst({ f: 2000, to: 700, q: 1.2, level: 0.22, long: 0.2 }); tone({ f: 1500, to: 900, level: 0.04, long: 0.05, type: 'triangle' }); }
+      if (snow && inp.fore > 0.3 && speed < 6 && every('push', 0.65, t)) { burst({ f: 600, to: 220, q: 0.4, level: 0.25, long: 0.3, type: 'lowpass' }); }
       if (ride && !was.ride) { tone({ f: 150, to: 60, level: 0.5, long: 0.22 }); burst({ f: 700, q: 2, level: 0.3, long: 0.2 }); tone({ f: 740, to: 700, level: 0.06, long: 0.6 }); }
       if (!ride && was.ride) burst({ f: 500, to: 1800, q: 1, level: 0.25, long: 0.25 });
       if (speed < 3 && !ride && every('bird', 5 + Math.random() * 9, t)) { const pan = Math.random() * 2 - 1; for (let n = 0; n < 3; n++) tone({ f: 3100 + Math.random() * 900, to: 2500, level: 0.025, long: 0.11, pan, after: n * 0.17 }); }
