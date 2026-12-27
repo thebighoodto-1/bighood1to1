@@ -1,7 +1,7 @@
 // The skier's hard gear: skis, bindings and poles. The body is the model in character.js.
 import * as THREE from 'three';
 import { std, UP } from './materials.js';
-import { createCharacter } from './character.js';
+import { createCharacter, SIZE } from './character.js';
 
 export function createRiderModel(scene) {
 const rider = new THREE.Group(); scene.add(rider);
@@ -49,5 +49,11 @@ const poles = side2(() => { // shaft length is scaled by the pose, so grip and b
 });
 
 const stretch = (m, a, b) => { const d = b.clone().sub(a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
-return { rider, skis, base, poles, stretch, dress: createCharacter(rider) };
+const skin = createCharacter(rider);
+const dress = J => { // the poles follow the hands of the resized figure
+  skin(J);
+  const feet = J.foot[0].clone().add(J.foot[1]).multiplyScalar((1 - SIZE) / 2);
+  for (const p of poles) { p.position.multiplyScalar(SIZE).add(feet); p.scale.y *= SIZE; }
+};
+return { rider, skis, base, poles, stretch, dress };
 }

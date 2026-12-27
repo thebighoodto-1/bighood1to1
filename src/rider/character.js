@@ -141,9 +141,12 @@ function outfit(uniforms) {
   return m;
 }
 
+// The whole figure is shrunk evenly (about 6'5" down to 5'10") around the feet, so they stay on the skis.
+export const SIZE = 0.91;
 export function createCharacter(rider) {
+  const body = new THREE.Group(); body.scale.setScalar(SIZE); rider.add(body);
   const uniforms = { sway: { value: Array.from({ length: 6 }, () => V(0, 0, 0)) }, time: { value: 0 }, gust: { value: 0 } };
-  const bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; rider.add(b); return b; });
+  const bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; body.add(b); return b; });
   const hipsX = V(1, 0, 0), ends = BONES.map(bindEnds), lengths = ends.map(([a, b]) => a.distanceTo(b));
   const bindAcross = bone => bone.across === 'arm' || bone.across === 'wrist' ? V(0, 0, -1) : hipsX;
   const inverses = BONES.map((bone, k) => frame(ends[k][0], ends[k][1], bindAcross(bone), new THREE.Matrix4()).invert());
@@ -161,6 +164,7 @@ export function createCharacter(rider) {
   let last = 0;
   const out = new THREE.Matrix4();
   return function dress(J) {
+    body.position.copy(J.foot[0]).add(J.foot[1]).multiplyScalar((1 - SIZE) / 2);
     const shoulders = J.sh[1].clone().sub(J.sh[0]).normalize(), hips = J.top[1].clone().sub(J.top[0]).normalize();
     const spine = J.chest.clone().sub(J.hip).normalize(), ahead = spine.clone().cross(shoulders).normalize();
     BONES.forEach((bone, k) => {
