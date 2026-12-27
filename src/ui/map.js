@@ -1,6 +1,6 @@
 // Press M: a shaded map of the lidar. Click anywhere to drop in there.
 export function createMap(world, onPick) {
-  const g = world.core, size = 760, el = document.createElement('div'), cv = document.createElement('canvas');
+  const g = world.core, size = 1760, el = document.createElement('div'), cv = document.createElement('canvas');
   el.id = 'map'; el.hidden = true; cv.width = cv.height = size;
   el.innerHTML = '<p>Click anywhere to drop in. Press M to close.</p>'; el.append(cv); document.body.append(el);
   const span = g.x1 - g.x0, ctx = cv.getContext('2d'), img = ctx.createImageData(size, size), step = span / size;
