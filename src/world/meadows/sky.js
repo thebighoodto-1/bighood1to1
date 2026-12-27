@@ -24,6 +24,7 @@ export function createSky(scene, sunDir) {
       }`,
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), material);
-  dome.frustumCulled = false; dome.renderOrder = 10; // drawn last, so only the pixels that show sky are shaded scene.add(dome);
+  dome.frustumCulled = false; dome.renderOrder = 10; // drawn last, so only the pixels that show sky are shaded
+  scene.add(dome);
   return { follow: p => dome.position.copy(p) };
 }

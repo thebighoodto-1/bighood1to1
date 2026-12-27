@@ -13,10 +13,10 @@ function noise(x, z, k) {
   return (hash(i, j, k) * (1 - u) + hash(i + 1, j, k) * u) * (1 - v) + (hash(i, j + 1, k) * (1 - u) + hash(i + 1, j + 1, k) * u) * v;
 }
 
-export const STRIDE = 8; // x, y, z, height, width, snow, turn, kind
+export const STRIDE = 8; // x, y, z, height, width, rank, turn, kind
 export function packTrees(list) {
   const out = new Float32Array(list.length * STRIDE);
-  list.forEach((t, i) => out.set([t.x, t.y, t.z, t.h, t.w, t.snow, t.turn, t.kind], i * STRIDE));
+  list.forEach((t, i) => out.set([t.x, t.y, t.z, t.h, t.w, t.rank, t.turn, t.kind], i * STRIDE));
   return out;
 }
 
@@ -68,11 +68,12 @@ export function createForest(world, osm) {
   for (const s of world.spawns) clear.add(fallLine(world, s.x, s.z), osm?.runs?.length ? 14 : 30);
   if (!osm?.runs?.length) for (const [x, z] of [[-1700, -1500], [-900, -1900], [-500, -1300], [-1900, -900], [200, -1500]]) clear.add(fallLine(world, x, z), 22);
 
-  /** Trees in one square. spacing = average gap, scale = how much each stands in for thinned neighbours. */
-  function trees(x0, z0, size, spacing, scale) {
-    const out = [], n = Math.round(size / spacing), step = size / n;
+  /** Trees in one square. keep = share of them wanted; every level picks from the same trees, so far ones never move. */
+  function trees(x0, z0, size, keep = 1) {
+    const out = [], step = 6.4, n = Math.round(size / step);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      const i = Math.round((x0 + c * step) * 7), j = Math.round((z0 + r * step) * 7);
+      const i = Math.round(x0 / step) + c, j = Math.round(z0 / step) + r, rank = hash(i, j, 9);
+      if (rank >= keep) continue;
       const x = x0 + (c + 0.1 + 0.8 * hash(i, j, 1)) * step, z = z0 + (r + 0.1 + 0.8 * hash(i, j, 2)) * step;
       const y = world.height(x, z), elev = y + ORIGIN_ELEV;
       const line = treeline(elev, (noise(x / 180, z / 180, 7) - 0.5) * 170); if (line <= 0) continue;
@@ -83,8 +84,8 @@ export function createForest(world, osm) {
       if (Math.hypot(x, z) < 190 || clear.blocked(x, z, (noise(x / 23, z / 23, 5) - 0.5) * 14) || within(open, x, z)) continue;
       const gx = world.height(x + 3, z) - world.height(x - 3, z), gz = world.height(x, z + 3) - world.height(x, z - 3);
       if (Math.hypot(gx, gz) > 6) continue; // steeper than 45 degrees: rock and avalanche ground
-      const stunted = 0.3 + 0.7 * line, tall = (7 + 15 * hash(i, j, 4) ** 1.3) * stunted * (1 + (scale - 1) * 0.3);
-      out.push({ x, y: y - 0.3, z, h: tall, w: tall * scale * (0.85 + 0.3 * hash(i, j, 5)), snow: snowLoad(elev), turn: hash(i, j, 6) * 6.283, kind: Math.floor(hash(i, j, 8) * 3) });
+      const stunted = 0.3 + 0.7 * line, tall = (7 + 15 * hash(i, j, 4) ** 1.3) * stunted;
+      out.push({ x, y: y - 0.3, z, h: tall, w: tall * (0.85 + 0.3 * hash(i, j, 5)), rank, turn: hash(i, j, 6) * 6.283, kind: Math.floor(hash(i, j, 8) * 3) });
     }
     return out;
   }

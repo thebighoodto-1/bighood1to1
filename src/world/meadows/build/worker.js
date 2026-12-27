@@ -10,7 +10,7 @@ onmessage = ({ data: m }) => {
     const chunk = buildChunk(world.height, sun, m.x, m.z, m.size);
     postMessage({ id: m.id, ...chunk }, [chunk.pos.buffer, chunk.nor.buffer, chunk.lit.buffer]);
   } else {
-    const trees = packTrees(forest.trees(m.x, m.z, m.size, m.spacing, m.scale));
+    const trees = packTrees(forest.trees(m.x, m.z, m.size, m.keep));
     postMessage({ id: m.id, trees }, [trees.buffer]);
   }
 };

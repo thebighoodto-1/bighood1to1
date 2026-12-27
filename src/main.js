@@ -41,7 +41,7 @@ async function start() {
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder);
   const sky = inPark ? null : createSky(scene, SUN);
-  const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, osm), builder);
+  const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, osm), builder, SUN);
   const lifts = LIFTS.flatMap(spec => {
     const data = osm?.lifts?.find(l => l.name === spec.map); if (!data) return [];
     const line = createLine(world, data, spec);

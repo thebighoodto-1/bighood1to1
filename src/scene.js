@@ -5,17 +5,27 @@ import { HAZE } from './world/meadows/sky.js';
 /** Direction to the sun: a low winter afternoon, so bumps and tracks throw shadows. */
 export const SUN = new THREE.Vector3(-0.55, 0.52, 0.66).normalize();
 
+/** Distance haze that is blue away from the sun and glows warm towards it, on every surface that takes fog. */
+function aerialHaze() {
+  const C = THREE.ShaderChunk, sun = `vec3(${SUN.x.toFixed(4)}, ${SUN.y.toFixed(4)}, ${SUN.z.toFixed(4)})`;
+  C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
+  C.fog_vertex += '\n#ifdef USE_FOG\n vFogRay = mvPosition.xyz * mat3(viewMatrix);\n#endif';
+  C.fog_pars_fragment += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
+  C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `fogColor + vec3(0.30, 0.18, 0.06) * pow(max(dot(normalize(vFogRay), ${sun}), 0.0), 6.0), fogFactor`);
+}
+
 export function createScene(inPark) {
+  if (!inPark) aerialHaze();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
   scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(HAZE, 0.000065);
   const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  if (!inPark) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
+  if (!inPark) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; }
   document.body.prepend(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(inPark ? 0xdcebff : 0x9fc0f5, 0x8090a8, inPark ? 1.4 : 1.05));
-  const sun = new THREE.DirectionalLight(inPark ? 0xfff0dd : 0xffe8c8, inPark ? 1.8 : 2.9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  scene.add(new THREE.HemisphereLight(inPark ? 0xdcebff : 0x86ade8, inPark ? 0x8090a8 : 0x98a4bc, inPark ? 1.4 : 1.1)); // blue sky above, snow bounce below
+  const sun = new THREE.DirectionalLight(inPark ? 0xfff0dd : 0xffead0, inPark ? 1.8 : 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const half = inPark ? 15 : 45; Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: 200 }); sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
   return { scene, camera, renderer, sun };
