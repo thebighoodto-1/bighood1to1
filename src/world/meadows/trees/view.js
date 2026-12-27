@@ -6,7 +6,7 @@ import { STRIDE, packTrees } from './forest.js';
 
 // node size -> share of the trees it holds; a node splits into finer ones when the camera is closer than `split`
 const LEVELS = { 2048: { keep: 0.07, split: 2600 }, 512: { keep: 0.26, split: 650 }, 128: { keep: 1, split: 0 } };
-const REACH = 9500, SHADOW = 45;
+const REACH = 6000, SHADOW = 45;
 
 export function buildForestView(scene, renderer, forest, builder, sunDir) {
   const shade = createTreeShade(renderer, sunDir), models = createTreeModels(renderer), cache = new Map(), pending = new Set(); let frame = 0, shown = [], close = [];

@@ -55,9 +55,9 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         vec3 stone = mix(vec3(0.045, 0.04, 0.04), vec3(0.23, 0.19, 0.16), strata);
         stone = mix(stone, snow, mix(0.3, smoothstep(0.62, 0.85, noise(vAt.xz * 1.3 + vAt.y * 2.1)), grain) * 0.8); // snow caught on ledges
         diffuseColor.rgb = mix(snow, stone, rock);
-        float wood = (1.0 - smoothstep(282.0, 522.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(5000.0, 9000.0, far);
+        float wood = (1.0 - smoothstep(282.0, 522.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(2600.0, 5200.0, far);
         wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.085, 0.045), wood * 0.85); // forest too distant to draw tree by tree
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.12, 0.10), wood * 0.8); // forest too distant to draw tree by tree
         diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain
         vec2 su = (vAt.xz - shadeBox.xy) / shadeBox.z;
         float inside = shadeBox.w * smoothstep(0.0, 0.08, min(min(su.x, su.y), min(1.0 - su.x, 1.0 - su.y)));

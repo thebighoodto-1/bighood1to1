@@ -124,10 +124,10 @@ export function createTreeModels(renderer) {
           vec3 objectNormal = normalize(vec3(face.x * 0.7 + face.y * position.x * 2.6, 0.62, face.y * 0.7 - face.x * position.x * 2.6));`)
         .replace('#include <begin_vertex>', `float d = length(toCam.xz); ${TINT}
           // the thinned-out ones dissolve well before the coarser squares take over, and the rest fill out to cover for them
-          float gone = aRank > 0.26 ? smoothstep(400.0, 630.0, d) : aRank > 0.07 ? smoothstep(1700.0, 2400.0, d) : 0.0;
-          vFade = vec2(smoothstep(${NEAR_IN}.0, ${NEAR_OUT}.0, d), gone);
+          float gone = max(aRank > 0.26 ? smoothstep(400.0, 630.0, d) : aRank > 0.07 ? smoothstep(1700.0, 2400.0, d) : 0.0, smoothstep(3800.0, 5600.0, d));
+          vFade = vec2(smoothstep(${NEAR_IN}.0, ${NEAR_OUT}.0, d), 0.0);
           float wide = 1.0 + 0.45 * smoothstep(420.0, 800.0, d) + 0.5 * smoothstep(1800.0, 2600.0, d);
-          vec3 transformed = vec3(face.y * position.x * wide, position.y, -face.x * position.x * wide) * step(${NEAR_IN}.0, d) * step(gone, 0.999);`)
+          vec3 transformed = vec3(face.y * position.x * wide, position.y, -face.x * position.x * wide) * step(${NEAR_IN}.0, d) * (1.0 - gone);`)
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;');
       sh.fragmentShader = 'varying vec3 vTint; varying vec2 vFade;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         ${DITHER}

@@ -11,13 +11,19 @@ function aerialHaze() {
   C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
   C.fog_vertex += '\n#ifdef USE_FOG\n vFogRay = mvPosition.xyz * mat3(viewMatrix);\n#endif';
   C.fog_pars_fragment += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
-  C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `fogColor + vec3(0.30, 0.18, 0.06) * pow(max(dot(normalize(vFogRay), ${sun}), 0.0), 6.0), fogFactor`);
+  // thickens steadily with distance: near ridges turn blue first, the farthest fade into the pale horizon
+  C.fog_fragment = `#ifdef USE_FOG
+    float thick = 1.0 - exp(-fogDensity * max(vFogDepth - 120.0, 0.0));
+    vec3 air = mix(vec3(0.38, 0.55, 0.84), fogColor, smoothstep(0.45, 0.97, thick));
+    air += vec3(0.24, 0.14, 0.04) * pow(max(dot(normalize(vFogRay), ${sun}), 0.0), 6.0);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, air, thick);
+  #endif`;
 }
 
 export function createScene(inPark) {
   if (!inPark) aerialHaze();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
-  scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(HAZE, 0.000065);
+  scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(HAZE, 0.0003);
   const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;
