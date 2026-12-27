@@ -1,6 +1,6 @@
 // Shows the frame rate, and trades a little sharpness for smoothness only if the machine cannot hold 30 fps.
 export function createMeter(renderer, el) {
-  const most = renderer.getPixelRatio(), least = Math.min(most, 0.85);
+  const most = renderer.getPixelRatio(), least = Math.min(most, 1.1); // never drop so far that it looks blocky
   let last = performance.now(), times = [], good = 0;
   return {
     frame(now) {

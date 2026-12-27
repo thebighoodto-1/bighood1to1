@@ -73,6 +73,10 @@ async function start() {
     sound.start();
     if (code === 'KeyN') sound.mute();
     if (code === 'KeyF') { free.toggle(); sound.blip(); return; }
+    if (code === 'Enter' && free.active) { // spawn where you are looking from
+      const x = camera.position.x, z = camera.position.z, d = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(d.x, d.z) || 1;
+      free.toggle(); dropIn({ x, z, heading: [d.x / l, d.z / l], speed: 2 }); return;
+    }
     if (free.active && code !== 'KeyM') return; // the skier waits while you fly
     if (['Digit2', 'KeyL', 'KeyV', 'KeyC', 'KeyM'].includes(code)) sound.blip();
     if (code === 'KeyR') (s.crashed ? getUp : respawn)();

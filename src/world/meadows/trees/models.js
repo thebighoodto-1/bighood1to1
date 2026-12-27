@@ -97,7 +97,7 @@ export function createTreeModels(renderer) {
   const nearDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.colour, alphaTest: 0.42 });
 
   // Far trees are two triangles showing a picture of the near model; take those pictures now.
-  const W = 192, H = 384, cam = new THREE.OrthographicCamera(-0.25, 0.25, 1, 0, 0.1, 10); cam.position.set(0, 0, 3);
+  const W = 256, H = 512, cam = new THREE.OrthographicCamera(-0.25, 0.25, 1, 0, 0.1, 10); cam.position.set(0, 0, 3);
   const flat = () => new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { map: { value: tex.colour } },
     vertexShader: 'attribute float aShade; varying vec2 vUv; varying float vShade; varying float vDepth; void main() { vUv = uv; vShade = aShade; vDepth = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -116,8 +116,8 @@ export function createTreeModels(renderer) {
     const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const scene = new THREE.Scene(); scene.add(new THREE.Mesh(shape, material0));
     renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
-    rt.texture.anisotropy = 4;
-    const material = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.32 });
+    rt.texture.anisotropy = 8;
+    const material = new THREE.MeshLambertMaterial({ map: rt.texture, alphaToCoverage: true });
     material.onBeforeCompile = sh => {
       sh.vertexShader = 'attribute float aRank; varying vec3 vTint; varying vec2 vFade;\n' + sh.vertexShader
         .replace('#include <beginnormal_vertex>', `vec3 toCam = cameraPosition - instanceMatrix[3].xyz; vec2 face = normalize(toCam.xz);
@@ -129,9 +129,19 @@ export function createTreeModels(renderer) {
           float wide = 1.0 + 0.45 * smoothstep(420.0, 800.0, d) + 0.5 * smoothstep(1800.0, 2600.0, d);
           vec3 transformed = vec3(face.y * position.x * wide, position.y, -face.x * position.x * wide) * step(${NEAR_IN}.0, d) * (1.0 - gone);`)
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;');
-      sh.fragmentShader = 'varying vec3 vTint; varying vec2 vFade;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader = 'varying vec3 vTint; varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge; // coverage for smooth edges')
+        .replace('#include <map_fragment>', `
         ${DITHER}
-        diffuseColor *= texture2D(map, vMapUv); diffuseColor.rgb *= vTint;`)
+        vec4 tree = texture2D(map, vMapUv);
+        vec2 dx = dFdx(vMapUv * vec2(256.0, 512.0)), dy = dFdy(vMapUv * vec2(256.0, 512.0));
+        float level = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+        float a = tree.a * (1.0 + 0.22 * level); // small mip levels thin out; put the body back
+        float edge = clamp((a - 0.35) / max(fwidth(a), 0.001) + 0.5, 0.0, 1.0);
+        if (edge < 0.01) discard;
+        vec3 leaf = tree.rgb / max(tree.a, 0.25); // undo the darkening from averaging with empty texels
+        float tiers = 0.82 + 0.36 * smoothstep(0.2, 0.8, fract(vMapUv.y * 9.0 + vTint.r * 7.0 + abs(vMapUv.x - 0.5) * 3.0));
+        treeEdge = edge; diffuseColor = vec4(leaf * vTint * mix(1.0, tiers * (0.75 + 0.45 * vMapUv.y), smoothstep(0.5, 2.5, level)), edge);`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     };
     const quad = new THREE.PlaneGeometry(0.5, 1).translate(0, 0.5, 0);

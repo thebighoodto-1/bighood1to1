@@ -41,7 +41,11 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
       // small relief in the snow surface: wind ripples, lumps and grain (metres)
       float relief(vec2 p, float far) {
         vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
-        return noise(w * vec2(0.22, 0.75)) * 0.16 * (1.0 - smoothstep(60.0, 400.0, far)) + noise(p * 1.7) * 0.05 * (1.0 - smoothstep(20.0, 90.0, far)) + noise(p * 9.0) * 0.008 * (1.0 - smoothstep(5.0, 25.0, far));
+        float h = 0.0;
+        if (far < 400.0) h += noise(w * vec2(0.22, 0.75)) * 0.16 * (1.0 - smoothstep(60.0, 400.0, far));
+        if (far < 90.0) h += noise(p * 1.7) * 0.05 * (1.0 - smoothstep(20.0, 90.0, far));
+        if (far < 25.0) h += noise(p * 9.0) * 0.008 * (1.0 - smoothstep(5.0, 25.0, far));
+        return h;
       }
       float rockAmount() { float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
     ` + shader.fragmentShader
@@ -57,7 +61,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         diffuseColor.rgb = mix(snow, stone, rock);
         float wood = (1.0 - smoothstep(282.0, 522.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(2600.0, 5200.0, far);
         wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.12, 0.10), wood * 0.8); // forest too distant to draw tree by tree
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.045, 0.085, 0.075), vec3(0.16, 0.23, 0.24), noise(vAt.xz / 17.0) * 0.6 + noise(vAt.xz / 6.0) * 0.4), wood * 0.8); // forest too distant to draw tree by tree
         diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain
         vec2 su = (vAt.xz - shadeBox.xy) / shadeBox.z;
         float inside = shadeBox.w * smoothstep(0.0, 0.08, min(min(su.x, su.y), min(1.0 - su.x, 1.0 - su.y)));
