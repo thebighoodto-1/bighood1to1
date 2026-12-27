@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { reset } from '../../../ski/physics.js';
 import { HANG } from './line.js';
 
-const SEAT = 2; // which of the six seats is yours
+const NEAR = 25, SEAT = 2; // which of the six seats is yours
 const TURN = new THREE.Quaternion(0, 1, 0, 0); // the rider model faces -z, the chair +z
 const facing = (fx, fz) => { const a = Math.atan2(-fx, -fz) / 2; return [0, Math.sin(a), 0, Math.cos(a)]; };
 
@@ -23,15 +23,19 @@ export function createRide(world, line) {
     state = null;
   };
   const offset = new THREE.Vector3();
+  const near = s => { const at = spot(); return !s.crashed && Math.hypot(s.p[0] - at.x, s.p[2] - at.z) < NEAR && Math.abs(s.p[1] - at.y) < 8; };
   return {
     spot,
     get state() { return state; },
     cancel() { state = null; },
+    /** L: get in line, but only from close by. You glide over to the loading spot. */
+    call(s) { if (!state && near(s)) state = { waiting: true }; },
     /** Returns true while the lift, not the skis, is moving you. */
     update(s, chairs, inp, dt) {
       const at = spot();
       if (!state && !s.crashed && Math.hypot(s.p[0] - at.x, s.p[2] - at.z) < 5 && Math.abs(s.p[1] - at.y) < 3 && !(s.liftRest > 0)) state = { waiting: true };
       s.liftRest = Math.max(0, (s.liftRest || 0) - dt);
+      s.hint = !state && near(s) ? 'Press L to get on Mt. Hood Express' : '';
       if (state?.waiting) {
         const k = chairs.findIndex(c => c.up && c.wasU < line.load && c.u >= line.load);
         if (k >= 0) {

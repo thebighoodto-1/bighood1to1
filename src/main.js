@@ -53,7 +53,7 @@ async function start() {
   const input = createInput(code => {
     if (code === 'KeyR') respawn();
     if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
-    if (code === 'KeyL' && ride) { const a = ride.spot(); dropIn({ x: a.x, z: a.z, heading: [a.fx, a.fz], speed: 0 }); }
+    if (code === 'KeyL') ride?.call(s);
     if (code === 'KeyV') follow.next();
     if (code === 'KeyC') follow.center();
     if (code === 'KeyM') map?.toggle(s.p);
