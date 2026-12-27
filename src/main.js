@@ -50,8 +50,17 @@ async function start() {
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn);
+  // after a fall, R stands you up where you ended up (stepping clear of whatever tree or tower you hit)
+  const getUp = () => {
+    const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p), help = s.assist;
+    let x = at.x, z = at.z;
+    const blocked = () => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || line?.hit(p); };
+    for (let i = 1; i <= 24 && blocked(); i++) { const r = 0.6 + i * 0.25; x = at.x + Math.cos(i * 2.4) * r; z = at.z + Math.sin(i * 2.4) * r; }
+    reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
+    ride?.cancel(); ragdoll.clear(); follow.snap(s.p, s.v);
+  };
   const input = createInput(code => {
-    if (code === 'KeyR') respawn();
+    if (code === 'KeyR') (s.crashed ? getUp : respawn)();
     if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
     if (code === 'KeyL') ride?.call(s);
     if (code === 'KeyV') follow.next();
