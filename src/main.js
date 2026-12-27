@@ -23,6 +23,7 @@ import { buildMeadowsView } from './world/meadows/view.js';
 import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
+import { createFreeCamera } from './camera/free.js';
 import { createSound } from './audio/sound.js';
 import { LIFTS } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
@@ -67,9 +68,12 @@ async function start() {
   };
   const sound = createSound(), right = new THREE.Vector3();
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.start()); // browsers only allow sound after a press
+  const free = createFreeCamera(camera, renderer.domElement);
   const input = createInput(code => {
     sound.start();
     if (code === 'KeyN') sound.mute();
+    if (code === 'KeyF') { free.toggle(); sound.blip(); return; }
+    if (free.active && code !== 'KeyM') return; // the skier waits while you fly
     if (['Digit2', 'KeyL', 'KeyV', 'KeyC', 'KeyM'].includes(code)) sound.blip();
     if (code === 'KeyR') (s.crashed ? getUp : respawn)();
     if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
@@ -94,7 +98,8 @@ async function start() {
   const wind = new THREE.Quaternion();
   const frame = now => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
-    const inp = input.read(dt); let impact = 0;
+    let inp = input.read(dt), impact = 0;
+    if (free.active) { inp = { lean: 0, fore: 0, twist: 0, flipIn: 0, crouch: 0, tuck: 0, gl: 0, gr: 0, grab: 0 }; acc = 0; }
     s.hint = '';
     let ridden = null;
     for (const l of lifts) {
@@ -115,8 +120,8 @@ async function start() {
     fx.update(dt, s, impact);
     view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
-    follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
-    view.update(camera.position); forest?.update(camera, at);
+    if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
+    view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
