@@ -56,7 +56,7 @@ function pose(s, inp, dt) {
     skis[i].rotation.set(0, shift, 0);
     const a = skis[i].geometry.attributes.position;
     for (let v = 0; v < a.count; v++) {
-      const z = base[v * 3 + 2] / 1.2, n = z, curl = z < -0.66 ? (-z - 0.66) ** 2 * 0.52 : z > 0.69 ? (z - 0.69) ** 2 * 0.45 : 0; // twin tips, rising gently
+      const z = base[v * 3 + 2] / 1.05, n = z, curl = z < -0.66 ? (-z - 0.66) ** 2 * 0.52 : z > 0.69 ? (z - 0.69) ** 2 * 0.45 : 0; // twin tips, rising gently
       const tip = Math.max(0, (Math.abs(z) - 0.83) / 0.17), end = Math.sqrt(Math.max(0, 1 - tip * tip * 0.98)); // half-round tip and tail
       const edge = Math.sqrt(1 - 0.75 * Math.min(1, Math.abs(base[v * 3]) / 0.115) ** 6) * (1 - 0.4 * tip * tip); // soft rails, thinner at the very ends
       a.array[v * 3] = base[v * 3] * (0.96 + 0.07 * n * n) * end; // sidecut: narrow waist, wide ends
