@@ -63,7 +63,7 @@ export function createSound() {
     tone({ f: 93, to: 70, level: level * 0.6, long: 0.09, pan, after });
   };
   /** A grip rolling over a whole row of sheaves. */
-  const train = (level, pan, ticks) => { for (let n = 0; n < ticks; n++) clack(level * (n % 2 ? 0.6 : 1) * Math.min(1, (n + 2) / 5, (ticks - n + 1) / 5), pan, n * 0.136); };
+  const train = (level, pan, ticks, pace = 1) => { for (let n = 0; n < ticks; n++) clack(level * (n % 2 ? 0.6 : 1) * Math.min(1, (n + 2) / 5, (ticks - n + 1) / 5), pan, n * 0.136 / pace); };
   const every = (key, seconds, now) => { if (now < (clock[key] || 0)) return false; clock[key] = now + seconds; return true; };
 
   function lifts(list, eye, right, dt) {
@@ -84,8 +84,8 @@ export function createSound() {
         const h = hear(c.x, c.y, c.z, 60); if (h.level > rope) { rope = h.level; ropePan = h.pan; }
         const crossed = u => (c.wasU - u) * (c.u - u) < 0;
         for (const t of posts) if (crossed(t.u)) {
-          if (k === mine) train(0.4, 0, 18);
-          else if (every(`tower${line.name}${t.u}`, 1.5, ctx.currentTime)) { const at = hear(t.x, t.y, t.z, TOWER_HEAR); if (at.level > 0.01) train(at.level, at.pan, 12); }
+          if (k === mine) train(0.4, 0, 18, l.swing.rate);
+          else if (every(`tower${line.name}${t.u}`, 1.5, ctx.currentTime)) { const at = hear(t.x, t.y, t.z, TOWER_HEAR); if (at.level > 0.01) train(at.level, at.pan, 12, l.swing.rate); }
         }
         if (crossed(14) || crossed(line.length - 14)) { // the grip letting go of, or catching, the rope
           const loud = k === mine ? 0.5 : h.level * 1.4;

@@ -7,14 +7,18 @@ const G = 9.81, LEN = HANG - 0.3, DAMP = 0.35;
 export function createSwing(line) {
   const chairs = Array.from({ length: line.count }, () => ({ pitch: 0, roll: 0, pv: 0, rv: 0, vel: null, u: null, q: new THREE.Quaternion() }));
   const E = new THREE.Euler(0, 0, 0, 'YXZ');
-  let last = null;
+  let last = null, clock = null, rate = 1; // the lift runs on its own clock, so its speed can change
   return {
     chairs,
+    get rate() { return rate; },
     /** pump = { k, amount } is the rider kicking their legs. */
-    update(now, pump) {
+    update(now, pump, goal = 1) {
       const dt = last == null ? 0 : Math.min(0.1, now - last); last = now;
+      rate += (goal - rate) * Math.min(1, dt * 0.7); // the drive winds up and down gently
+      clock = clock == null ? now : clock + dt * rate;
       chairs.forEach((c, k) => {
-        Object.assign(c, line.chair(k, now), { wasU: c.u });
+        Object.assign(c, line.chair(k, clock), { wasU: c.u });
+        c.speed *= rate;
         const vx = c.fx * c.speed, vz = c.fz * c.speed;
         let ax = 0, az = 0;
         if (dt > 0 && c.vel) { ax = (vx - c.vel[0]) / dt; az = (vz - c.vel[1]) / dt; const m = Math.hypot(ax, az); if (m > 1.5) { ax *= 1.5 / m; az *= 1.5 / m; } }

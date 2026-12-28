@@ -29,6 +29,7 @@ import { LIFTS } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
 import { buildLiftView } from './world/meadows/lift/view.js';
 import { createSwing } from './world/meadows/lift/swing.js';
+import { createLiftSpeed } from './ui/liftSpeed.js';
 import { createRide } from './world/meadows/lift/ride.js';
 import { gradeLifts } from './world/meadows/lift/earthworks.js';
 import { createBuilder } from './world/meadows/build/builder.js';
@@ -47,7 +48,8 @@ async function start() {
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
   const sky = inPark ? null : createSky(scene, SUN);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
-  const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null }));
+  const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null, goal: 1 }));
+  const liftSpeed = createLiftSpeed();
   const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
@@ -108,7 +110,7 @@ async function start() {
     let ridden = null;
     for (const l of lifts) {
       const seat = l.ride.state && !l.ride.state.waiting ? l.ride.state : null;
-      l.chairs = l.swing.update(now / 1000, seat && { k: seat.k, amount: Math.abs(inp.fore) });
+      l.chairs = l.swing.update(now / 1000, seat && { k: seat.k, amount: Math.abs(inp.fore) }, l.goal);
       if (l.ride.update(s, l.chairs, inp, dt)) ridden = l;
     }
     const riding = !!ridden, sitting = riding && !ridden.ride.state.waiting; if (riding) acc = 0;
@@ -130,6 +132,7 @@ async function start() {
     sky?.follow(camera.position);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
     sound.update({ s, inp, dt, impact, eye: camera.position, right: right.setFromMatrixColumn(camera.matrixWorld, 0), list: lifts, ride: sitting, body: ragdoll.active });
+    liftSpeed.follow(sitting ? ridden : null);
     hud.update(s);
     renderer.render(scene, camera);
     meter.frame(now);
