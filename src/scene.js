@@ -23,7 +23,7 @@ function aerialHaze() {
 export function createScene(inPark) {
   if (!inPark) aerialHaze();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
-  scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(HAZE, 0.0003);
+  scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(HAZE, 0.00024);
   const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;

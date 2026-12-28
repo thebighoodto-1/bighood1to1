@@ -40,9 +40,10 @@ async function start() {
   const { scene, camera, renderer, sun } = createScene(inPark);
   const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
   const builder = inPark ? null : createBuilder(world, osm, SUN);
-  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder);
+  let woodland = null;
+  const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
   const sky = inPark ? null : createSky(scene, SUN);
-  const forest = inPark ? null : buildForestView(scene, renderer, createForest(world, osm), builder, SUN);
+  const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
   const lifts = LIFTS.flatMap(spec => {
     const data = osm?.lifts?.find(l => l.name === spec.map); if (!data) return [];
     const line = createLine(world, data, spec);

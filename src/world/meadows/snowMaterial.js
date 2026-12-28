@@ -19,7 +19,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
       float fade(vec2 p) { return smoothstep(0.0, 5.0, min(min(p.x - hole.x, hole.z - p.x), min(p.y - hole.y, hole.w - p.y))); }
       float dent(vec2 p) { return (texture2D(deformMap, p / 64.0).r * 255.0 - 128.0) * 0.004; }
     `;
-    shader.vertexShader = dent + 'attribute float aLit; varying float vLit; varying vec3 vAt; varying vec3 vUpN;\n' +
+    shader.vertexShader = dent + 'attribute float aLit; varying float vLit; attribute float aWood; varying float vWood; varying vec3 vAt; varying vec3 vUpN;\n' +
       shader.vertexShader
         .replace('#include <beginnormal_vertex>', patch ? `
           vec2 world = position.xz + centre, at = position.xz * 2.0 + 49.0;
@@ -27,14 +27,14 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           vec3 objectNormal = normalize(vec3(lay(at - vec2(2.0, 0.0)) - lay(at + vec2(2.0, 0.0)), 2.0, lay(at - vec2(0.0, 2.0)) - lay(at + vec2(0.0, 2.0))));` : '#include <beginnormal_vertex>')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${patch ? 'transformed = vec3(world.x, ground + (dent(world) + 0.3) * fade(world), world.y);' : ''}
-        vAt = transformed; vUpN = objectNormal; vLit = aLit;`);
+        vAt = transformed; vUpN = objectNormal; vLit = aLit; vWood = aWood;`);
     if (patch) shader.vertexShader = `uniform sampler2D heightMap; uniform vec2 centre;
       float lay(vec2 p) { // smooth lookup of the ground height picture
         ivec2 i = ivec2(clamp(p, 0.0, 97.999)); vec2 f = clamp(p, 0.0, 97.999) - vec2(i);
         return mix(mix(texelFetch(heightMap, i, 0).r, texelFetch(heightMap, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(heightMap, i + ivec2(0, 1), 0).r, texelFetch(heightMap, i + ivec2(1, 1), 0).r, f.x), f.y);
       }
     ` + shader.vertexShader;
-    shader.fragmentShader = dent + `uniform sampler2D treeShade; uniform vec4 shadeBox; uniform vec2 shadeFocus; uniform vec3 sunDir; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
+    shader.fragmentShader = dent + `uniform sampler2D treeShade; uniform vec4 shadeBox; uniform vec2 shadeFocus; uniform vec3 sunDir; varying float vWood; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       uniform sampler2D noiseMap; // the same value noise as before, read from a picture instead of computed
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); return textureLod(noiseMap, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
@@ -59,10 +59,15 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         vec3 stone = mix(vec3(0.045, 0.04, 0.04), vec3(0.23, 0.19, 0.16), strata);
         stone = mix(stone, snow, mix(0.3, smoothstep(0.62, 0.85, noise(vAt.xz * 1.3 + vAt.y * 2.1)), grain) * 0.8); // snow caught on ledges
         diffuseColor.rgb = mix(snow, stone, rock);
-        float wood = (1.0 - smoothstep(282.0, 522.0, vAt.y + (noise(vAt.xz * 0.006) - 0.5) * 170.0)) * smoothstep(2600.0, 5200.0, far);
-        wood *= smoothstep(0.38, 0.62, noise(vAt.xz / 260.0) * 0.6 + noise(vAt.xz / 60.0) * 0.4) * (1.0 - rock);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.045, 0.085, 0.075), vec3(0.16, 0.23, 0.24), noise(vAt.xz / 17.0) * 0.6 + noise(vAt.xz / 6.0) * 0.4), wood * 0.8); // forest too distant to draw tree by tree
-        diffuseColor.rgb *= mix(vec3(0.50, 0.60, 0.84), vec3(1.0), vLit); // blue shade cast by the mountain
+        // distant forest: beyond the last detailed trees the ground itself carries the canopy, clumped like tree crowns
+        float wood = vWood * smoothstep(450.0, 1500.0, far) * (1.0 - rock);
+        if (wood > 0.001) {
+          float crowns = mix(noise(vAt.xz / 13.0) * 0.6 + noise(vAt.xz / 5.0) * 0.4, 0.5, smoothstep(1500.0, 4500.0, far)); // evens out before it can shimmer
+          float patchy = noise(vAt.xz / 90.0);
+          vec3 canopy = mix(vec3(0.018, 0.045, 0.045), vec3(0.06, 0.105, 0.095), patchy);
+          diffuseColor.rgb = mix(diffuseColor.rgb, canopy, clamp(wood * (0.55 + 0.9 * smoothstep(0.25, 0.75, crowns)), 0.0, 0.93));
+        }
+        diffuseColor.rgb *= mix(vec3(0.68, 0.76, 0.90), vec3(1.0), vLit); // blue shade cast by the mountain
         vec2 su = (vAt.xz - shadeBox.xy) / shadeBox.z;
         float inside = shadeBox.w * smoothstep(0.0, 0.08, min(min(su.x, su.y), min(1.0 - su.x, 1.0 - su.y)));
         float under = textureLod(treeShade, su, 0.0).r * inside * smoothstep(30.0, 44.0, max(abs(vAt.x - shadeFocus.x), abs(vAt.z - shadeFocus.y))); // nearer than this the shadow map does it

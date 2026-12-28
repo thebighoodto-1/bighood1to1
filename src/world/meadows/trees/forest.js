@@ -89,5 +89,13 @@ export function createForest(world, osm) {
     }
     return out;
   }
-  return { trees };
+  /** How thick the canopy is at a spot (0..1), by the same rules that place the trees. Paints distant forest onto the ground. */
+  function cover(x, z, y) {
+    const line = treeline(y + ORIGIN_ELEV, (noise(x / 180, z / 180, 7) - 0.5) * 170); if (line <= 0) return 0;
+    let density = smooth(clamp((noise(x / 140, z / 140, 3) * 0.65 + noise(x / 37, z / 37, 4) * 0.35 - 0.3) / 0.3, 0, 1));
+    if (woods.length && Math.max(Math.abs(x), Math.abs(z)) < 8000) density = within(woods, x, z) ? Math.max(density, 0.7) : density * 0.2;
+    if (!density || Math.hypot(x, z) < 190 || clear.blocked(x, z, 0) || within(open, x, z)) return 0;
+    return density * line;
+  }
+  return { trees, cover };
 }

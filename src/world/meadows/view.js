@@ -5,7 +5,7 @@ import { SEG, buildChunk } from './build/chunk.js';
 import { createPowder, createPowderState } from './powder.js';
 
 const ROOT = 32768, KEEP = 700;
-export function buildMeadowsView(scene, world, sunDir, builder) {
+export function buildMeadowsView(scene, world, sunDir, builder, cover) {
   const state = createPowderState(), material = createSnowMaterial(sunDir, state), cut = createSnowMaterial(sunDir, state, false, true);
   const powder = createPowder(scene, world, createSnowMaterial(sunDir, state, true), state);
   const [core, mid] = world.grids, h = world.height, cache = new Map(), pending = new Set(); let frame = 0;
@@ -19,6 +19,7 @@ export function buildMeadowsView(scene, world, sunDir, builder) {
   function mesh(data, x, z, size) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(data.nor, 3)); g.setAttribute('aLit', new THREE.BufferAttribute(data.lit, 1));
+    g.setAttribute('aWood', new THREE.BufferAttribute(data.wood, 1));
     g.setIndex(indexAttr);
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; scene.add(m);
     return { m, used: frame, x, z, size, error: data.error };
@@ -29,7 +30,7 @@ export function buildMeadowsView(scene, world, sunDir, builder) {
     frame++; const show = [];
     const get = (x, z, size, must) => {
       const key = `${x},${z},${size}`; let t = cache.get(key);
-      if (!t && (now || must)) cache.set(key, t = mesh(buildChunk(h, sun, x, z, size), x, z, size));
+      if (!t && (now || must)) cache.set(key, t = mesh(buildChunk(h, sun, x, z, size, cover), x, z, size));
       else if (!t && !pending.has(key) && builder.ask({ type: 'terrain', x, z, size }, data => { pending.delete(key); if (!cache.has(key)) cache.set(key, mesh(data, x, z, size)); })) pending.add(key);
       if (t) t.used = frame; return t;
     };
