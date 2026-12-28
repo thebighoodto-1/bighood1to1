@@ -64,7 +64,13 @@ export function fallLine(world, x, z) {
 export function createForest(world, osm) {
   const clear = corridors(), woods = polygons(osm?.woods), open = polygons(osm?.areas?.map(a => a.line));
   for (const r of osm?.runs || []) clear.add(r.line, 22);
-  for (const l of osm?.lifts || []) clear.add(l.line, 9);
+  for (const l of osm?.lifts || []) {
+    clear.add(l.line, 9);
+    for (const [a, b] of [[l.line[0], l.line.at(-1)], [l.line.at(-1), l.line[0]]]) { // and room round the stations
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = s => [a[0] + (b[0] - a[0]) / d * s, a[1] + (b[1] - a[1]) / d * s];
+      clear.add([at(-8), at(26)], 19);
+    }
+  }
   for (const s of world.spawns) clear.add(fallLine(world, s.x, s.z), osm?.runs?.length ? 14 : 30);
   if (!osm?.runs?.length) for (const [x, z] of [[-1700, -1500], [-900, -1900], [-500, -1300], [-1900, -900], [200, -1500]]) clear.add(fallLine(world, x, z), 22);
 

@@ -24,7 +24,7 @@ export function createLine(world, lift, spec) {
   let last = 17;
   for (const p of pylons) if (p.s > 34 && p.s < length - 34 && p.s - last > 14) { tower(p.s); last = p.s; }
   if (!sup.some(s => s.tower && s.u < 60)) tower(38);
-  if (!sup.some(s => s.tower && s.u > length - 60)) tower(length - 38);
+  if (!sup.some(s => s.tower && s.u > length - 46 && s.u < length - 26)) tower(length - 32);
   sup.sort((a, b) => a.u - b.u);
   const sagAt = (a, b, u) => { const t = (u - a.u) / (b.u - a.u); return a.y + (b.y - a.y) * t - 0.004 * (b.u - a.u) * 4 * t * (1 - t); };
   for (let n = 0; n < 40; n++) {
@@ -44,6 +44,8 @@ export function createLine(world, lift, spec) {
     for (let i = 1; i < sup.length; i++) { const w = sup[i].u - sup[i - 1].u; if (sup[i].u > 30 && sup[i - 1].u < length - 30 && (!gap || w > gap.w)) gap = { w, u: (sup[i].u + sup[i - 1].u) / 2 }; }
     tower(gap.u); sup.sort((a, b) => a.u - b.u);
   }
+  // the towers coming into the top stand tall enough that the rope arrives level, however steep the last pitch is
+  for (const s of sup) if (s.tower && s.u > length - 75) s.y = Math.max(s.y, high + 0.3 - 0.06 * Math.max(0, length - 45 - s.u));
   const cableY = u => { let i = 1; while (i < sup.length - 1 && sup[i].u < u) i++; return sagAt(sup[i - 1], sup[i], u); };
 
   // the loop: up on the right-hand side, round the top wheel, down on the left, round the bottom wheel

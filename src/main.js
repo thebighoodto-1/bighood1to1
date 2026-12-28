@@ -30,6 +30,7 @@ import { createLine } from './world/meadows/lift/line.js';
 import { buildLiftView } from './world/meadows/lift/view.js';
 import { createSwing } from './world/meadows/lift/swing.js';
 import { createRide } from './world/meadows/lift/ride.js';
+import { gradeLifts } from './world/meadows/lift/earthworks.js';
 import { createBuilder } from './world/meadows/build/builder.js';
 
 const $ = id => document.getElementById(id);
@@ -39,16 +40,14 @@ async function start() {
   const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
   const { scene, camera, renderer, sun } = createScene(inPark);
   const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
+  const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
+  if (!inPark) gradeLifts(world, lines); // shape the ground first: the builder takes its own copy
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null;
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
   const sky = inPark ? null : createSky(scene, SUN);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
-  const lifts = LIFTS.flatMap(spec => {
-    const data = osm?.lifts?.find(l => l.name === spec.map); if (!data) return [];
-    const line = createLine(world, data, spec);
-    return [{ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null }];
-  });
+  const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null }));
   const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p));
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
@@ -136,6 +135,6 @@ async function start() {
     meter.frame(now);
   };
   renderer.setAnimationLoop(frame);
-  window.game = { get skier() { return s; }, world, dropIn, camera, sound }; // handy from the browser console
+  window.game = { get skier() { return s; }, lifts, world, dropIn, camera, sound }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });
