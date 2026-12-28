@@ -71,9 +71,9 @@ function towerHead(x) {
 }
 
 /** A terminal, built along +z (towards the line) from its wheel at z = 0, with y = 0 at the cable. */
-function terminal(name, GAUGE, roofColor) {
+function terminal(name, GAUGE, roofColor, short = false) {
   const g = new THREE.Group(), add = (geo, m) => { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
-  const L = 21, Z = 6.5, R = 4.7;
+  const L = short ? 12 : 21, Z = short ? 2.5 : 6.5, R = 4.7; // inside a building only a partial hood is needed
   add(new THREE.CylinderGeometry(R, R, L, 40, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.5, 1).translate(0, 1.55, Z), std(roofColor, 0.35, 0.55, { side: THREE.DoubleSide }));
   add(merged(Array.from({ length: 22 }, (_, i) => new THREE.TorusGeometry(R + 0.02, 0.035, 5, 30, Math.PI).scale(1, 0.5, 1).translate(0, 1.55, Z - L / 2 + i * L / 21))), dark);
   add(merged([...[-R, R].map(x => box(0.16, 1.15, L, x, 0.98, Z)), box(2 * R, 0.14, 0.2, 0, 0.45, Z - L / 2), box(2 * R, 0.14, 0.2, 0, 0.45, Z + L / 2)]), shell);
@@ -87,6 +87,37 @@ function terminal(name, GAUGE, roofColor) {
     ...[0, 1, 2, 3].map(i => rod([-GAUGE * Math.cos(i * Math.PI / 4), 0.14, -GAUGE * Math.sin(i * Math.PI / 4) * 0], [GAUGE * Math.cos(i * Math.PI / 4), 0.14, 0], 0.07)),
     ...[-1, 1].map(s => box(0.14, 0.14, 15, s * (GAUGE - 0.7), 0.26, 7.5)), ...[-1, 3, 7, 11, 15].map(z => box(2 * R, 0.16, 0.2, 0, 0.32, z)),
   ]), steel);
+  return g;
+}
+
+/** Cascade's buildings, in terminal coordinates (+z down the line, y = 0 at the cable). The bottom one is a timber house with
+ * a gable roof and the rails the chairs are parked on; the top one is a long open snowshed. */
+function station(roofColor, floor, top) {
+  const g = new THREE.Group(), W = 6.4, back = -6, front = top ? 24 : 18, eave = 4.1, ridge = 6.4, mid = (front + back) / 2, len = front - back;
+  const add = (geo, m) => { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); };
+  const wood = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.85, side: THREE.DoubleSide }), metal = std(roofColor, 0.45, 0.5), snow = std(0xe9eef6, 0.9);
+  const foot = floor - 2, post = (x, z, h = eave, t = 0.35) => box(t, h - foot, t, x, (h + foot) / 2, z);
+  const sides = [-W, W], bays = Array.from({ length: Math.floor(len / 6) + 1 }, (_, i) => back + i * len / Math.floor(len / 6));
+  add(merged(sides.flatMap(x => bays.flatMap(z => [post(x, z), rod([x, eave - 1.6, z], [x * 0.75, eave, z], 0.09)]))), top ? wood : steel);
+  add(merged(sides.map(x => box(0.3, 0.45, len, x, eave - 0.2, mid))), wood);
+  if (top) { // one deep pitch that sheds the snow to one side
+    const tilt = 0.16, wide = 2 * W + 1.6;
+    add(box(wide, 0.2, len + 1).rotateZ(tilt).translate(0, eave + 1.2, mid), metal);
+    add(box(wide - 0.4, 0.55, len + 0.6).rotateZ(tilt).translate(0, eave + 1.58, mid), snow);
+    add(merged(bays.map(z => box(2 * W, 0.3, 0.3, 0, eave, z))), wood);
+    add(box(2 * W, eave - foot, 0.25, 0, (eave + foot) / 2, back), wood);
+  } else {
+    add(merged([box(2 * W, eave - foot, 0.25, 0, (eave + foot) / 2, back), ...sides.map(x => box(0.25, eave - foot, 9, x, (eave + foot) / 2, back + 4.5))]), wood);
+    const slope = Math.hypot(W + 0.6, ridge - eave), tilt = Math.atan2(ridge - eave, W + 0.6);
+    for (const s of [-1, 1]) for (const [m, up, thick, w] of [[metal, 0, 0.14, slope], [snow, 0.2, 0.26, slope - 0.5]])
+      add(box(w, thick, len + 0.8 - up).rotateZ(-s * tilt).translate(s * (W + 0.6) / 2, (eave + ridge) / 2 + up, mid), m);
+    const gable = new THREE.Shape([new THREE.Vector2(-W, eave), new THREE.Vector2(W, eave), new THREE.Vector2(0, ridge - 0.1)]);
+    for (const z of [back, front]) add(new THREE.ShapeGeometry(gable).translate(0, 0, z), wood);
+    // parking: rows of rail out of one side, each with its post and switch gate
+    const rows = [0.5, 3, 5.5, 8], end = W + 9;
+    add(merged([...rows.flatMap(z => [box(end - 2.6, 0.12, 0.12, (end + 2.6) / 2, 0.3, z), post(end, z, 0.3, 0.18)]), box(0.16, 0.16, 8.4, end, 0.45, 4.25)]), steel);
+    add(merged(rows.map(z => box(0.5, 0.4, 0.08, W + 0.5, 0.6, z))), std(0xd9a514, 0.6));
+  }
   return g;
 }
 
@@ -118,6 +149,7 @@ export function buildLiftView(scene, line, world) {
   const poles = instanced(new THREE.CylinderGeometry(0.34, 0.44, 1, 16), steel, n), pads = instanced(new THREE.CylinderGeometry(0.66, 0.66, 2.2, 14), pad, n);
   const ladders = instanced(merged([rod([-0.2, -0.5, 0], [-0.2, 0.5, 0], 0.02, 5), rod([0.2, -0.5, 0], [0.2, 0.5, 0], 0.02, 5)]), steel, n);
   const tags = instanced(box(0.5, 0.6, 0.06), yellow, n);
+  const braces = line.spec.house ? instanced(merged([[0, 1.9], [0, -1.9], [1.5, 0], [-1.5, 0]].map(([x, z]) => rod([x, -0.8, z], [x * 0.15, 4, z * 0.15], 0.11, 6))), steel, n) : null;
   line.towers.forEach((t, i) => {
     const c = line.centre(t.u), g = line.ground(t.u), h = t.y - 0.8 - g;
     yawTo(c.fx, c.fz);
@@ -125,17 +157,19 @@ export function buildLiftView(scene, line, world) {
     poles.setMatrixAt(i, M.compose(P.set(c.x, g + h / 2 - 0.5, c.z), Q, S.set(1, h + 1, 1)));
     pads.setMatrixAt(i, M.compose(P.set(c.x, g + 0.9, c.z), Q, ONE));
     ladders.setMatrixAt(i, M.compose(P.set(c.x - c.fx * 0.5, g + 2 + (h - 2) / 2, c.z - c.fz * 0.5), Q, S.set(1, h - 2, 1)));
+    braces?.setMatrixAt(i, M.compose(P.set(c.x, g, c.z), Q, ONE));
     tags.setMatrixAt(i, M.compose(P.set(c.x - c.fx * 0.46, g + 3.2, c.z - c.fz * 0.46), Q, ONE));
   });
 
-  const towerMeshes = [...heads, poles, pads, ladders, tags];
+  const towerMeshes = [...heads, poles, pads, ladders, tags, ...(braces ? [braces] : [])];
   const towers = line.towers.map((t, i) => ({ c: line.centre(t.u), y: t.y, m: towerMeshes.map(mesh => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }), hid: false }));
   const terminals = [];
 
   for (const u of [0, line.length]) {
     const group = new THREE.Group(); root.add(group);
-    const c = line.centre(u), dir = u ? -1 : 1, t = terminal(line.spec.sign, line.spec.gauge, line.spec.roof), y = line.cableY(u);
+    const c = line.centre(u), dir = u ? -1 : 1, t = terminal(line.spec.sign, line.spec.gauge, line.spec.roof, line.spec.house), y = line.cableY(u);
     t.position.set(c.x, y, c.z); t.rotation.y = Math.atan2(c.fx * dir, c.fz * dir); group.add(t); terminals.push({ group, x: c.x, y, z: c.z });
+    if (line.spec.house) { const h = station(line.spec.roof, line.ground(u) - y, u > 0); h.position.copy(t.position); h.rotation.y = t.rotation.y; group.add(h); }
     for (const z of [3.5, 11.5]) { // the two big legs, standing on the snow
       const x = c.x + c.fx * dir * z, zz = c.z + c.fz * dir * z, g = line.ground(u + dir * z) - 1, leg = new THREE.Mesh(new THREE.BoxGeometry(0.85, y + 0.4 - g, 1.3), steel);
       leg.position.set(x, (y + 0.4 + g) / 2, zz); leg.rotation.y = t.rotation.y; leg.castShadow = true; group.add(leg);
