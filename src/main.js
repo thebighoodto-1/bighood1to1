@@ -24,6 +24,7 @@ import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
 import { createFreeCamera } from './camera/free.js';
+import { createWeather } from './world/meadows/weather/weather.js';
 import { createSound } from './audio/sound.js';
 import { LIFTS } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
@@ -42,7 +43,8 @@ async function start() {
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null;
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
-  const sky = inPark ? null : createSky(scene, SUN);
+  const weather = inPark ? null : createWeather({ scene, renderer, sun, sunDir: SUN });
+  const sky = inPark ? null : createSky(scene, SUN, weather.clouds.shared);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
   const lifts = LIFTS.flatMap(spec => {
     const data = osm?.lifts?.find(l => l.name === spec.map); if (!data) return [];
@@ -73,6 +75,7 @@ async function start() {
   const input = createInput(code => {
     sound.start();
     if (code === 'KeyN') sound.mute();
+    if (code === 'KeyT') { weather?.next(); return; }
     if (code === 'KeyF') { free.toggle(); sound.blip(); return; }
     if (code === 'Enter' && free.active) { // spawn where you are looking from
       const x = camera.position.x, z = camera.position.z, d = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(d.x, d.z) || 1;
@@ -131,6 +134,7 @@ async function start() {
     sky?.follow(camera.position);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
     sound.update({ s, inp, dt, impact, eye: camera.position, right: right.setFromMatrixColumn(camera.matrixWorld, 0), list: lifts, ride: sitting, body: ragdoll.active });
+    weather?.update(dt, camera); s.weather = weather?.name;
     hud.update(s);
     renderer.render(scene, camera);
     meter.frame(now);
