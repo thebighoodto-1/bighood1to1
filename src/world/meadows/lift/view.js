@@ -31,7 +31,7 @@ export function buildLiftView(scene, line, world) {
   const yawTo = (fx, fz) => Q.setFromAxisAngle(UP, Math.atan2(fx, fz));
 
   const n = line.towers.length, part = towerParts(line.spec.gauge);
-  const fine = [[part.head, steel], [part.wheels, steel], [part.liners, rubber], [part.walk, dark], [part.lamps, dark], [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete]];
+  const fine = [[part.head, steel], [part.wheels, steel], [part.liners, rubber], [part.walk, dark], [part.stubs, dark], [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete]];
   const all = [[part.pole, steel], [part.padding, pad]], rough = [[part.farHead, steel]];
   const [fineMeshes, allMeshes, roughMeshes] = [fine, all, rough].map(list => list.map(([geo, m]) => instanced(geo, m, n)));
   const towers = line.towers.map(t => {
