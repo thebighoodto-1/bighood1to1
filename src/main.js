@@ -141,7 +141,7 @@ async function start() {
     fx.update(dt, s, impact);
     view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
-    if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes());
+    if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes(), !s.grounded && !s.rail && !riding ? s.q : null);
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
