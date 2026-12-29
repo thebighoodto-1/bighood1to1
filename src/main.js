@@ -45,7 +45,7 @@ async function start() {
   const { scene, camera, renderer, sun } = createScene(inPark);
   const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
   const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
-  if (!inPark) gradeLifts(world, lines); // shape the ground first: the builder takes its own copy
+  if (!inPark) { gradeLifts(world, lines); for (const l of lines) l.settle(); } // station pads first (the builder copies the ground), then fit the ropes over it
   const runs = classifyRuns(osm), runMap = inPark ? null : createRunMap(world, runs);
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null;

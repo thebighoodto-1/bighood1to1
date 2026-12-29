@@ -1,33 +1,20 @@
-// The grading a resort does for its lifts: a level pad for each station and an evened-out bench under the chairs, cut
-// wherever the snow would reach them. It edits the height grids, so skiing, drawing and trees all see the same ground.
+// The only grading under a lift: a level pad just big enough for each station. The towers stand on the natural slope.
+// It edits the height grids, so skiing, drawing and trees all see the same ground.
 import { clamp, smooth } from '../../../core/math.js';
-import { HANG } from './line.js';
 
 /** Call before anything reads the terrain for good (the background builder takes a copy of the grids). */
 export function gradeLifts(world, lines) {
-  // read the untouched ground first
-  const jobs = lines.map(line => {
-    const L = line.length, raw = Array.from({ length: Math.ceil(L) + 1 }, (_, u) => line.ground(Math.min(u, L)));
-    const mid = raw.map((_, u) => { let sum = 0, n = 0; for (let k = u - 6; k <= u + 6; k++) if (k >= 0 && k < raw.length) { sum += raw[k]; n++; } return sum / n; });
-    return { line, mid, low: line.ground(line.load), high: line.ground(line.unload), house: line.spec.house };
+  const pads = lines.flatMap(line => {
+    const L = line.length, house = line.spec.house, low = line.ground(line.load), high = line.ground(line.unload);
+    // [from, to] along the line, [left, right] across it: the hood and the operator's hut (on the right), or Cascade's
+    // buildings, whose parking rails reach out to the left at the bottom
+    return (house
+      ? [[-7, 19, -16, 10.5, low], [L - 25, L + 7, -8, 10.5, high]]
+      : [[-7, 20, -5.5, 10.5, low], [L - 20, L + 7, -5.5, 10.5, high]]
+    ).map(pad => ({ line, pad })); // levels are all read from the untouched ground, before any pad is cut
   });
-  for (const { line, mid } of jobs) bench(world, line, (u, h) => h + (mid[Math.round(u)] - h) * 0.85, 8, 28);
-  for (const { line, low, high, house } of jobs) { // pads last, so nothing disturbs them
-    const L = line.length;
-    // [from, to] along the line, [left, right] across it; Cascade's parking rails reach out to one side
-    for (const [u0, u1, x0, x1, level] of [[-9, 24, house ? -18 : -11, 11, low], [L - (house ? 27 : 24), L + 9, -11, 11, high]])
-      reshape(world, line, u0 - 34, u1 + 34, 52, (u, x, h) => blend(h, level, Math.hypot(Math.max(u0 - u, 0, u - u1), Math.max(x0 - x, 0, x - x1)), 10, 34));
-  }
-  for (const { line } of jobs) bench(world, line, (u, h) => h, 5, 18); // a pad's banks must not reach up into the chairs
-}
-/** Shape the strip under one lift to want(u, height), and never closer to the rope than a chair needs. */
-function bench(world, line, want, least, most) {
-  const wide = line.spec.gauge + 3, L = line.length;
-  reshape(world, line, 0, L, wide + most, (u, x, h) => {
-    if (u < 0 || u > L) return h;
-    const clear = 0.55 + 1.7 * smooth(clamp((Math.min(u, L - u) - 16) / 20, 0, 1)); // skis skim at the stations, fly higher on the line
-    return blend(h, Math.min(want(u, h), line.cableY(u) - HANG - clear), Math.abs(x) - wide, least, most);
-  });
+  for (const { line, pad: [u0, u1, x0, x1, level] } of pads)
+    reshape(world, line, u0 - 24, u1 + 24, 42, (u, x, h) => blend(h, level, Math.hypot(Math.max(u0 - u, 0, u - u1), Math.max(x0 - x, 0, x - x1)), 3, 22));
 }
 /** h moved to the target: fully inside (out <= 0), easing off over a distance that grows with how much is moved. */
 const blend = (h, target, out, least, most) => h + (target - h) * (out <= 0 ? 1 : 1 - smooth(clamp(out / clamp(2.8 * Math.abs(target - h), least, most), 0, 1)));

@@ -1,3 +1,4 @@
+import { clamp, smooth } from '../../../core/math.js';
 // A detachable chairlift as numbers: where the cable runs, where the towers stand, and where every chair is at any moment.
 // Fast on the line, 1 m/s through the terminals.
 export const STATION_SPEED = 1, HANG = 3.9;
@@ -82,8 +83,36 @@ export function createLine(world, lift, spec) {
     const t = now + k * gap, d = distanceAt(((t % period) + period) % period);
     return { ...place(d), trip: Math.floor(t / period), speed: speedAt(place(d).u) };
   };
-  const poles = sup.filter(s => s.tower).map(s => ({ ...centre(s.u), top: s.y }));
+  const towers = [], poles = [];
+  const list = () => { const t = sup.filter(s => s.tower); towers.splice(0, Infinity, ...t); poles.splice(0, Infinity, ...t.map(s => ({ ...centre(s.u), top: s.y }))); };
+  list();
+  /** The ground stays as it is, so the rope moves instead: raise towers, or add one, until no chair touches the snow. */
+  const settle = () => {
+    const wide = spec.seats * 0.265 + 0.07, need = [];
+    for (let u = 18; u <= length - 18; u++) { // the stations themselves sit on their own level pads
+      const c = centre(u);
+      let top = -Infinity;
+      for (const side of [-GAUGE, GAUGE]) for (const o of [-wide, 0, wide]) top = Math.max(top, world.height(c.x - c.fz * (side + o), c.z + c.fx * (side + o)));
+      need.push({ u, y: top + HANG + 0.55 + 1.3 * smooth(clamp((Math.min(u, length - u) - 16) / 20, 0, 1)) });
+    }
+    for (let n = 0; n < 200; n++) {
+      let worst = null;
+      for (let i = 1, k = 0; k < need.length; k++) {
+        const { u, y } = need[k];
+        while (i < sup.length - 1 && sup[i].u < u) i++;
+        const short = y - sagAt(sup[i - 1], sup[i], u);
+        if (short > 0.02 && (!worst || short > worst.short)) worst = { u, y, short, a: sup[i - 1], b: sup[i] };
+      }
+      if (!worst) break;
+      const { u, y, short, a, b } = worst, t = (u - a.u) / (b.u - a.u);
+      if (a.tower && b.tower && Math.min(u - a.u, b.u - u) < 8) { a.y += short; b.y += short; }
+      else if (a.tower && t < 0.3) a.y += short / (1 - t);
+      else if (b.tower && t > 0.7) b.y += short / t;
+      else { sup.push({ u, y: Math.max(y + 0.1, ground(u) + 4), tower: true }); sup.sort((p, q) => p.u - q.u); }
+    }
+    list();
+  };
   /** Did you ski into a tower? */
   const hit = p => poles.some(t => (p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < 0.8 && p[1] < t.top);
-  return { hit, spec, name: lift.name, length, total, count, gap, period, supports: sup, towers: sup.filter(s => s.tower), centre, ground, cableY, place, chair, load: LOAD, unload: length - LOAD };
+  return { hit, settle, spec, name: lift.name, length, total, count, gap, period, supports: sup, towers, centre, ground, cableY, place, chair, load: LOAD, unload: length - LOAD };
 }
