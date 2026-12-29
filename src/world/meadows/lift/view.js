@@ -40,18 +40,24 @@ export function buildLiftView(scene, line, world) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), S = V(1, 1, 1), ONE = V(1, 1, 1);
   const yawTo = (fx, fz) => Q.setFromAxisAngle(UP, Math.atan2(fx, fz));
 
-  const n = line.towers.length, part = towerParts(line.spec.gauge, line.spec.tower), tubing = std(line.spec.pole, 0.45, 0.6);
-  const fine = [[part.head, steel], [part.wheels, steel], [part.liners, rubber], [part.walk, dark], [part.stubs, dark], [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete], ...(part.lamps ? [[part.lamps, lamp]] : [])];
-  const all = [[part.pole, tubing], [part.padding, pad]], rough = [[part.farHead, steel]];
+  const n = line.towers.length, part = towerParts(line.spec.gauge);
+  const train = e => [[e.head, steel], [e.wheels, steel], [e.liners, rubber], [e.walk, dark], [e.stubs, dark]];
+  const fine = [[part.head, steel], ...train(part.ends[0]), ...train(part.ends[1]), [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete]];
+  const all = [[part.pole, steel], [part.padding, pad]], rough = [[part.farHead, steel]];
   const [fineMeshes, allMeshes, roughMeshes] = [fine, all, rough].map(list => list.map(([geo, m]) => instanced(geo, m, n)));
+  const TRAIN = 1.45; // how far the sheaves reach either side of a tower
   const towers = line.towers.map(t => {
     const c = line.centre(t.u), g = line.ground(t.u), h = t.y - 0.9 - g;
     yawTo(c.fx, c.fz);
     const at = (y, sy = 1, back = 0) => new THREE.Matrix4().compose(P.set(c.x - c.fx * back, y, c.z - c.fz * back), Q, S.set(1, sy, 1));
     const top = at(t.y);
+    // shear the wheels and beams to the rope's slope coming in and going out
+    const behind = (t.y - line.cableY(t.u - TRAIN)) / TRAIN, ahead = (line.cableY(t.u + TRAIN) - t.y) / TRAIN;
+    const tilt = k => top.clone().multiply(new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, k, 0, 0, 0, 1, 0, 0, 0, 0, 1));
+    const aft = tilt(behind), fore = tilt(ahead);
     return {
-      c, y: t.y, g, hid: false, near: [top, top, top, top, top, at(g + 2.2 + (h - 2.2) / 2, h - 2.2, 0.5), at(g + h * 0.34), at(g + h * 0.67), at(g), top],
-      always: [at(g + h / 2 - 0.5, h + 1), at(g + 1.2)], far: [top],
+      c, y: t.y, g, hid: false, near: [top, aft, aft, aft, aft, aft, fore, fore, fore, fore, fore, at(g + 2.2 + (h - 2.2) / 2, h - 2.2, 0.5), at(g + h * 0.34), at(g + h * 0.67), at(g)],
+      always: [at(g + h / 2 - 0.5, h + 1), at(g + 1.2)], far: [tilt((behind + ahead) / 2)],
     };
   });
   // number plates, all in one mesh
@@ -73,12 +79,16 @@ export function buildLiftView(scene, line, world) {
   }
 
   // the haul rope, all the way round
-  const rope = [];
-  for (let d = 0; d < line.total; d += d % 1 === 0 && (line.place(d).u < 6 || line.place(d).u > line.length - 6) ? 1 : 3) { const p = line.place(d); rope.push(V(p.x, p.y, p.z)); }
+  const half = Math.PI * line.spec.gauge, stops = [];
+  for (let d = 0; d < line.total; d += d % 1 === 0 && (line.place(d).u < 6 || line.place(d).u > line.length - 6) ? 1 : 3) stops.push(d);
+  const exact = line.towers.flatMap(t => [-TRAIN, 0, TRAIN].flatMap(o => [t.u + o, 2 * line.length + half - (t.u + o)])); // up side, down side
+  const rope = [...stops.filter(d => exact.every(e => Math.abs(d - e) > 0.4)), ...exact].sort((a, b) => a - b).map(d => { const p = line.place(d); return V(p.x, p.y, p.z); });
   const ropes = [];
   for (let i = 0; i < rope.length; i += 24) {
-    const path = new THREE.CurvePath(), end = Math.min(rope.length, i + 24);
-    for (let j = i; j < end; j++) path.add(new THREE.LineCurve3(rope[j], rope[(j + 1) % rope.length]));
+    // ring the tube on the rope's own points (an evenly spaced curve would cut the corners over the towers)
+    const end = Math.min(rope.length, i + 24), pts = Array.from({ length: end - i + 1 }, (_, j) => rope[(i + j) % rope.length]), path = new THREE.Curve();
+    path.getPoint = (t, out = new THREE.Vector3()) => { const f = t * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(f)); return out.lerpVectors(pts[k], pts[k + 1], f - k); };
+    path.getPointAt = path.getPoint; path.getTangentAt = path.getTangent;
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, end - i, 0.04, 4), dark); root.add(mesh);
     ropes.push({ mesh, at: rope[Math.min(rope.length - 1, i + 12)] });
   }
