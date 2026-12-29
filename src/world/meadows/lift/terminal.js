@@ -9,30 +9,72 @@ const group = () => {
   return g;
 };
 
+/** A shell lofted along z: `profile` is the cross-section over the top, `stations` are [z, widthScale, heightScale]. */
+function loft(profile, stations, y0, flat) {
+  const pos = [], uv = [], idx = [], n = profile.length;
+  stations.forEach(([z, sx, sy], i) => profile.forEach(([x, y], k) => { pos.push(x * sx, y0 + y * sy, z); uv.push(k / (n - 1), i / (stations.length - 1)); }));
+  for (let i = 0; i + 1 < stations.length; i++) for (let k = 0; k + 1 < n; k++) { const a = i * n + k, b = a + n; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (const i of [0, stations.length - 1]) { // close the ends
+    if (stations[i][1] < 0.05) continue;
+    const mid = pos.length / 3; pos.push(0, y0, stations[i][0]); uv.push(0.5, 0.5);
+    for (let k = 0; k + 1 < n; k++) idx.push(mid, i * n + k, i * n + k + 1);
+  }
+  let g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  if (flat) g = g.toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+}
+
+const arc = (R, h, n) => Array.from({ length: n + 1 }, (_, i) => [-R * Math.cos(Math.PI * i / n), h * Math.sin(Math.PI * i / n)]);
+/** Rounded noses: quarter-ellipse stations either side of the straight middle. */
+const domed = (z0, z1, nose) => {
+  const steps = [0, 1, 2, 3, 4, 5, 6].map(i => Math.PI / 2 * i / 6);
+  return [...steps.map(a => [z0 - nose * Math.cos(a), Math.sin(a), Math.sin(a)]), ...steps.reverse().map(a => [z1 + nose * Math.cos(a), Math.sin(a), Math.sin(a)])];
+};
+
+/** Each maker's hood. skirt = height of the side panel, windows = which row of glazing it carries. */
+const HOODS = {
+  challenger: (R, z0, z1) => ({ profile: arc(R, R * 0.5, 24), stations: domed(z0, z1, 2.4), skin: 0xb9bfc4, skirt: 1.15, windows: 'row', seams: 1.5 }),
+  // Mt. Hood Express: tall dark ribbed vault on silver sides, glazed wall facing the line
+  lpa6: (R, z0, z1) => ({ profile: arc(R, 2.35, 14), stations: [[z0 - 2, 0.82, 0.7], [z0, 1, 1], [z1 + 2, 1, 1]], skin: 0xaeb6bc, skirt: 1.3, windows: 'end', seams: 0.9 }),
+  // LPA: low faceted shell drawn down to pointed noses, long strip of dark glass
+  lpa: (R, z0, z1) => ({ profile: [[-R, 0], [-R * 0.95, 0.75], [-R * 0.68, 1.4], [-R * 0.22, 1.66], [R * 0.22, 1.66], [R * 0.68, 1.4], [R * 0.95, 0.75], [R, 0]], stations: [[z0 - 2.4, 0.45, 0.18], [z0 - 0.6, 0.93, 0.8], [z0 + 1, 1, 1], [z1 - 1, 1, 1], [z1 + 0.6, 0.93, 0.8], [z1 + 2.4, 0.45, 0.18]], flat: true, skin: 0x30363c, skirt: 0.8, windows: 'strip' }),
+  // the mid-nineties Poma box: slab sides, flat roof, raked ends, square windows
+  competition: (R, z0, z1) => ({ profile: [[-R, 0], [-R * 0.74, 2.05], [R * 0.74, 2.05], [R, 0]], stations: [[z0 - 2.1, 0.9, 0.12], [z0 - 0.4, 1, 1], [z1 + 0.4, 1, 1], [z1 + 2.1, 0.9, 0.12]], flat: true, skin: 0xd9d4c4, skirt: 1.35, windows: 'square' }),
+  // Vista: a high round back with long bulbous noses
+  omegaLP: (R, z0, z1) => ({ profile: arc(R, 3.0, 24), stations: domed(z0 + 1.4, z1 - 1.4, 3.6), skin: 0xe3e6e8, skirt: 0.95, windows: 'row' }),
+};
+
 /** The hood with the bull wheel and tyre conveyor under it. short = the partial hood used inside a building. */
-export function terminal(name, GAUGE, roofColor, short = false) {
-  const g = group(), L = short ? 12 : 21, Z = short ? 2.5 : 6.5, R = 4.7, TOP = 1.55, NOSE = 2.4, ends = [-1, 1];
-  const roof = std(roofColor, 0.3, 0.55, { side: THREE.DoubleSide }), skin = std(0xb9bfc4, 0.45, 0.35, { side: THREE.DoubleSide });
-  g.put([
-    new THREE.CylinderGeometry(R, R, L, 40, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.5, 1).translate(0, TOP, Z),
-    ...ends.map(e => new THREE.SphereGeometry(1, 32, 10, e > 0 ? 0 : Math.PI, Math.PI, 0, Math.PI / 2).scale(R, R * 0.5, NOSE).translate(0, TOP, Z + e * L / 2)),
-  ], roof);
-  g.put([ // lower skirt, round the noses too
-    ...ends.map(s => box(0.16, 1.15, L, s * R, 0.98, Z)),
-    ...ends.map(e => new THREE.CylinderGeometry(1, 1, 1.15, 28, 1, true, -Math.PI / 2, Math.PI).rotateY(e > 0 ? 0 : Math.PI).scale(R, 1, NOSE).translate(0, 0.98, Z + e * L / 2)),
+export function terminal(name, GAUGE, roofColor, short = false, style = 'challenger') {
+  const g = group(), L = short ? 12 : 21, Z = short ? 2.5 : 6.5, R = 4.7, TOP = 1.55, ends = [-1, 1], z0 = Z - L / 2, z1 = Z + L / 2;
+  const h = HOODS[style](R, z0, z1), roof = std(roofColor, 0.3, 0.55, { side: THREE.DoubleSide }), skin = std(h.skin, 0.45, 0.35, { side: THREE.DoubleSide });
+  const back = h.stations[0][0], front = h.stations.at(-1)[0], straight = h.stations.filter(s => s[1] === 1).map(s => s[0]), a = straight[0], b = straight.at(-1);
+  g.put(loft(h.profile, h.stations, TOP, h.flat), roof);
+  g.put([ // side panels, following the hood round its ends
+    loft([[-R, -1.15], [-R, 0]], h.stations.map(([z, sx, sy]) => [z, Math.max(sx, 0.05), h.skirt / 1.15]), TOP, h.flat),
+    loft([[R, 0], [R, -1.15]], h.stations.map(([z, sx]) => [z, Math.max(sx, 0.05), h.skirt / 1.15]), TOP, h.flat),
   ], skin);
-  g.put([ // panel seams, trim line and roof hatches
-    ...Array.from({ length: Math.round(L / 1.5) + 1 }, (_, i) => new THREE.TorusGeometry(R + 0.02, 0.025, 4, 30, Math.PI).scale(1, 0.5, 1).translate(0, TOP, Z - L / 2 + i * L / Math.round(L / 1.5))),
-    ...ends.map(s => box(0.07, 0.1, L, s * (R + 0.07), TOP + 0.02, Z)),
-    ...[-0.3, 0, 0.3].map(f => box(1.1, 0.14, 1.5, 0, TOP + R * 0.5 + 0.02, Z + f * L)),
-  ], dark);
-  const windows = [];
-  for (let z = Z - L / 2 + 0.8; z <= Z + L / 2 - 0.7; z += 1.25) if (Math.abs(z - Z) > 5.45) for (const s of ends) windows.push(box(0.05, 0.6, 0.95, s * (R + 0.09), 1.05, z));
+  const trim = ends.map(s => box(0.07, 0.1, b - a, s * (R + 0.07), TOP + 0.02, (a + b) / 2));
+  if (h.seams) { const n = Math.round((b - a) / h.seams), rise = h.profile[h.profile.length >> 1][1] / R; for (let i = 0; i <= n; i++) trim.push(new THREE.TorusGeometry(R + 0.02, 0.025, 4, 30, Math.PI).scale(1, rise, 1).translate(0, TOP, a + i * (b - a) / n)); }
+  if (style === 'challenger') trim.push(...[-0.3, 0, 0.3].map(f => box(1.1, 0.14, 1.5, 0, TOP + R * 0.5 + 0.02, Z + f * L)));
+  g.put(trim, dark);
+  const windows = [], mid = TOP - h.skirt * 0.45;
+  if (h.windows === 'row') { for (let z = a + 0.8; z <= b - 0.7; z += 1.25) if (Math.abs(z - Z) > 5.45) for (const s of ends) windows.push(box(0.05, 0.6, 0.95, s * (R + 0.09), mid, z)); }
+  if (h.windows === 'square') for (let z = a + 1; z <= b - 0.9; z += 2.1) if (Math.abs(z - Z) > 5.45) for (const s of ends) windows.push(box(0.05, 0.85, 0.85, s * (R + 0.09), mid, z));
+  if (h.windows === 'strip') for (const s of ends) windows.push(box(0.05, 0.34, b - a - 0.4, s * (R * 0.95 + 0.06), TOP + 0.72, (a + b) / 2));
+  if (h.windows === 'end' && !short) { // the glazed wall, its mullions and the ladder up to the roof
+    windows.push(loft(arc(R - 0.45, 1.9, 14), [[front + 0.04, 1, 1], [front + 0.08, 1, 1]], TOP - 0.1));
+    g.put([...[-3, -1.8, -0.6, 0.6, 1.8, 3].map(x => box(0.09, 1.9 * Math.sqrt(1 - (x / (R - 0.45)) ** 2), 0.06, x, TOP - 0.1 + 0.95 * Math.sqrt(1 - (x / (R - 0.45)) ** 2), front + 0.11)),
+      box(2 * R - 1.4, 0.08, 0.06, 0, TOP + 0.8, front + 0.11), rod([-0.3, TOP, front + 0.2], [-0.3, TOP + 3.1, front + 0.2], 0.04), rod([0.3, TOP, front + 0.2], [0.3, TOP + 3.1, front + 0.2], 0.04),
+      ...Array.from({ length: 9 }, (_, i) => rod([-0.3, TOP + 0.3 + i * 0.32, front + 0.2], [0.3, TOP + 0.3 + i * 0.32, front + 0.2], 0.022))], steel);
+  }
   if (windows.length) g.put(windows, glass);
-  const sign = new THREE.MeshStandardMaterial({ map: signTexture(name), roughness: 0.5 });
-  for (const s of ends) g.put(new THREE.PlaneGeometry(10, 1.1).rotateY(s * Math.PI / 2).translate(s * (R + 0.1), 0.99, Z), sign);
-  g.put([box(2 * R - 0.1, 0.08, L - 0.1, 0, 0.66, Z)], woodMaterial());
-  g.put(ends.flatMap(s => [-0.35, 0, 0.35].map(f => box(0.22, 0.05, 1.3, s * (R - 0.9), 0.6, Z + f * L))), lamp);
+  const sign = new THREE.MeshStandardMaterial({ map: signTexture(name), roughness: 0.5 }), len = Math.min(10, b - a - 1);
+  for (const s of ends) g.put(new THREE.PlaneGeometry(len, h.skirt - 0.1).rotateY(s * Math.PI / 2).translate(s * (R + 0.1), TOP - h.skirt / 2, (a + b) / 2), sign);
+  g.put([box(2 * R - 0.1, 0.08, b - a, 0, TOP - h.skirt + 0.1, (a + b) / 2)], woodMaterial());
+  g.put(ends.flatMap(s => [-0.35, 0, 0.35].map(f => box(0.22, 0.05, 1.3, s * (R - 0.9), TOP - h.skirt, Z + f * L))), lamp);
 
   // conveyor tyres press on the grips and carry each chair through at walking pace
   const reach = short ? 8 : 15, tyres = [], frame = [];
@@ -52,9 +94,17 @@ export function terminal(name, GAUGE, roofColor, short = false) {
 
 /** Everything that stands on the snow by a terminal: the columns, the operator's hut and the load/unload board.
  * floor = snow height; side = which local x the up-going chairs are on (-1 bottom, +1 top). */
-export function groundworks(GAUGE, floor, side, short) {
+export function groundworks(GAUGE, floor, side, short, style = 'challenger') {
   const g = group(), columns = short ? [1.5, 7] : [3.5, 11.5], tall = 0.4 - floor + 1;
-  g.put(columns.flatMap(z => [box(0.85, tall, 1.3, 0, 0.4 - tall / 2, z), box(1.15, 0.14, 1.6, 0, 0.36, z)]), steel);
+  const round = (r, z) => new THREE.CylinderGeometry(r, r * 1.08, tall, 14).translate(0, 0.4 - tall / 2, z);
+  const column = {
+    lpa6: z => [new THREE.CylinderGeometry(0.55, 1.05, tall, 4).rotateY(Math.PI / 4).translate(0, 0.4 - tall / 2, z)], // splayed square pylons
+    lpa: z => [round(0.55, z)],
+    omegaLP: z => [-0.75, 0.75].map(x => box(0.34, tall, 0.8, x, 0.4 - tall / 2, z)), // twin legs
+    competition: z => [box(1.3, tall, 0.9, 0, 0.4 - tall / 2, z)],
+    challenger: z => [box(0.85, tall, 1.3, 0, 0.4 - tall / 2, z), box(1.0, 0.5, 1.45, 0, floor + 1.2, z)], // height-adjusting sleeves
+  }[style];
+  g.put(columns.flatMap(z => [...column(z), box(1.15, 0.14, 1.6, 0, 0.36, z)]), steel);
   g.put(columns.map(z => box(1.8, 0.55, 2.3, 0, floor + 0.05, z)), concrete);
   const z0 = columns[0] - 0.72, climb = [-0.2, 0.2].map(x => rod([x, floor, z0], [x, 0.4, z0], 0.022, 5));
   for (let y = floor + 0.3; y < 0.4; y += 0.32) climb.push(rod([-0.2, y, z0], [0.2, y, z0], 0.016, 4));

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { std, V, UP } from '../../../rider/materials.js';
 import { HANG } from './line.js';
-import { steel, dark, rubber, pad, seat, concrete, lamp, merged, numberAtlas } from './parts.js';
+import { steel, dark, rubber, pad, concrete, lamp, merged, numberAtlas } from './parts.js';
 import { chairParts, riderParts } from './chair.js';
 import { towerParts } from './tower.js';
 import { terminal, groundworks, station } from './terminal.js';
@@ -23,6 +23,16 @@ function seen(eye, x, y, z, radius, far) {
   return frustum.intersectsSphere(ball) ? d : -1;
 }
 
+/** A terminal is dozens of pieces that never move: join the ones that share a material, so it costs a handful of draws. */
+function bake(site, parts) {
+  const by = new Map();
+  for (const p of parts) {
+    p.updateMatrixWorld(true);
+    for (const m of p.children) by.set(m.material, [...(by.get(m.material) || []), m.geometry.clone().applyMatrix4(m.matrixWorld)]);
+  }
+  for (const [material, list] of by) { const mesh = new THREE.Mesh(merged(list), material); mesh.castShadow = mesh.receiveShadow = true; site.add(mesh); }
+}
+
 export function buildLiftView(scene, line, world) {
   const root = new THREE.Group(); scene.add(root);
   const shadowed = m => { m.castShadow = true; m.frustumCulled = false; root.add(m); return m; };
@@ -30,9 +40,9 @@ export function buildLiftView(scene, line, world) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), S = V(1, 1, 1), ONE = V(1, 1, 1);
   const yawTo = (fx, fz) => Q.setFromAxisAngle(UP, Math.atan2(fx, fz));
 
-  const n = line.towers.length, part = towerParts(line.spec.gauge);
-  const fine = [[part.head, steel], [part.wheels, steel], [part.liners, rubber], [part.walk, dark], [part.stubs, dark], [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete]];
-  const all = [[part.pole, steel], [part.padding, pad]], rough = [[part.farHead, steel]];
+  const n = line.towers.length, part = towerParts(line.spec.gauge, line.spec.tower), tubing = std(line.spec.pole, 0.45, 0.6);
+  const fine = [[part.head, steel], [part.wheels, steel], [part.liners, rubber], [part.walk, dark], [part.stubs, dark], [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete], ...(part.lamps ? [[part.lamps, lamp]] : [])];
+  const all = [[part.pole, tubing], [part.padding, pad]], rough = [[part.farHead, steel]];
   const [fineMeshes, allMeshes, roughMeshes] = [fine, all, rough].map(list => list.map(([geo, m]) => instanced(geo, m, n)));
   const towers = line.towers.map(t => {
     const c = line.centre(t.u), g = line.ground(t.u), h = t.y - 0.9 - g;
@@ -40,7 +50,7 @@ export function buildLiftView(scene, line, world) {
     const at = (y, sy = 1, back = 0) => new THREE.Matrix4().compose(P.set(c.x - c.fx * back, y, c.z - c.fz * back), Q, S.set(1, sy, 1));
     const top = at(t.y);
     return {
-      c, y: t.y, g, hid: false, near: [top, top, top, top, top, at(g + 2.2 + (h - 2.2) / 2, h - 2.2, 0.5), at(g + h * 0.34), at(g + h * 0.67), at(g)],
+      c, y: t.y, g, hid: false, near: [top, top, top, top, top, at(g + 2.2 + (h - 2.2) / 2, h - 2.2, 0.5), at(g + h * 0.34), at(g + h * 0.67), at(g), top],
       always: [at(g + h / 2 - 0.5, h + 1), at(g + 1.2)], far: [top],
     };
   });
@@ -56,8 +66,9 @@ export function buildLiftView(scene, line, world) {
   for (const u of [0, line.length]) {
     const site = new THREE.Group(); root.add(site);
     const c = line.centre(u), dir = u ? -1 : 1, y = line.cableY(u), floor = line.ground(u) - y, spec = line.spec;
-    const parts = [terminal(spec.sign, spec.gauge, spec.roof, spec.house), groundworks(spec.gauge, floor, -dir, spec.house), ...(spec.house ? [station(spec.roof, floor, u > 0)] : [])];
-    for (const p of parts) { p.position.set(c.x, y, c.z); p.rotation.y = Math.atan2(c.fx * dir, c.fz * dir); site.add(p); }
+    const parts = [terminal(spec.sign, spec.gauge, spec.roof, spec.house, spec.hood), groundworks(spec.gauge, floor, -dir, spec.house, spec.hood), ...(spec.house ? [station(spec.roof, floor, u > 0)] : [])];
+    for (const p of parts) { p.position.set(c.x, y, c.z); p.rotation.y = Math.atan2(c.fx * dir, c.fz * dir); }
+    bake(site, parts);
     terminals.push({ group: site, x: c.x, y, z: c.z });
   }
 
@@ -72,7 +83,7 @@ export function buildLiftView(scene, line, world) {
     ropes.push({ mesh, at: rope[Math.min(rope.length - 1, i + 12)] });
   }
 
-  const seats = line.spec.seats, parts = chairParts(seats), person = riderParts(), N = line.count, x0 = -(seats - 1) * 0.265;
+  const seats = line.spec.seats, parts = chairParts(seats, line.spec.chair), seat = std(line.spec.seat, 0.55), person = riderParts(), N = line.count, x0 = -(seats - 1) * 0.265;
   const frames = instanced(parts.frame, steel, N), trims = instanced(parts.trim, rubber, N), cushions = instanced(parts.cushion, seat, N);
   const farFrames = instanced(parts.farFrame, steel, N), farCushions = instanced(parts.farCushion, seat, N);
   const jackets = instanced(person.jacket, std(0xffffff, 0.8), N * seats), bodies = instanced(person.rest, std(0x22252b, 0.7), N * seats);
