@@ -5,6 +5,7 @@ import { setWorld } from './world/current.js';
 import { createScene, SUN } from './scene.js';
 import { createSky } from './world/meadows/sky.js';
 import { createSkier, reset, step } from './ski/physics.js';
+import { SIZE } from './rider/character.js';
 import { createRiderModel } from './rider/model.js';
 import { createPoser } from './rider/pose.js';
 import { createRagdoll } from './rider/ragdoll.js';
@@ -107,6 +108,14 @@ async function start() {
   const meter = createMeter(renderer, $('fps'));
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
+  const head = new THREE.Vector3(), feet = new THREE.Vector3();
+  /** Where the skier's head is in the world, matching the resized figure. */
+  const eyes = () => {
+    const J = poser.joints; if (!J.head) return null;
+    feet.copy(J.foot[0]).add(J.foot[1]).multiplyScalar((1 - SIZE) / 2);
+    model.rider.updateMatrixWorld();
+    return model.rider.localToWorld(head.copy(J.head).multiplyScalar(SIZE).add(feet));
+  };
   const frame = now => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
     let inp = input.read(dt), impact = 0;
@@ -132,7 +141,7 @@ async function start() {
     fx.update(dt, s, impact);
     view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
-    if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded);
+    if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes());
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);

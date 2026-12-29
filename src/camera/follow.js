@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { world } from '../world/current.js';
 
-const PRESETS = [{ dist: 6.5, lift: 0.3 }, { dist: 4, lift: 0.2 }, { dist: 13, lift: 0.42 }];
+const PRESETS = [{ dist: 6.5, lift: 0.3 }, { first: true }, { dist: 4, lift: 0.2 }, { dist: 13, lift: 0.42 }];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 
@@ -23,16 +23,30 @@ export function createFollowCamera(cam, dom) {
     next() { preset = (preset + 1) % PRESETS.length; },
     center() { orbit = 0; tilt = 0; zoom = 1; },
     snap(p, v) { yaw = Math.atan2(v[0], v[2]); orbit = tilt = lift = 0; focus.set(...p); offset.set(-Math.sin(yaw) * 6.5, 2.2, -Math.cos(yaw) * 6.5); cam.position.copy(focus).add(offset); cam.lookAt(focus); },
-    update(dt, target, v, airborne) {
+    /** eye = where the skier's head is; without it (mid-tumble) first person falls back to the chase view. */
+    update(dt, target, v, airborne, eye) {
       const speed = Math.hypot(v[0], v[2]), P = PRESETS[preset];
       if (speed > 2.5) yaw += wrap(Math.atan2(v[0], v[2]) - yaw) * damp(airborne ? 0.6 : Math.min(3.2, speed * 0.35), dt);
       idle = drag ? 0 : idle + dt;
       if (idle > 2.5) { orbit += wrap(-orbit) * damp(1.6, dt); tilt += -tilt * damp(1.6, dt); }
       focus.lerp(target, damp(30, dt)); if (focus.distanceTo(target) > 3) focus.copy(target);
-      const d = P.dist * zoom * (1 + Math.min(0.25, speed * 0.008)), a = yaw + orbit;
+      const first = P.first && eye, near = first ? 0.3 : 0.7;
+      if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
+      if (first) {
+        // looking where you are travelling, tipped down the hill; spins and flips turn the skis under you, not your stomach
+        const a = yaw + orbit, hill = Math.atan2(world.height(focus.x - Math.sin(a) * 5, focus.z - Math.cos(a) * 5) - world.height(focus.x + Math.sin(a) * 5, focus.z + Math.cos(a) * 5), 10);
+        lift += (-Math.max(-0.3, Math.min(0.9, hill)) * 0.85 - lift) * damp(airborne ? 1.5 : 4, dt);
+        const down = Math.max(-1.3, Math.min(0.9, lift - 0.36 - tilt));
+        cam.position.set(eye.x + Math.sin(a) * 0.16, eye.y + 0.08, eye.z + Math.cos(a) * 0.16);
+        look.set(Math.sin(a) * Math.cos(down), Math.sin(down), Math.cos(a) * Math.cos(down)).add(cam.position);
+        cam.lookAt(look);
+        const fov = 74 + Math.min(16, speed * 0.6); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * damp(4, dt); cam.updateProjectionMatrix(); }
+        return;
+      }
+      const d = (P.dist || 6.5) * zoom * (1 + Math.min(0.25, speed * 0.008)), a = yaw + orbit;
       // tip the camera with the hill so the run ahead stays in view
       const bx = -Math.sin(a), bz = -Math.cos(a), slope = Math.atan2(world.height(focus.x + bx * 6, focus.z + bz * 6) - world.height(focus.x, focus.z), 6);
-      const pitch = Math.max(-0.1, Math.min(1.3, P.lift + tilt + Math.max(-0.3, slope) * 0.7));
+      const pitch = Math.max(-0.1, Math.min(1.3, (P.lift ?? 0.3) + tilt + Math.max(-0.3, slope) * 0.7));
       want.set(bx * d * Math.cos(pitch), d * Math.sin(pitch), bz * d * Math.cos(pitch));
       offset.lerp(want, damp(7, dt));
       cam.position.copy(focus).add(offset);
