@@ -55,5 +55,5 @@ const dress = J => { // the poles follow the hands of the resized figure
   const feet = J.foot[0].clone().add(J.foot[1]).multiplyScalar((1 - SIZE) / 2);
   for (const p of poles) { p.position.multiplyScalar(SIZE).add(feet); p.scale.y *= SIZE; }
 };
-return { rider, skis, base, poles, stretch, dress };
+return { rider, skis, base, poles, stretch, dress, ready: skin.ready };
 }

@@ -15,6 +15,7 @@ import { createFollowCamera } from './camera/follow.js';
 import { createInput } from './input.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
+import { warmUp } from './core/warmup.js';
 import { createMeter } from './ui/meter.js';
 import { park } from './world/park/course.js';
 import { buildParkView } from './world/park/view.js';
@@ -60,7 +61,8 @@ async function start() {
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-  const restart = () => { cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
+  const meter = createMeter(renderer, $('fps'));
+  const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn, runs);
@@ -103,9 +105,9 @@ async function start() {
   $('assist').oninput = e => { s.assist = +e.target.value; e.target.blur(); };
   $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : '<a href="./?park">Go to the practice park</a>';
 
-  restart(); $('loading').hidden = true;
+  await model.ready; // the skier has to be in the scene to be warmed up with everything else
+  restart(); warmUp(renderer, scene, camera); $('loading').hidden = true;
   const SUN_AT = SUN.clone().multiplyScalar(90);
-  const meter = createMeter(renderer, $('fps'));
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const head = new THREE.Vector3(), feet = new THREE.Vector3();
@@ -117,6 +119,7 @@ async function start() {
     return model.rider.localToWorld(head.copy(J.head).multiplyScalar(SIZE).add(feet));
   };
   const frame = now => {
+    const began = performance.now();
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
     let inp = input.read(dt), impact = 0;
     if (free.active) { inp = { lean: 0, fore: 0, twist: 0, flipIn: 0, crouch: 0, tuck: 0, gl: 0, gr: 0, grab: 0 }; acc = 0; }
@@ -149,10 +152,11 @@ async function start() {
     sound.update({ s, inp, dt, impact, eye: camera.position, right: right.setFromMatrixColumn(camera.matrixWorld, 0), list: lifts, ride: sitting, body: ragdoll.active });
     liftSpeed.follow(sitting ? ridden : null);
     hud.update(s);
+    const drawing = performance.now();
     renderer.render(scene, camera);
-    meter.frame(now);
+    meter.frame(now, { logic: drawing - began, draw: performance.now() - drawing });
   };
   renderer.setAnimationLoop(frame);
-  window.game = { get skier() { return s; }, lifts, runs, world, dropIn, camera, sound }; // handy from the browser console
+  window.game = { renderer, get skier() { return s; }, lifts, runs, world, dropIn, camera, sound }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });

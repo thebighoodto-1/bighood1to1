@@ -150,20 +150,20 @@ export function createCharacter(rider) {
   const hipsX = V(1, 0, 0), ends = BONES.map(bindEnds), lengths = ends.map(([a, b]) => a.distanceTo(b));
   const bindAcross = bone => bone.across === 'arm' || bone.across === 'wrist' ? V(0, 0, -1) : hipsX;
   const inverses = BONES.map((bone, k) => frame(ends[k][0], ends[k][1], bindAcross(bone), new THREE.Matrix4()).invert());
-  let ready = false;
+  let loaded; const whenLoaded = new Promise(done => { loaded = done; });
   new GLTFLoader().load(`${import.meta.env.BASE_URL}models/skier.glb`, gltf => {
     let geo; gltf.scene.traverse(o => { if (o.isMesh) geo ||= o.geometry; });
     bind(geo); loosen(geo);
     const mesh = new THREE.SkinnedMesh(geo, outfit(uniforms)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     rider.add(mesh); mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
-    ready = true;
-  }, undefined, e => console.error('Could not load the skier model:', e));
+    loaded();
+  }, undefined, e => { console.error('Could not load the skier model:', e); loaded(); });
 
   // loose cloth: each patch is a weight on a soft spring, dragged by the wind and left behind by sudden moves
   const cloth = uniforms.sway.value.map((at, i) => ({ at, v: V(0, 0, 0), anchor: null, was: V(0, 0, 0), k: [95, 60, 190, 190, 120, 120][i], c: [7, 5, 12, 12, 9, 9][i], drag: [0.045, 0.085, 0.025, 0.025, 0.05, 0.05][i] }));
   let last = 0;
   const out = new THREE.Matrix4();
-  return function dress(J) {
+  const dress = J => {
     body.position.copy(J.foot[0]).add(J.foot[1]).multiplyScalar((1 - SIZE) / 2);
     const shoulders = J.sh[1].clone().sub(J.sh[0]).normalize(), hips = J.top[1].clone().sub(J.top[0]).normalize();
     const spine = J.chest.clone().sub(J.hip).normalize(), ahead = spine.clone().cross(shoulders).normalize();
@@ -193,4 +193,6 @@ export function createCharacter(rider) {
       q.v.addScaledVector(jolt, -0.35); q.at.clampLength(0, 0.11);
     });
   };
+  dress.ready = whenLoaded; // settles once the body is in the scene
+  return dress;
 }
