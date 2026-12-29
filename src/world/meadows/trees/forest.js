@@ -1,5 +1,6 @@
 // Where every tree stands. Pure and deterministic: the same square of mountain always grows the same forest.
 import { clamp, smooth } from '../../../core/math.js';
+import { classifyRuns, inPolygon, isDouble } from '../runs.js';
 
 const ORIGIN_ELEV = 1640;
 /** How much snow sits on a tree at this height: none, the trees are plain green. */
@@ -43,11 +44,6 @@ function corridors() {
   return { add, blocked };
 }
 
-function inPolygon(p, x, z) {
-  let inside = false;
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
-  return inside;
-}
 const polygons = list => (list || []).map(p => ({ p, x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), z0: Math.min(...p.map(q => q[1])), z1: Math.max(...p.map(q => q[1])) }));
 const within = (list, x, z) => list.some(a => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPolygon(a.p, x, z));
 
@@ -62,8 +58,8 @@ export function fallLine(world, x, z) {
 }
 
 export function createForest(world, osm) {
-  const clear = corridors(), woods = polygons(osm?.woods), open = polygons(osm?.areas?.map(a => a.line));
-  for (const r of osm?.runs || []) clear.add(r.line, 22);
+  const clear = corridors(), glades = corridors(), woods = polygons(osm?.woods), open = polygons(osm?.areas?.filter(a => !isDouble(a.difficulty)).map(a => a.line));
+  for (const r of classifyRuns(osm)) if (r.level !== 'double') (r.gladed ? glades : clear).add(r.line, r.gladed ? r.half + 4 : 22); // double blacks keep every tree
   for (const l of osm?.lifts || []) {
     clear.add(l.line, 9);
     for (const [a, b] of [[l.line[0], l.line.at(-1)], [l.line.at(-1), l.line[0]]]) { // and room round the stations
@@ -86,6 +82,7 @@ export function createForest(world, osm) {
       const stand = noise(x / 140, z / 140, 3) * 0.65 + noise(x / 37, z / 37, 4) * 0.35; // clumps and glades
       let density = smooth(clamp((stand - 0.3) / 0.3, 0, 1));
       if (woods.length && Math.max(Math.abs(x), Math.abs(z)) < 8000) density = within(woods, x, z) ? Math.max(density, 0.7) : density * 0.2;
+      if (glades.blocked(x, z, 0)) density *= 0.3; // a glade keeps about one tree in three
       if (hash(i, j, 3) > density * line) continue;
       if (Math.hypot(x, z) < 190 || clear.blocked(x, z, (noise(x / 23, z / 23, 5) - 0.5) * 14) || within(open, x, z)) continue;
       const gx = world.height(x + 3, z) - world.height(x - 3, z), gz = world.height(x, z + 3) - world.height(x, z - 3);
@@ -101,7 +98,7 @@ export function createForest(world, osm) {
     let density = smooth(clamp((noise(x / 140, z / 140, 3) * 0.65 + noise(x / 37, z / 37, 4) * 0.35 - 0.3) / 0.3, 0, 1));
     if (woods.length && Math.max(Math.abs(x), Math.abs(z)) < 8000) density = within(woods, x, z) ? Math.max(density, 0.7) : density * 0.2;
     if (!density || Math.hypot(x, z) < 190 || clear.blocked(x, z, 0) || within(open, x, z)) return 0;
-    return density * line;
+    return density * line * (glades.blocked(x, z, 0) ? 0.3 : 1);
   }
   return { trees, cover };
 }

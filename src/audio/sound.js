@@ -113,8 +113,9 @@ export function createSound() {
       const speed = Math.hypot(...s.v), snow = s.grounded && !s.crashed && !ride && !s.rail, t = ctx.currentTime, fast = clamp(speed / 25);
       set(beds.wind.g.gain, 0.04 + fast * fast * 0.75 + (s.grounded ? 0 : fast * 0.2)); set(beds.wind.filter.frequency, 280 + speed * 55);
       set(beds.trees.g.gain, 0.012 + 0.01 * Math.sin(t * 0.23) + 0.008 * Math.sin(t * 0.61), 0.5);
-      set(beds.glide.g.gain, snow ? clamp(speed / 14) * 0.32 * (0.9 + 0.1 * Math.sin(t * 9)) : 0, 0.12); set(beds.glide.filter.frequency, 450 + speed * 22);
-      set(beds.powder.g.gain, snow ? clamp(speed / 12) * 0.75 : 0, 0.15);
+      const packed = s.run?.groomed; // corduroy hisses; powder whumps
+      set(beds.glide.g.gain, snow ? clamp(speed / 14) * (packed ? 0.55 : 0.32) * (0.9 + 0.1 * Math.sin(t * 9)) : 0, 0.12); set(beds.glide.filter.frequency, 450 + speed * 22);
+      set(beds.powder.g.gain, snow ? clamp(speed / 12) * (packed ? 0.18 : 0.75) : 0, 0.15);
       set(beds.carve.g.gain, snow ? clamp((s.skid || 0) * 0.9) * clamp(speed / 6) * 0.5 + clamp(Math.abs(inp.lean)) * fast * 0.2 : 0, 0.1);
       set(beds.rail.g.gain, s.rail && !s.crashed ? 0.5 + clamp(speed / 12) : 0, 0.02); set(beds.ring.g.gain, s.rail && !s.crashed ? 0.07 : 0, 0.03);
       set(beds.flap.g.gain, !ride && speed > 6 ? clamp((speed - 6) / 20) * 0.3 * (0.5 + 0.5 * Math.sin(t * (30 + speed))) : 0, 0.01);

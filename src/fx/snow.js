@@ -63,7 +63,7 @@ export function createSnowFx(scene, rider, { tracks: drawTracks = true } = {}) {
       const mid = at(0); if (prev[i] && prev[i].distanceToSquared(mid) > 0.09) { tPos.set([...prev[i].toArray(), ...mid.toArray()], seg * 6); seg = (seg + 1) % N_T; tGeo.attributes.position.needsUpdate = true; prev[i] = mid; }
       prev[i] ||= mid;
       if (speed < 1.5) return;
-      emit += dt * Math.min(900, s.skid * 260 + Math.max(0, speed - 4) * 14);
+      emit += dt * (s.run?.groomed ? 0.2 : 1) * Math.min(900, s.skid * 260 + Math.max(0, speed - 4) * 14); // packed snow barely throws any
       for (; emit >= 1; emit--) {
         const p = at(-0.2 + Math.random() * 1.05), kick = Math.min(6, s.skid * 1.7), throwOut = out * kick * (0.3 + Math.random() * 0.6);
         puff(p.x + r() * 0.2, p.y, p.z + r() * 0.2, s.v[0] * 0.3 + right.x * throwOut - forward.x * speed * 0.08, 0.5 + Math.random() * (0.6 + kick * 0.8), s.v[2] * 0.3 + right.z * throwOut - forward.z * speed * 0.08);

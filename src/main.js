@@ -23,6 +23,9 @@ import { buildMeadowsView } from './world/meadows/view.js';
 import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
+import { classifyRuns } from './world/meadows/runs.js';
+import { createRunMap } from './world/meadows/runMap.js';
+import { buildRunSigns } from './world/meadows/runSigns.js';
 import { createFreeCamera } from './camera/free.js';
 import { createSound } from './audio/sound.js';
 import { LIFTS } from './world/meadows/lift/lifts.js';
@@ -43,6 +46,7 @@ async function start() {
   const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
   const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
   if (!inPark) gradeLifts(world, lines); // shape the ground first: the builder takes its own copy
+  const runs = classifyRuns(osm), runMap = inPark ? null : createRunMap(world, runs);
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null;
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
@@ -58,7 +62,8 @@ async function start() {
   const restart = () => { cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
   const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
-  const map = inPark ? null : createMap(world, dropIn);
+  const map = inPark ? null : createMap(world, dropIn, runs);
+  if (!inPark) buildRunSigns(scene, world, runs);
   // after a fall, R stands you up where you ended up (stepping clear of whatever tree or tower you hit)
   const getUp = () => {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p), help = s.assist;
@@ -123,6 +128,7 @@ async function start() {
     if (sitting) { ragdoll.clear(); poser.sit(s); }
     else if (!s.crashed) { ragdoll.clear(); poser.pose(s, inp, dt); }
     else { if (!ragdoll.active) { poser.pose(s, inp, dt); ragdoll.start(s); } ragdoll.update(dt); }
+    s.run = runMap?.at(s.p[0], s.p[2]) ?? null; // before the snow reacts, so groomed runs never get a powder pit
     fx.update(dt, s, impact);
     view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
@@ -138,6 +144,6 @@ async function start() {
     meter.frame(now);
   };
   renderer.setAnimationLoop(frame);
-  window.game = { get skier() { return s; }, lifts, world, dropIn, camera, sound }; // handy from the browser console
+  window.game = { get skier() { return s; }, lifts, runs, world, dropIn, camera, sound }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });

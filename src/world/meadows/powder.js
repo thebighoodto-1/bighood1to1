@@ -67,9 +67,10 @@ export function createPowder(scene, world, material, state) {
   function update(s, rider, impact, body) {
     const at = body || rider.position;
     if (Math.abs(at.x - cx) > RECENTRE || Math.abs(at.z - cz) > RECENTRE || !win) { scroll(at.x, at.z); recentre(at.x, at.z); map.needsUpdate = true; }
-    if (s.crashed) { press(at.x, at.z, 0.45, 0.4); last = [null, null]; map.needsUpdate = true; return; }
+    if (s.crashed) { press(at.x, at.z, 0.45, s.run?.groomed ? 0.07 : 0.4); last = [null, null]; map.needsUpdate = true; return; }
     if (!s.grounded || s.rail) { last = [null, null]; return; }
-    const depth = Math.min(0.45, 0.34 + s.skid * 0.05);
+    const packed = s.run?.groomed; // corduroy only takes a shallow line
+    const depth = packed ? Math.min(0.05, 0.02 + s.skid * 0.015) : Math.min(0.45, 0.34 + s.skid * 0.05);
     [-1, 1].forEach((side, n) => {
       const ends = [-0.98, 0.98].map(z => { p.set(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); return [p.x, p.z]; });
       const prev = last[n] || ends; last[n] = ends;
@@ -78,11 +79,11 @@ export function createPowder(scene, world, material, state) {
       const sweeps = Math.max(1, Math.ceil(moved / 0.07));
       for (let i = 1; i <= sweeps; i++) {
         const t = i / sweeps, mix = (e, axis) => prev[e][axis] + (ends[e][axis] - prev[e][axis]) * t;
-        for (let j = 0; j <= 14; j++) { const u = j / 14; press(mix(0, 0) * (1 - u) + mix(1, 0) * u, mix(0, 1) * (1 - u) + mix(1, 1) * u, 0.22, depth); }
+        for (let j = 0; j <= 14; j++) { const u = j / 14; press(mix(0, 0) * (1 - u) + mix(1, 0) * u, mix(0, 1) * (1 - u) + mix(1, 1) * u, packed ? 0.11 : 0.22, depth); }
       }
       map.needsUpdate = true;
     });
-    if (impact > 2) { for (let k = 0; k < 40; k++) press(at.x + (Math.random() - 0.5) * 0.8, at.z + (Math.random() - 0.5) * 1.4, 0.13, Math.min(0.48, 0.3 + impact * 0.03)); map.needsUpdate = true; }
+    if (impact > 2) { for (let k = 0; k < 40; k++) press(at.x + (Math.random() - 0.5) * 0.8, at.z + (Math.random() - 0.5) * 1.4, 0.13, packed ? 0.04 : Math.min(0.48, 0.3 + impact * 0.03)); map.needsUpdate = true; }
   }
   return { update, reset() { last = [null, null]; win = null; } };
 }
