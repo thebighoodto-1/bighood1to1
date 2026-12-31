@@ -8,7 +8,7 @@
   canvas{width:100%;max-width:760px;border:1px solid #445;background:#f1f5f9;margin-top:8px} .ok{color:#6fd48a}.bad{color:#ff7b7b}.dim{color:#8a96a3}
 </style></head><body>
 <h2>Download lifts, runs and forest: Mt. Hood Meadows</h2>
-<p class="dim">Open in a normal browser tab. Downloads lift lines, towers, stations, ski runs and woodland from OpenStreetMap (an 16 km square around the lodge), shows them on a map, and saves <b>meadows-osm.json</b>. Put that file in the repo's <b>public/data</b> folder. Data &copy; OpenStreetMap contributors (ODbL).</p>
+<p class="dim">Open in a normal browser tab. Downloads lift lines, towers, stations, ski runs and woodland from OpenStreetMap (a 16 km square around the lodge, and woodland out to 32 km), shows them on a map, and saves <b>meadows-osm.json</b>. Put that file in the repo's <b>public/data</b> folder. Data &copy; OpenStreetMap contributors (ODbL).</p>
 <button id="go">Download from OpenStreetMap</button><button id="save" disabled>Save meadows-osm.json</button>
 <pre id="log">Click Download.</pre>
 <canvas id="cv" width="760" height="760"></canvas>
@@ -34,12 +34,10 @@ function project(line, px, pz) {
   return best;
 }
 
-/** Outer rings of woodland ways and multipolygons, joining relation pieces end to end. */
+/** Woodland ways and multipolygons as closed rings, relation pieces joined end to end. Inner rings are clearings. */
 function woodland(osm, toWorld) {
-  const woods = [], same = (a, b) => a.lat === b.lat && a.lon === b.lon;
-  for (const e of osm.elements || []) {
-    const t = e.tags || {}; if (t.natural !== 'wood' && t.landuse !== 'forest') continue;
-    const parts = e.type === 'way' ? [e.geometry] : (e.members || []).filter(m => m.role !== 'inner' && m.geometry).map(m => m.geometry);
+  const woods = [], holes = [], same = (a, b) => a.lat === b.lat && a.lon === b.lon;
+  const join = (parts, into) => {
     while (parts.length) {
       let ring = parts.shift().slice(), grew = true;
       while (grew && !same(ring[0], ring[ring.length - 1])) {
@@ -50,10 +48,16 @@ function woodland(osm, toWorld) {
           parts.splice(i, 1); grew = true; break;
         }
       }
-      if (ring.length > 3) woods.push(ring.map(q => toWorld(q.lat, q.lon).map(r1)));
+      if (ring.length > 3) into.push(ring.map(q => toWorld(q.lat, q.lon).map(r1)));
     }
+  };
+  for (const e of osm.elements || []) {
+    const t = e.tags || {}; if (t.natural !== 'wood' && t.landuse !== 'forest') continue;
+    const members = (e.members || []).filter(m => m.geometry);
+    if (e.type === 'way') join([e.geometry], woods);
+    else { join(members.filter(m => m.role !== 'inner').map(m => m.geometry), woods); join(members.filter(m => m.role === 'inner').map(m => m.geometry), holes); }
   }
-  return woods;
+  return { woods, holes };
 }
 
 function processOsm(osm, toWorld) { // toWorld(lat, lon) -> [x, z]
@@ -97,14 +101,15 @@ function processOsm(osm, toWorld) { // toWorld(lat, lon) -> [x, z]
   }
   const stats = { lifts: lifts.length, pylonsAssigned: lifts.reduce((n, L) => n + L.pylons.length, 0), pylonsTotal: seen.length, stations: stations.length, runs: runs.length, areas: areas.length,
     liftTypes: lifts.reduce((m, L) => (m[L.type] = (m[L.type] || 0) + 1, m), {}), difficulty: runs.reduce((m, r) => (m[r.difficulty || 'unknown'] = (m[r.difficulty || 'unknown'] || 0) + 1, m), {}) };
-  return { version: 1, source: 'OpenStreetMap contributors (ODbL)', lifts, runs, areas, woods: woodland(osm, toWorld), stats };
+  return { version: 1, source: 'OpenStreetMap contributors (ODbL)', lifts, runs, areas, ...woodland(osm, toWorld), stats };
 }
 
 const $ = id => document.getElementById(id);
 const log = (m, c = '') => $('log').insertAdjacentHTML('beforeend', `<span class="${c}">${String(m).replace(/</g, '&lt;')}</span>\n`);
 const HALF = 8000, DLAT = HALF / 111195, DLON = HALF / (111195 * COS_LAT);
 const bb = `${ORIGIN.lat - DLAT},${ORIGIN.lon - DLON},${ORIGIN.lat + DLAT},${ORIGIN.lon + DLON}`;
-const QUERY = `[out:json][timeout:90];(way["aerialway"](${bb});node["aerialway"](${bb});way["piste:type"](${bb});relation["piste:type"](${bb});way["natural"="wood"](${bb});relation["natural"="wood"](${bb});way["landuse"="forest"](${bb});relation["landuse"="forest"](${bb}););out geom;`;
+const wide = `${ORIGIN.lat - 2 * DLAT},${ORIGIN.lon - 2 * DLON},${ORIGIN.lat + 2 * DLAT},${ORIGIN.lon + 2 * DLON}`; // woodland out to the edge of the terrain
+const QUERY = `[out:json][timeout:90];(way["aerialway"](${bb});node["aerialway"](${bb});way["piste:type"](${bb});relation["piste:type"](${bb});way["natural"="wood"](${wide});relation["natural"="wood"](${wide});way["landuse"="forest"](${wide});relation["landuse"="forest"](${wide}););out geom;`;
 let result = null;
 
 function draw(d) {

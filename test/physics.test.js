@@ -38,11 +38,26 @@ test('forest stays green, stops at treeline, leaves runs clear', async () => {
   assert.equal(snowLoad(1900), 0);
   assert.ok(treeline(1700, 0) === 1 && treeline(2250, 0) === 0);
   const flat = { height: () => -30, downhill: () => [0, 1], spawns: [{ x: 3000, z: 3000 }] };
-  const forest = createForest(flat, null), a = forest.trees(2944, 3072, 128, 6, 1);
+  const square = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]];
+  const forest = createForest(flat, { woods: [square(2000, 2000, 4000, 4000)] }), a = forest.trees(2944, 3072, 128, 6, 1);
   assert.ok(a.length > 20);
   assert.deepEqual(a, forest.trees(2944, 3072, 128, 6, 1));
   assert.ok(fallLine(flat, 3000, 3000).length > 1);
   assert.ok(a.every(t => Math.abs(t.x - 3000) > 20), 'trees on the run');
+});
+
+test('trees grow only where OpenStreetMap has woodland', async () => {
+  const { createForest } = await import('../src/world/meadows/trees/forest.js');
+  const flat = { height: () => -30, downhill: () => [0, 1], spawns: [] };
+  assert.equal(createForest(flat, null).trees(2944, 3072, 512, 1).length, 0, 'trees with no map');
+  const square = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]];
+  const forest = createForest(flat, { woods: [square(3000, 3000, 3300, 3300), square(20000, 20000, 20200, 20200)], holes: [square(3100, 3100, 3200, 3200)] });
+  const inside = (t, x0, z0, x1, z1) => t.x >= x0 && t.x <= x1 && t.z >= z0 && t.z <= z1;
+  const near = forest.trees(2560, 2560, 1024, 1), far = forest.trees(19968, 19968, 512, 1);
+  assert.ok(near.length > 300 && far.length > 100, `${near.length} and ${far.length} trees`);
+  assert.ok(near.every(t => inside(t, 3000, 3000, 3300, 3300) && !inside(t, 3100, 3100, 3200, 3200)), 'tree outside the woodland');
+  assert.ok(far.every(t => inside(t, 20000, 20000, 20200, 20200)), 'tree outside the far woodland');
+  assert.ok(forest.cover(3050, 3050, -30) > 0 && forest.cover(3150, 3150, -30) === 0 && forest.cover(2900, 2900, -30) === 0);
 });
 
 test('a pop gets real air on the mountain, turning or not', () => {
