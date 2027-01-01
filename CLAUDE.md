@@ -19,6 +19,17 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. Ask how it runs on their machine.
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
 
+## Progress log
+
+**Standing rule from the owner (2026-12-31): keep this log up to date.** In the same push as any change, add an entry at the top: what was done, what was checked, what is left or unconfirmed. Also record the owner's feedback when they play. Correct section 1 and any other part of this file the change makes untrue. Keep entries short; when there are more than about 15, fold the oldest into section 13.
+
+**In progress:** nothing. **Next up:** hear how v64 runs on the owner's machine, then pick from section 14.
+
+- **2026-12-31, v64, performance.** Owner on v63: 23-30 fps, sometimes dropping to about 10 in bursts; asked for optimizing with little to no visual difference, especially far out. Measured first: game code about 6 ms a frame with no long frames, so the graphics card is the limit. Added ridge culling, nearest-first drawing, solid far trees, trimming of vanished trees, and skips in the snow shader. Drawing time down 41-51% in software rendering; far view matches, mid-range woods slightly fuller. *Unconfirmed:* real frame rate, and whether anything pops in when coming over a ridge (only still views were checked).
+- **2026-12-31, v63, trees.** New conifer model (feathery boughs, natural green, thin tops), 3D trees to the edge of the terrain, billboards removed, denser distant forest. Owner saw it and said it looks good. They had also re-baked the map data, which brought in the clearings.
+- **2026-12-31, docs.** Wrote this file.
+- **2026-12-31, v62.** Trees only in OpenStreetMap woodland; the bake page keeps clearings and covers the whole terrain.
+
 ## 2. Working with the owner
 
 - Messages are short and casual. "quick" or "QUICK" means the smallest change that does the job, delivered fast.
@@ -42,7 +53,7 @@ npm run preview    # serves dist/, so build first or you will test stale code
 
 `.github/workflows/deploy.yml` runs `npm install` and `npm run build` on every push to `main`, then publishes `dist/` to GitHub Pages (about a minute). Check with `gh run list --limit 1`. `gh` GraphQL commands such as `gh repo view` were blocked in the original environment; `gh api` (REST) worked.
 
-**Release habit:** bump the version string at the start of the HUD line in `src/ui/hud.js` (`v62`), and start the commit subject with it (`v63: ...`). The owner uses the on-screen number to know which build they are playing.
+**Release habit:** bump the version string at the start of the HUD line in `src/ui/hud.js` (for example `v64`), and start the commit subject with it (`v64: ...`). The owner uses the on-screen number to know which build they are playing.
 
 **Testing in a headless container:** there is no GPU. Playwright with Chromium flags `--use-gl=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` against `vite preview` renders about 1 frame per second. Good for screenshots, errors, draw calls and triangle counts (`window.game.renderer.info`); useless for judging frame rate or lag spikes. Loading takes a long time, so wait for `window.game` with a generous timeout. To aim the camera for a screenshot, press `F` (free camera) and wrap `renderer.render` to set the camera pose. The helper scripts used so far were not committed.
 
@@ -73,7 +84,7 @@ public/data/               terrain packs, terrain-manifest.json, meadows-osm.jso
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics.test.js, camera.test.js, meter.test.js
+test/                      physics.test.js, camera.test.js, meter.test.js, trees.test.js, occlusion.test.js
 ```
 
 **Start-up order (order matters):** load terrain packs → scene → OSM → build lift lines → `gradeLifts` (level station pads, edits the height grids) → `line.settle()` → classify runs, run map → builder worker (**takes a copy of the grids**, so all grading must be done first) → forest, terrain view, sky, forest view, lift views → rider → `await model.ready` → `restart()` → `warmUp()` → loop.
@@ -318,10 +329,11 @@ In rough priority. Confirm with the owner before starting a large one.
 ## 15. Before you push
 
 1. `git pull --rebase origin main`.
-2. `npm test` and `npm run build`.
-3. For anything visible, look at it in the built game.
-4. Bump the HUD version for a game change.
-5. Push, then check the deploy.
-6. Tell the owner what changed and what was not verified.
+2. Add a progress log entry (top of this file).
+3. `npm test` and `npm run build`.
+4. For anything visible, look at it in the built game.
+5. Bump the HUD version for a game change.
+6. Push, then check the deploy.
+7. Tell the owner what changed and what was not verified.
 
 **Credits to keep:** Jibbers by Off-Balance Interactive (inspiration, independent project); terrain from Oregon DOGAMI and USGS 3DEP; map data © OpenStreetMap contributors (ODbL); skier model made with Meshy (CC BY 4.0).
