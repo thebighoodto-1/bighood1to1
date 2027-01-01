@@ -4,7 +4,7 @@
 import { look } from '../kit/build.js';
 import { HALLS } from './sites.js';
 
-const TAUPE = look('batten', 0x9a9082), IVORY = look('paint', 0xcfcbbd, { light: 0.75 }), LINING = look('batten', 0xc4c0b2, { light: 0.6 }), CHAR = look('batten', 0x3d444c), BATTEN = look('paint', 0x8c9499), TIN = look('rib', 0xc3c9cc, { snow: 0.2 }), ROOF = look('seam', 0xd9dad6, { snow: 0.75 }), CONCRETE = look('concrete', 0xf2f0e6, { snow: 0.5 }), TRIM = look('paint', 0x857c6f), PANE = look('glass', 0x55636b), RAIL = look('paint', 0x8494a0, { light: 0.7 }), DARK = look('paint', 0x2a2d30), BLUE = look('paint', 0x3f6f86), STEEL = look('galv', 0xaeb5b8);
+const TAUPE = look('batten', 0xa3947d), IVORY = look('paint', 0xcfcbbd, { light: 0.75 }), LINING = look('batten', 0xc4c0b2, { light: 0.6 }), CHAR = look('batten', 0x3d444c), BATTEN = look('paint', 0x8c9499), TIN = look('rib', 0xc3c9cc, { snow: 0.2 }), ROOF = look('seam', 0xd9dad6, { snow: 0.75 }), CONCRETE = look('concrete', 0xf2f0e6, { snow: 0.5 }), TRIM = look('paint', 0x857c6f), PANE = look('glass', 0x55636b), RAIL = look('paint', 0x8494a0, { light: 0.7 }), DARK = look('paint', 0x2a2d30), BLUE = look('paint', 0x3f6f86), STEEL = look('galv', 0xaeb5b8);
 
 /** An end wall: outline of roof line `top` (left to right), two bays for the chairs with slots above them for the grips. */
 function front(k, H, lk, lining, z, top, lod) {

@@ -14,11 +14,11 @@ const STEEL = look('galv', 0xc2c8cb, { snow: 0.3 }), FRAME = look('paint', 0x858
   CONCRETE = look('concrete', 0xffffff, { snow: 0.7 }), GRATE = look('grate', 0xc4cacd), SNOW = look('snow'), GLASS = look('glass', 0x2c3033), BOLT = look('galv', 0x8f9598), UNDER = look('seam', 0xb9c0c3, { light: 0.55 });
 const END = 15.3, KNEE = 17; // where the hood stops; where the rope leaves the level
 
-const SILVER = look('paint', 0xa6adb0), SAGE = look('paint', 0x87938f, { snow: 0.3 });
+const SILVER = look('paint', 0x979ea2), SAGE = look('paint', 0x87938f, { snow: 0.3 });
 const STYLES = {
   challenger: { R: 4.4, skirt: look('rib', 0xd6d8d6), lip: look('paint', 0x7f8a91, { light: 0.85 }), glaze: look('glass', 0x1b1918), rib: look('paint', 0x3a3a3a, { snow: 0.25 }), crown: look('rib', 0x3a3c3e, { snow: 0.7 }), panels: 10, dome: true, top: 4.3, tint: 0x828d93 },
   lpa6: { R: 5.3, skirt: SILVER, lip: SILVER, glaze: look('glass', 0x5d4a40), rib: look('paint', 0x6b625c, { snow: 0.3 }), rim: SAGE, panels: 18, curved: true, top: 4.15, wood: true, tint: 0x808b8a },
-  lpa: { R: 4.85, skirt: look('paint', 0xabb3b8), lip: look('paint', 0xabb3b8), glaze: look('glass', 0x1d2227), rib: look('paint', 0x9ca5a9, { snow: 0.3 }), rim: SAGE, panels: 15, curved: true, top: 4.2, tint: 0x7c8386 },
+  lpa: { R: 4.85, skirt: look('paint', 0x9ba3a8), lip: look('paint', 0x9ba3a8), glaze: look('glass', 0x1d2227), rib: look('paint', 0x9ca5a9, { snow: 0.3 }), rim: SAGE, panels: 15, curved: true, top: 4.2, tint: 0x7c8386 },
   omega: { R: 4.75, skirt: look('rib', 0xd2d5d5), lip: look('paint', 0xa9b0b3, { light: 0.85 }), glaze: look('glass', 0x2b2725), rib: look('paint', 0x595e60, { snow: 0.3 }), rim: look('paint', 0xc9cdcd, { snow: 0.3 }), cap: look('paint', 0x8c755a, { snow: 0.4 }), panels: 16, narrow: 0.94, top: 3.75, tint: 0x87929a },
   box: { R: 4.3, top: 2.3, skirt: look('rib', 0x85939e), lip: look('paint', 0x77838c, { light: 0.8 }), tint: 0x8b959b },
 };
@@ -157,7 +157,7 @@ export function hut(k, h, floor, lod) {
     else if (h.kind === 'timber') { k.box(TRIM, w + 0.5, 0.16, d + 0.5, 0, tall + 0.08, 0, 0.02); k.add(SNOW, pillow(w + 0.7, 0.62, d + 0.7, lod).translate(0, tall + 0.16, 0)); }
     else { k.plate(look('seam', h.kind === 'white' ? 0xd5d9d9 : 0x9fabaf), [[-d / 2 - 0.16, tall - 0.06], [d / 2 + 0.16, tall - 0.06], [d / 2 + 0.22, tall + 0.62], [-d / 2 - 0.22, tall + 0.34]], w + 0.3, 0, 0, 0); k.add(SNOW, pillow(w + 0.2, 0.3, d + 0.2, lod).rotateX(-0.07).translate(0, tall + 0.44, 0)); }
     if (h.gantry) { for (const q of [-1.3, 1.3]) k.box(FRAME, 0.16, 6.2, 0.22, 0, 3, q * d / 2 * 0.9 + 0.2); k.box(FRAME, 0.2, 0.28, d * 1.2 + 0.4, 0, 6.1, 0.2); }
-    for (let i = 0; i < 2; i++) k.box(GRATE, 1, 0.03, 0.9, -face * (w / 2 + 0.55 + i * 0.4), -0.05 - i * 0.2, d * 0.2);
+k.box(look('wood', 0xb59a74, { snow: 0.3 }), 1, 0.9, 1, -face * (w / 2 + 0.5), -0.5, d * 0.2); k.box(look('wood', 0xb59a74, { snow: 0.3 }), 0.35, 0.9, 1, -face * (w / 2 + 1.17), -0.68, d * 0.2);
   });
 }
 /** A rounded heap of snow sitting on something w by d. */
