@@ -1,4 +1,5 @@
 import { clamp, smooth } from '../../../core/math.js';
+import { stationHit } from './sites.js';
 // A detachable chairlift as numbers: where the cable runs, where the towers stand, and where every chair is at any moment.
 // Fast on the line, 1 m/s through the terminals.
 export const STATION_SPEED = 1, HANG = 3.9;
@@ -112,7 +113,8 @@ export function createLine(world, lift, spec) {
     }
     list();
   };
-  /** Did you ski into a tower? */
-  const hit = p => poles.some(t => (p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < 0.8 && p[1] < t.top);
+  /** Did you ski into a tower, or something at a station? (Worked out on first use, once the station pads are level.) */
+  let stations = null;
+  const hit = p => (stations ||= stationHit({ spec, length, centre, ground, load: LOAD, unload: length - LOAD }))(p) || poles.some(t => (p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < 0.8 && p[1] < t.top);
   return { hit, settle, spec, name: lift.name, length, total, count, gap, period, supports: sup, towers, centre, ground, cableY, place, chair, load: LOAD, unload: length - LOAD };
 }

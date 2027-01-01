@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { std, V, UP } from '../../../rider/materials.js';
 import { HANG } from './line.js';
-import { steel, dark, rubber, pad, concrete, lamp, merged, numberAtlas } from './parts.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { signMaterial } from '../kit/signs.js';
+import { steel, rubber } from './parts.js';
 import { chairParts, riderParts } from './chair.js';
-import { towerParts } from './tower.js';
-import { terminal, groundworks, station } from './terminal.js';
+import { buildTowers } from './towers.js';
+import { terminal, farTerminal } from './terminal.js';
 
 // What is worth drawing: close enough, on screen, and not hidden behind a ridge. DETAIL and NEAR swap in simple shapes.
-const CHAIRS = 900, DETAIL = 130, RIDERS = 220, TOWERS = 1600, NEAR = 230, TERMINALS = 2000, ROPE = 1100;
+const CHAIRS = 900, DETAIL = 130, RIDERS = 220, TERMINALS = 2000;
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 function hidden(world, eye, x, y, z) {
   for (let i = 1; i < 14; i++) { const t = i / 14; if (world.height(eye.x + (x - eye.x) * t, eye.z + (z - eye.z) * t) > eye.y + (y - eye.y) * t + 3) return true; }
@@ -23,14 +25,19 @@ function seen(eye, x, y, z, radius, far) {
   return frustum.intersectsSphere(ball) ? d : -1;
 }
 
-/** A terminal is dozens of pieces that never move: join the ones that share a material, so it costs a handful of draws. */
-function bake(site, parts) {
-  const by = new Map();
-  for (const p of parts) {
-    p.updateMatrixWorld(true);
-    for (const m of p.children) by.set(m.material, [...(by.get(m.material) || []), m.geometry.clone().applyMatrix4(m.matrixWorld)]);
-  }
-  for (const [material, list] of by) { const mesh = new THREE.Mesh(merged(list), material); mesh.castShadow = mesh.receiveShadow = true; site.add(mesh); }
+// A station comes in three levels; each is one mesh, drawn up to this far away.
+const LEVELS = [75, 280, TERMINALS];
+function buildStations(root, line, world) {
+  const words = signMaterial(), L = line.length;
+  return [0, L].map(u => {
+    const c = line.centre(u), dir = u ? -1 : 1, y = line.cableY(u), site = new THREE.Group(), fx = c.fx * dir, fz = c.fz * dir; root.add(site);
+    site.position.set(c.x, y, c.z); site.rotation.y = Math.atan2(fx, fz);
+    const ground = (x, z) => world.height(c.x + fz * x + fx * z, c.z - fx * x + fz * z) - y, end = k => line.cableY(u ? L - k : k);
+    const o = { top: u > 0, floor: line.ground(u ? line.unload : line.load) - y, slope: (end(23) - end(17.5)) / 5.5, ground };
+    const near = terminal(line.spec, o), levels = [near.body, terminal(line.spec, { ...o, lod: 1 }).body, farTerminal(line.spec, o)].map(b => { const m = b.mesh(); m.visible = false; site.add(m); return m; });
+    const signs = new THREE.Mesh(mergeGeometries(near.signs), words); signs.receiveShadow = true; site.add(signs); levels[2].castShadow = false;
+    return { x: c.x, y, z: c.z, site, levels, signs };
+  });
 }
 
 export function buildLiftView(scene, line, world) {
@@ -38,60 +45,9 @@ export function buildLiftView(scene, line, world) {
   const shadowed = m => { m.castShadow = true; m.frustumCulled = false; root.add(m); return m; };
   const instanced = (geo, m, n) => shadowed(new THREE.InstancedMesh(geo, m, n));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), S = V(1, 1, 1), ONE = V(1, 1, 1);
-  const yawTo = (fx, fz) => Q.setFromAxisAngle(UP, Math.atan2(fx, fz));
 
-  const n = line.towers.length, part = towerParts(line.spec.gauge);
-  const train = e => [[e.head, steel], [e.wheels, steel], [e.liners, rubber], [e.walk, dark], [e.stubs, dark]];
-  const fine = [[part.head, steel], ...train(part.ends[0]), ...train(part.ends[1]), [part.ladder, steel], [part.flange, dark], [part.flange, dark], [part.footing, concrete]];
-  const all = [[part.pole, steel], [part.padding, pad]], rough = [[part.farHead, steel]];
-  const [fineMeshes, allMeshes, roughMeshes] = [fine, all, rough].map(list => list.map(([geo, m]) => instanced(geo, m, n)));
-  const TRAIN = 1.45; // how far the sheaves reach either side of a tower
-  const towers = line.towers.map(t => {
-    const c = line.centre(t.u), g = line.ground(t.u), h = t.y - 0.9 - g;
-    yawTo(c.fx, c.fz);
-    const at = (y, sy = 1, back = 0) => new THREE.Matrix4().compose(P.set(c.x - c.fx * back, y, c.z - c.fz * back), Q, S.set(1, sy, 1));
-    const top = at(t.y);
-    // shear the wheels and beams to the rope's slope coming in and going out
-    const behind = (t.y - line.cableY(t.u - TRAIN)) / TRAIN, ahead = (line.cableY(t.u + TRAIN) - t.y) / TRAIN;
-    const tilt = k => top.clone().multiply(new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, k, 0, 0, 0, 1, 0, 0, 0, 0, 1));
-    const aft = tilt(behind), fore = tilt(ahead);
-    return {
-      c, y: t.y, g, hid: false, near: [top, aft, aft, aft, aft, aft, fore, fore, fore, fore, fore, at(g + 2.2 + (h - 2.2) / 2, h - 2.2, 0.5), at(g + h * 0.34), at(g + h * 0.67), at(g)],
-      always: [at(g + h / 2 - 0.5, h + 1), at(g + 1.2)], far: [tilt((behind + ahead) / 2)],
-    };
-  });
-  // number plates, all in one mesh
-  const plates = towers.map((t, i) => {
-    const geo = new THREE.PlaneGeometry(0.5, 0.6), uv = geo.attributes.uv, k = i % 40;
-    for (let j = 0; j < uv.count; j++) uv.setXY(j, (k % 8 + uv.getX(j)) / 8, 1 - (Math.floor(k / 8) + 1 - uv.getY(j)) / 5);
-    return geo.rotateY(Math.PI).translate(0, 3.2, -0.69).rotateY(Math.atan2(t.c.fx, t.c.fz)).translate(t.c.x, t.g, t.c.z);
-  });
-  root.add(new THREE.Mesh(merged(plates), new THREE.MeshStandardMaterial({ map: numberAtlas(), roughness: 0.6 })));
-
-  const terminals = [];
-  for (const u of [0, line.length]) {
-    const site = new THREE.Group(); root.add(site);
-    const c = line.centre(u), dir = u ? -1 : 1, y = line.cableY(u), floor = line.ground(u) - y, spec = line.spec;
-    const parts = [terminal(spec.sign, spec.gauge, spec.roof, spec.house, spec.hood), groundworks(spec.gauge, floor, -dir, spec.house, spec.hood), ...(spec.house ? [station(spec.roof, floor, u > 0)] : [])];
-    for (const p of parts) { p.position.set(c.x, y, c.z); p.rotation.y = Math.atan2(c.fx * dir, c.fz * dir); }
-    bake(site, parts);
-    terminals.push({ group: site, x: c.x, y, z: c.z });
-  }
-
-  // the haul rope, all the way round
-  const half = Math.PI * line.spec.gauge, stops = [];
-  for (let d = 0; d < line.total; d += d % 1 === 0 && (line.place(d).u < 6 || line.place(d).u > line.length - 6) ? 1 : 3) stops.push(d);
-  const exact = line.towers.flatMap(t => [-TRAIN, 0, TRAIN].flatMap(o => [t.u + o, 2 * line.length + half - (t.u + o)])); // up side, down side
-  const rope = [...stops.filter(d => exact.every(e => Math.abs(d - e) > 0.4)), ...exact].sort((a, b) => a - b).map(d => { const p = line.place(d); return V(p.x, p.y, p.z); });
-  const ropes = [];
-  for (let i = 0; i < rope.length; i += 24) {
-    // ring the tube on the rope's own points (an evenly spaced curve would cut the corners over the towers)
-    const end = Math.min(rope.length, i + 24), pts = Array.from({ length: end - i + 1 }, (_, j) => rope[(i + j) % rope.length]), path = new THREE.Curve();
-    path.getPoint = (t, out = new THREE.Vector3()) => { const f = t * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(f)); return out.lerpVectors(pts[k], pts[k + 1], f - k); };
-    path.getPointAt = path.getPoint; path.getTangentAt = path.getTangent;
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, end - i, 0.04, 4), dark); root.add(mesh);
-    ropes.push({ mesh, at: rope[Math.min(rope.length - 1, i + 12)] });
-  }
+  const towers = buildTowers(root, line);
+  const stations = buildStations(root, line, world);
 
   const seats = line.spec.seats, parts = chairParts(seats, line.spec.chair), seat = std(line.spec.seat, 0.55), person = riderParts(), N = line.count, x0 = -(seats - 1) * 0.265;
   const frames = instanced(parts.frame, steel, N), trims = instanced(parts.trim, rubber, N), cushions = instanced(parts.cushion, seat, N);
@@ -131,19 +87,12 @@ export function buildLiftView(scene, line, world) {
       for (const [m, n] of [[frames, near], [trims, near], [cushions, near], [farFrames, far], [farCushions, far], [jackets, people], [bodies, people]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
       jackets.instanceColor.needsUpdate = true;
 
-      let posts = 0, close = 0, distant = 0;
-      const place = (meshes, matrices, i) => meshes.forEach((mesh, j) => mesh.setMatrixAt(i, matrices[j]));
-      towers.forEach((t, i) => {
-        const d = seen(eye, t.c.x, t.y - 6, t.c.z, 9, TOWERS);
-        if (d < 0) return;
-        if ((frame + i) % 12 === 0) t.hid = d > 120 && hidden(world, eye, t.c.x, t.y, t.c.z);
-        if (t.hid && d > 120) return;
-        place(allMeshes, t.always, posts++);
-        if (d < NEAR) place(fineMeshes, t.near, close++); else place(roughMeshes, t.far, distant++);
+      towers.update(eye, seen, frame, world, hidden);
+      stations.forEach((t, i) => {
+        const d = seen(eye, t.x, t.y, t.z, 34, TERMINALS); if ((frame + i * 6) % 12 === 0) t.hid = d > 120 && hidden(world, eye, t.x, t.y + 4, t.z);
+        const k = d < 0 || (t.hid && d > 120) ? -1 : LEVELS.findIndex(far => d < far); t.site.visible = k >= 0; t.signs.visible = k < 2;
+        for (let n = 0; n < 3; n++) t.levels[n].visible = n === k;
       });
-      for (const [meshes, count] of [[allMeshes, posts], [fineMeshes, close], [roughMeshes, distant]]) for (const m of meshes) { m.count = count; m.visible = count > 0; m.instanceMatrix.needsUpdate = true; }
-      for (const t of terminals) t.group.visible = seen(eye, t.x, t.y, t.z, 25, TERMINALS) >= 0;
-      for (const r of ropes) r.mesh.visible = r.at.distanceTo(eye) < ROPE;
     },
   };
 }
