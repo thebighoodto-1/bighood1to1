@@ -42,7 +42,7 @@ export function builtMaterial(fat = false) {
       float patchy = texture(kitA, vec3(vAt.xz * 0.37 + vAt.y * 0.21, ${layerIndex.rock}.0)).g;
       float snowy = vWear.g * smoothstep(0.52, 0.7, vUp + (patchy - 0.5) * 0.7 + (vWear.g - 1.0) * 0.35);
       vec3 made = kA.rgb * kA.rgb * pow(vTint, vec3(2.2)) / 0.81; // the layers are painted around 0.9
-      diffuseColor.rgb = mix(made, vec3(0.86, 0.9, 0.95), snowy); kitLight = vWear.r;`)
+      diffuseColor.rgb = mix(made, vec3(0.775, 0.79, 0.805), snowy); kitLight = vWear.r;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(kA.a, 0.9, snowy);' + (fat ? ' float away = smoothstep(3.0, 14.0, length(vViewPosition)); roughnessFactor = mix(roughnessFactor, 1.0, away); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.052), away);' : ''))
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(kB.b, 0.0, snowy);' + (fat ? ' metalnessFactor *= 1.0 - away;' : ''))
       .replace('#include <normal_fragment_maps>', `
