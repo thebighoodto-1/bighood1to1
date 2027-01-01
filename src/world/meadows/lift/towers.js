@@ -9,15 +9,17 @@ import { board, number, notice, signMaterial } from '../kit/signs.js';
 import { TRAIN, head, sheaves, midHead, farHead, mast, ladder, collar, foot, lamps, mastTop, frameTop, plateAt } from './tower.js';
 
 const NEAR = 65, MID = 230, FAR = 1600, ROPE = 1300, UP = new THREE.Vector3(0, 1, 0);
-const shapes = new Map(), shape = (key, make) => { if (!shapes.has(key)) shapes.set(key, make().geometry()); return shapes.get(key); };
+const shapes = new Map();
+/** A geometry made once and shared by every lift that uses it. */
+export const shape = (key, make) => { if (!shapes.has(key)) shapes.set(key, make().geometry()); return shapes.get(key); };
 
 /** Instances that only go to the graphics card when the set of drawn things changes. */
-export function pool(root, geometry, max, { shadow = true, colour = false } = {}) {
-  const mesh = new THREE.InstancedMesh(geometry, builtMaterial(), max); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; root.add(mesh);
+export function pool(root, geometry, max, { shadow = true, colour = false, moving = false } = {}) {
+  const mesh = new THREE.InstancedMesh(geometry, builtMaterial(), max); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; root.add(mesh); mesh.userData.moving = moving;
   const WHITE = new THREE.Color(1, 1, 1); if (colour) for (let i = 0; i < max; i++) mesh.setColorAt(i, WHITE);
   let n = 0, was = '', now = '';
   return { mesh, begin() { n = 0; now = ''; }, add(key, matrix, tint) { if (n >= max) return; now += key + ','; mesh.setMatrixAt(n, matrix); if (tint && colour) mesh.setColorAt(n, tint); n++; },
-    end(moving) { mesh.count = n; mesh.visible = n > 0; if (moving || now !== was) { mesh.instanceMatrix.needsUpdate = true; if (colour) mesh.instanceColor.needsUpdate = true; } was = now; } };
+    end() { mesh.count = n; mesh.visible = n > 0; if (n && (moving || now !== was)) for (const a of colour ? [mesh.instanceMatrix, mesh.instanceColor] : [mesh.instanceMatrix]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } was = now; } };
 }
 /** Plain-sRGB tint for the material's `dye` parts. */
 export const dye = hex => new THREE.Color(hex).convertLinearToSRGB();

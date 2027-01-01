@@ -10,7 +10,8 @@ function textures() {
   const make = (data, space) => { const t = new THREE.DataArrayTexture(data, size, size, depth); Object.assign(t, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, colorSpace: space, needsUpdate: true }); return t; };
   return (stack = { kitA: { value: make(A, THREE.NoColorSpace) }, kitB: { value: make(B, THREE.NoColorSpace) } });
 }
-/** fat = true makes thin ropes never thinner than about a pixel, so far lines stay lines. */
+/** fat = true is for ropes: never thinner than about a pixel, and from a distance one calm dark grey, as strands and highlights
+ * smaller than a pixel would only flicker. */
 export function builtMaterial(fat = false) {
   if (!fat && kit) return kit;
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
@@ -42,13 +43,14 @@ export function builtMaterial(fat = false) {
       float snowy = vWear.g * smoothstep(0.52, 0.7, vUp + (patchy - 0.5) * 0.7 + (vWear.g - 1.0) * 0.35);
       vec3 made = kA.rgb * kA.rgb * pow(vTint, vec3(2.2)) / 0.81; // the layers are painted around 0.9
       diffuseColor.rgb = mix(made, vec3(0.86, 0.9, 0.95), snowy); kitLight = vWear.r;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(kA.a, 0.9, snowy);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(kB.b, 0.0, snowy);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(kA.a, 0.9, snowy);' + (fat ? ' float away = smoothstep(3.0, 14.0, length(vViewPosition)); roughnessFactor = mix(roughnessFactor, 1.0, away); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.052), away);' : ''))
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(kB.b, 0.0, snowy);' + (fat ? ' metalnessFactor *= 1.0 - away;' : ''))
       .replace('#include <normal_fragment_maps>', `
       { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 st0 = dFdx(vUvm), st1 = dFdy(vUvm); // bumps, from how the texture lies on the screen
         vec3 q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p * st0.x + q0p * st1.x, Bt = q1p * st0.y + q0p * st1.y;
         float det = max(dot(T, T), dot(Bt, Bt)), k = det == 0.0 ? 0.0 : inversesqrt(det); vec2 b = (kB.rg * 2.0 - 1.0) * (1.0 - 0.7 * snowy);
-        normal = normalize(T * (b.x * k) + Bt * (b.y * k) + normal * sqrt(max(0.05, 1.0 - dot(b, b)))); }`)
+        normal = normalize(T * (b.x * k) + Bt * (b.y * k) + normal * sqrt(max(0.05, 1.0 - dot(b, b)))); }${fat ? `
+      normal = normalize(mix(normal, normalize(mat3(viewMatrix) * vec3(-0.35, 0.8, 0.45)), away));` : ''}`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kitLight; reflectedLight.indirectSpecular *= kitLight * kitLight;');
   };
   m.customProgramCacheKey = () => 'built' + fat;

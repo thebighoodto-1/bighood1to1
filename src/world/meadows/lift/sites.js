@@ -35,7 +35,7 @@ export function solidsOf(spec, top) {
   const s = siteOf(spec, top), out = s.columns.map(c => ({ x: 0, z: c.z + c.lean / 2, w: c.w + 0.35, d: c.d + Math.abs(c.lean) * 0.6 + 0.35, tall: 4 }));
   if (s.hut) out.push({ x: s.hut.x, z: s.hut.z, w: s.hut.w + 0.5, d: s.hut.d + 0.5, tall: 5 });
   if (s.canopy) for (const [x, z] of canopyPosts) out.push({ x, z, w: 0.8, d: 0.8, tall: 4 });
-  if (s.loop) for (const [x, z] of loopPosts) out.push({ x, z, w: 1, d: 1, tall: 9 });
+  if (s.loop) { for (const [x, z] of loopPosts) out.push({ x, z, w: 1, d: 1, tall: 9 }); for (const x of [-2.6, 2.6]) out.push({ x, z: -18.7, w: 2.5, d: 25, tall: 3 }); } // the posts, and the rows of parked chairs
   if (spec.house) { const h = HALLS[top ? 'upper' : 'lower']; for (const [a, b, c, d] of h.walls) out.push({ x: (a + c) / 2, z: (b + d) / 2, w: Math.abs(c - a) + 0.5, d: Math.abs(d - b) + 0.5, tall: 8 }); for (const [x, z] of h.posts) out.push({ x, z, w: 0.6, d: 0.6, tall: 8 }); }
   return out;
 }
