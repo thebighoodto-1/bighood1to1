@@ -71,12 +71,23 @@ export class Build {
     return this.add(lk, g.translate(x, y, z), [R * arc, Math.PI * 2 * r]);
   }
   /** A skin through cross-sections: rows[i][k] = [x, y, z]. two = seen from both sides. `sharp` keeps facets. */
-  skin(lk, rows, { two = false, sharp = false, inside = null, swap = false } = {}) {
+  skin(lk, rows, { two = false, sharp = false, inside = null, swap = false, closed = false } = {}) {
     const n = rows[0].length, pos = [], uv = [], idx = []; let run = 0;
     rows.forEach((row, i) => { if (i) run += Math.max(...row.map((q, k) => Math.hypot(q[0] - rows[i - 1][k][0], q[1] - rows[i - 1][k][1], q[2] - rows[i - 1][k][2]))); let a = 0; row.forEach((q, k) => { if (k) a += Math.hypot(q[0] - row[k - 1][0], q[1] - row[k - 1][1], q[2] - row[k - 1][2]); pos.push(...q); uv.push(swap ? a : run, swap ? run : a); }); });
     for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k + 1 < n; k++) { const a = i * n + k, b = a + n; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-    const make = turn => { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(turn ? idx.map((_, j) => idx[j % 3 === 1 ? j + 1 : j % 3 === 2 ? j - 1 : j]) : idx); if (sharp) g = g.toNonIndexed(); g.computeVertexNormals(); return g; };
+    const make = turn => { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(turn ? idx.map((_, j) => idx[j % 3 === 1 ? j + 1 : j % 3 === 2 ? j - 1 : j]) : idx); if (sharp) g = g.toNonIndexed(); g.computeVertexNormals(); if (closed) { const N = g.attributes.normal; for (let i = 0; i < rows.length; i++) { const a = i * n, b = a + n - 1, v = [0, 1, 2].map(c => N.array[a * 3 + c] + N.array[b * 3 + c]), l = Math.hypot(...v) || 1; N.setXYZ(a, v[0] / l, v[1] / l, v[2] / l); N.setXYZ(b, v[0] / l, v[1] / l, v[2] / l); } } return g; };
     this.add(lk, make(false), [1, 1]); if (two || inside) this.add(inside || lk, make(true), [1, 1]); return this;
+  }
+  /** A soft body round a smooth path: at each point [x, y, z, across, deep] the half widths of an oval (deep defaults to across). Sleeves, legs, torsos. */
+  flesh(lk, pts, { sides = 10, per = 3, side = [1, 0, 0], folds = 0 } = {}) {
+    const c = new THREE.CatmullRomCurve3(pts.map(q => V(q)), false, 'centripetal'), n = (pts.length - 1) * per, rows = [], X = V(side), t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0; i <= n; i++) {
+      const f = i / per, j = Math.min(pts.length - 2, Math.floor(f)), g = f - j, e = g * g * (3 - 2 * g), P = pts[j], Q = pts[j + 1], w = P[3] + (Q[3] - P[3]) * e, d = (P[4] ?? P[3]) + ((Q[4] ?? Q[3]) - (P[4] ?? P[3])) * e, o = c.getPoint(i / n); c.getTangent(i / n, t); b.crossVectors(t, X).normalize(); a.crossVectors(b, t);
+      const row = (s, q) => Array.from({ length: sides + 1 }, (_, k) => { const h = k / sides * Math.PI * 2, m = s * (1 + folds * Math.sin(i * 2.1 + h * 3) * Math.sin(h * 2 + i)); return [q.x + (a.x * Math.cos(h) * w + b.x * Math.sin(h) * d) * m, q.y + (a.y * Math.cos(h) * w + b.y * Math.sin(h) * d) * m, q.z + (a.z * Math.cos(h) * w + b.z * Math.sin(h) * d) * m]; });
+      const cap = s => { const r = Math.min(w, d), q = o.clone().addScaledVector(t, s * r); return sides > 7 ? (s < 0 ? [row(0.01, q), row(0.72, o.clone().addScaledVector(t, s * r * 0.7))] : [row(0.72, o.clone().addScaledVector(t, s * r * 0.7)), row(0.01, q)]) : [row(0.01, o.clone().addScaledVector(t, s * r * 0.6))]; };
+      if (!i) rows.push(...cap(-1)); rows.push(row(1, o)); if (i === n) rows.push(...cap(1));
+    }
+    return this.skin(lk, rows, { closed: true });
   }
   /** Add everything of another build, moved by the current matrix. */
   join(b) {

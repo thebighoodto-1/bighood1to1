@@ -177,7 +177,7 @@ export function terminal(spec, { top, floor, slope, ground, lod = 0 }) {
     if (!lod) { // ladder from the snow to a hatch in the floor
       const z = site.columns[1].z - 2.2; for (const x of [-0.22, 0.22]) k.bar(STEEL, [x, floor - 0.2, z - 0.9], [x, -0.5, z], 0.04, 0.07); for (let y = floor + 0.3; y < -0.6; y += 0.3) { const q = z - 0.9 * (-0.5 - y) / (-0.5 - floor + 0.2); k.rod(STEEL, [-0.22, y, q], [0.22, y, q], 0.016, 5); }
     }
-    if (site.hut) hut(k, site.hut, stand(site.hut, ground), lod);
+    if (site.hut) { const at = stand(site.hut, ground); hut(k, site.hut, at, lod); bank(k, site.hut, at, ground, lod); }
     if (site.canopy) canopy(k, G, ground, lod);
     if (site.loop) loop(k, G, ground, lod);
     if (!lod) furniture(k, G, floor, up, top, ground);
@@ -193,8 +193,16 @@ export function terminal(spec, { top, floor, slope, ground, lod = 0 }) {
   face(here, 0.56, 0.7, bx, floor + 1.75, 9.04, 0); face(here, 0.56, 0.7, bx, floor + 1.75, 8.96, Math.PI);
   return { body, signs };
 }
-/** The floor of a hut: level with the highest snow round it, so its base reaches down on the other sides. */
-const stand = (h, ground) => Math.max(...[-1, 1].flatMap(a => [-1, 1].map(b => ground(h.x + a * h.w / 2, h.z + b * h.d / 2))));
+/** The level a hut stands at: dug in halfway on sloping ground. */
+const stand = (h, ground) => { const g = [-1, 1].flatMap(a => [-1, 1].map(b => ground(h.x + a * h.w / 2, h.z + b * h.d / 2))); return (Math.max(...g) + Math.min(...g)) / 2; };
+/** Snow banked up against a hut, from a little below its floor down to the ground round it. */
+export function bank(k, h, level, ground, lod, high = 0.3) {
+  const n = lod ? 3 : 7, edge = []; // once round the walls: [x, z, outward x, outward z]
+  for (const [ax, az, bx, bz, ox, oz] of [[-1, 1, 1, 1, 0, 1], [1, 1, 1, -1, 1, 0], [1, -1, -1, -1, 0, -1], [-1, -1, -1, 1, -1, 0]]) for (let i = 0; i <= n; i++) { const t = i / n, c = Math.abs(2 * t - 1) ** 3 * 0.7, s = t < 0.5 ? -1 : 1; edge.push([h.x + (ax + (bx - ax) * t) * h.w / 2, h.z + (az + (bz - az) * t) * h.d / 2, ox + (bx - ax) / 2 * c * s, oz + (bz - az) / 2 * c * s]); }
+  edge.push(edge[0]); const rows = [0, 0.18, 0.45, 0.75, 1].map((f, j) => edge.map(([x, z, ox, oz], i) => {
+    const wave = 0.5 + 0.5 * Math.sin(x * 1.9 + z * 1.3) * Math.cos(z * 0.8 - x), y0 = level + high * (0.55 + 0.6 * wave), out = 1 + 0.5 * wave + 0.9 * Math.max(0, y0 - ground(x + ox, z + oz)), px = x + ox * out * f, pz = z + oz * out * f, g = ground(px, pz) - 0.05 - 0.1 * f, e = (1 - f) ** 1.7; return [px, g + Math.max(0, y0 - g) * e * (j ? 1 : 1), pz]; }));
+  k.skin(SNOW, rows, { swap: false });
+}
 /** Small things on the snow: board posts, cones, bins. up = the side riders go up on. */
 function furniture(k, G, floor, up, top, ground) {
   const y = (x, z) => Math.min(floor, ground(x, z) + 0.02), bx = up * (G + 2.6), ORANGE = look('paint', 0xe2571a), WHITE = look('paint', 0xf2f2f2);
@@ -221,8 +229,8 @@ function loop(k, G, ground, lod) {
   k.skin(top, [off(0.45, 0.2), off(0.45, 0.72), off(-0.45, 0.82), off(-0.45, 0.25)], { inside: look('paint', 0x777e80, { light: 0.5 }), swap: true }); k.pipe(STEEL, off(0, 0.1), 0.06, { sides: 6, round: 0.02, steps: 1 });
   for (const [x, z] of loopPosts) { k.rod(FRAME, [x, ground(x, z) - 1, z], [x, 0.3, z], 0.3, lod ? 8 : 20); k.bar(FRAME, [-R - 0.3, 0.4, z], [R + 0.3, 0.4, z], 0.24, 0.3); k.upright(CONCRETE, [[0.02, 0.15], [0.7, 0.15], [0.75, -1]], x, ground(x, z), z, 14); }
 }
-/** Where chairs stand on that loop, as [x, z, heading]. */
-export const parked = () => { const out = []; for (let z = -6.5; z > -30.5; z -= 1.15) out.push([-2.6, z, Math.PI], [2.6, z, 0]); return out; };
+/** Where spare chairs hang on those rails, as [x, y, z, heading]. */
+export const parked = (spec, top) => { const out = []; if (top) return out; if (spec.site === 'vista') for (let z = -7; z > -30.5; z -= 1.25) out.push([-2.6, 0.1, z, Math.PI], [2.6, 0.1, z, 0]); if (spec.site === 'cascade') for (const x of [-19.9, -22.5]) for (let z = -7; z < 11; z += 1.3) out.push([x, 0.2, z, 0]); return out; };
 
 /** A shape for when the station is a speck: the hood, two columns and the hut. */
 export function farTerminal(spec, { top, floor }) {

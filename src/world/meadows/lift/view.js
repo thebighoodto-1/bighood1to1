@@ -1,16 +1,17 @@
-// The lift as you see it: towers, terminals, haul rope, chairs and riders. Shapes live in chair.js, tower.js and terminal.js.
+// The lift as you see it: towers, terminals, haul rope, chairs and riders. Shapes live in chair.js, passenger.js, tower.js, terminal.js and halls.js.
 import * as THREE from 'three';
-import { std, V, UP } from '../../../rider/materials.js';
+import { V } from '../../../rider/materials.js';
 import { HANG } from './line.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signMaterial } from '../kit/signs.js';
-import { steel, rubber } from './parts.js';
-import { chairParts, riderParts } from './chair.js';
-import { buildTowers } from './towers.js';
-import { terminal, farTerminal } from './terminal.js';
+import { builtMaterial } from '../kit/material.js';
+import { chair } from './chair.js';
+import { passenger, KINDS, JACKETS } from './passenger.js';
+import { buildTowers, pool, shape, dye } from './towers.js';
+import { terminal, farTerminal, parked } from './terminal.js';
 
-// What is worth drawing: close enough, on screen, and not hidden behind a ridge. DETAIL and NEAR swap in simple shapes.
-const CHAIRS = 900, DETAIL = 130, RIDERS = 220, TERMINALS = 2000;
+// What is worth drawing: close enough, on screen, and not hidden behind a ridge. CLOSE and DETAIL swap in lighter shapes.
+const CHAIRS = 900, CLOSE = 38, DETAIL = 130, RIDERS = 220, TERMINALS = 2000;
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 function hidden(world, eye, x, y, z) {
   for (let i = 1; i < 14; i++) { const t = i / 14; if (world.height(eye.x + (x - eye.x) * t, eye.z + (z - eye.z) * t) > eye.y + (y - eye.y) * t + 3) return true; }
@@ -36,27 +37,25 @@ function buildStations(root, line, world) {
     const o = { top: u > 0, floor: line.ground(u ? line.unload : line.load) - y, slope: (end(23) - end(17.5)) / 5.5, ground };
     const near = terminal(line.spec, o), levels = [near.body, terminal(line.spec, { ...o, lod: 1 }).body, farTerminal(line.spec, o)].map(b => { const m = b.mesh(); m.visible = false; site.add(m); return m; });
     const signs = new THREE.Mesh(mergeGeometries(near.signs), words); signs.receiveShadow = true; site.add(signs); levels[2].castShadow = false;
-    return { x: c.x, y, z: c.z, site, levels, signs };
+    return { x: c.x, y, z: c.z, top: u > 0, site, levels, signs, ground };
   });
 }
 
 export function buildLiftView(scene, line, world) {
   const root = new THREE.Group(); scene.add(root);
-  const shadowed = m => { m.castShadow = true; m.frustumCulled = false; root.add(m); return m; };
-  const instanced = (geo, m, n) => shadowed(new THREE.InstancedMesh(geo, m, n));
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), S = V(1, 1, 1), ONE = V(1, 1, 1);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), ONE = V(1, 1, 1);
 
   const towers = buildTowers(root, line);
   const stations = buildStations(root, line, world);
 
-  const seats = line.spec.seats, parts = chairParts(seats, line.spec.chair), seat = std(line.spec.seat, 0.55), person = riderParts(), N = line.count, x0 = -(seats - 1) * 0.265;
-  const frames = instanced(parts.frame, steel, N), trims = instanced(parts.trim, rubber, N), cushions = instanced(parts.cushion, seat, N);
-  const farFrames = instanced(parts.farFrame, steel, N), farCushions = instanced(parts.farCushion, seat, N);
-  const jackets = instanced(person.jacket, std(0xffffff, 0.8), N * seats), bodies = instanced(person.rest, std(0x22252b, 0.7), N * seats);
-  const colors = [0xb3121f, 0x1d5fa8, 0x151515, 0x2f6b3c, 0xd46a12, 0x5a2a82, 0x8d949b, 0x0f8a8a].map(c => new THREE.Color(c));
-  for (let i = 0; i < N * seats; i++) jackets.setColorAt(i, colors[(i * 7 + (i >> 3)) % colors.length]);
-  const local = V(0, 0, 0), tint = new THREE.Color(), hid = new Uint8Array(N);
-  farFrames.castShadow = farCushions.castShadow = jackets.castShadow = bodies.castShadow = false;
+  // chairs and the people on them: near, light and far versions of each, so a whole lift is a few draws
+  const { seats, chair: style, seat } = line.spec, N = line.count, lane = j => (j - (seats - 1) / 2) * 0.53, made = lod => shape(`chair ${seats} ${style} ${lod}`, () => chair(seats, style, seat, lod));
+  const near = pool(root, made(0), 24, { moving: true }), mid = pool(root, made(1), N, { moving: true }), far = pool(root, made(2), N, { moving: true, shadow: false });
+  const people = Array.from({ length: KINDS }, (_, i) => [pool(root, shape('person ' + i, () => passenger(i)), 40, { moving: true, colour: true }), pool(root, shape('light person ' + i, () => passenger(i, true)), N * seats, { moving: true, colour: true, shadow: false })]);
+  const pools = [near, mid, far, ...people.flat()], coats = JACKETS.map(dye), local = V(0, 0, 0), hid = new Uint8Array(N);
+  for (const t of stations) { // spare chairs on the parking rails
+    const spots = parked(line.spec, t.top).filter(([x, y, z]) => y - HANG - 0.3 > t.ground(x, z)); t.spare = [made(1), made(2)].map(g => { const m = new THREE.InstancedMesh(g, builtMaterial(), Math.max(1, spots.length)); m.count = spots.length; m.castShadow = m.receiveShadow = true; spots.forEach(([x, y, z, turn], i) => m.setMatrixAt(i, M.makeRotationY(turn).setPosition(x, y, z))); if (spots.length) t.site.add(m); return m; });
+  }
   let frame = 0;
   return {
     /** Move every chair. `mine` = { k, seat } leaves the player's seat empty of a stand-in. */
@@ -64,33 +63,28 @@ export function buildLiftView(scene, line, world) {
       frame++;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      const eye = camera.position;
-      let near = 0, far = 0, people = 0;
+      const eye = camera.position; for (const p of pools) p.begin();
       for (let k = 0; k < N; k++) {
         const c = chairs[k], d = seen(eye, c.x, c.y - 2.5, c.z, 3.5, CHAIRS);
         if (d < 0) continue;
         if ((frame + k) % 12 === 0) hid[k] = d > 90 && hidden(world, eye, c.x, c.y, c.z);
         if (hid[k] && d > 90) continue;
         Q.copy(c.q);
-        M.compose(P.set(c.x, c.y, c.z), Q, ONE);
-        if (d < DETAIL) { frames.setMatrixAt(near, M); trims.setMatrixAt(near, M); cushions.setMatrixAt(near++, M); }
-        else { farFrames.setMatrixAt(far, M); farCushions.setMatrixAt(far++, M); }
+        (d < CLOSE ? near : d < DETAIL ? mid : far).add(k, M.compose(P.set(c.x, c.y, c.z), Q, ONE));
         if (d > RIDERS || !(c.up && c.u > line.load && c.u < line.unload)) continue;
         const full = [6, 4, 6, 5, 2, 6, 3, 6][((k * 5 + c.trip * 3) % 8 + 8) % 8];
         for (let j = 0; j < seats; j++) {
           if (!(mine?.k === k ? j !== mine.seat : j < Math.ceil(full * seats / 6))) continue;
-          local.set(x0 + j * 0.53, -HANG + 0.13, -0.02).applyQuaternion(Q).add(P.set(c.x, c.y, c.z)); M.compose(local, Q, ONE);
-          jackets.setColorAt(people, tint.copy(colors[((k * seats + j) * 7 + ((k * seats + j) >> 3)) % colors.length]));
-          jackets.setMatrixAt(people, M); bodies.setMatrixAt(people++, M);
+          const who = k * seats + j + (c.trip & 7) * 3; local.set(lane(j), -HANG + 0.13, -0.02).applyQuaternion(Q).add(P.set(c.x, c.y, c.z));
+          people[(who * 5 + (who >> 2)) % KINDS][d < CLOSE ? 0 : 1].add(who, M.compose(local, Q, ONE), coats[(who * 7 + (who >> 3)) % coats.length]);
         }
       }
-      for (const [m, n] of [[frames, near], [trims, near], [cushions, near], [farFrames, far], [farCushions, far], [jackets, people], [bodies, people]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
-      jackets.instanceColor.needsUpdate = true;
+      for (const p of pools) p.end();
 
       towers.update(eye, seen, frame, world, hidden);
       stations.forEach((t, i) => {
         const d = seen(eye, t.x, t.y, t.z, 34, TERMINALS); if ((frame + i * 6) % 12 === 0) t.hid = d > 120 && hidden(world, eye, t.x, t.y + 4, t.z);
-        const k = d < 0 || (t.hid && d > 120) ? -1 : LEVELS.findIndex(far => d < far); t.site.visible = k >= 0; t.signs.visible = k < 2;
+        const k = d < 0 || (t.hid && d > 120) ? -1 : LEVELS.findIndex(far => d < far); t.site.visible = k >= 0; t.signs.visible = k < 2; t.spare[0].visible = k === 0; t.spare[1].visible = k > 0;
         for (let n = 0; n < 3; n++) t.levels[n].visible = n === k;
       });
     },
