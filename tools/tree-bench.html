@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createTreeModels, VARIANTS } from '/src/world/meadows/trees/models.js';
 import { createScene, SUN } from '/src/scene.js';
 const Q = new URLSearchParams(location.search), y0 = ft => ft * 0.3048 - 1640;
-const { scene, camera, renderer, sun } = createScene(false); renderer.setPixelRatio(1);
+const { scene, camera, renderer, shadows } = createScene(false); renderer.setPixelRatio(1);
 const M = createTreeModels(), up = new THREE.Vector3(0, 1, 0);
 window.bench = (ft, kindOnly, azimuth = 0, close = false) => {
   const made = []; const y = y0(ft), H = 14;
@@ -26,7 +26,7 @@ window.shoot = (ft, what, angle = 0) => {
     if (lvl === 'full') b.near(M.shapes[n], M.near, 0, 0, b.H, 0.3); else if (lvl === 'light') (b.near(M.simple[n], M.mid, 0, 0, b.H, 0.3), b.made[0].castShadow = b.made[0].receiveShadow = false); else b.far(+lvl, 0, 0, 0, 0.3);
     const c = new THREE.Vector3(0, b.y + (what === 'close' ? 3.4 : b.H * 0.5), 0); camera.position.copy(c).addScaledVector(dir, D); camera.position.y += what === 'close' ? -1.5 : D * 0.05;
     camera.fov = what === 'close' ? 50 : 2 * Math.atan(b.H * 0.56 / D) * 57.3; camera.near = 0.5; camera.far = 9000; camera.updateProjectionMatrix(); camera.lookAt(c);
-    sun.target.position.set(0, b.y + 7, 0); sun.position.copy(sun.target.position).addScaledVector(SUN, 90);
+    shadows.update(new THREE.Vector3(0, b.y + 7, 0), true);
     renderer.render(scene, camera); renderer.render(scene, camera); g.drawImage(renderer.domElement, i * W, 0);
   }
   b.clear();
