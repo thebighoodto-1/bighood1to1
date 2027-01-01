@@ -44,10 +44,10 @@ export function conifer(kind, simple = false, variant = 0) {
   { // the heart: a ragged dark cone inside the boughs
     const round = 7, levels = simple ? [0, 0.45] : [0, 0.25, 0.5, 0.75], rows = [];
     for (const f of levels) rows.push(Array.from({ length: round }, (_, i) => {
-      const a = i / round * Math.PI * 2 + f * 3, r = reach(girth, f) * (simple ? 0.2 + 0.14 * rnd() : 0.22 + 0.16 * rnd()), n = [Math.cos(a), 0.6, Math.sin(a)];
+      const a = i / round * Math.PI * 2 + f * 3, r = reach(girth, f) * (simple ? 0.17 + 0.12 * rnd() : 0.22 + 0.16 * rnd()), n = [Math.cos(a), 0.6, Math.sin(a)];
       return vert([n[0] * r, 0.11 + 0.8 * f, n[2] * r], n, -2, 0, 0.42 + 0.25 * f);
     }));
-    const tip = vert([bend(0.93) * Math.cos(way), 0.93, bend(0.93) * Math.sin(way)], [0, 1, 0], -2, 0, 0.7);
+    const tip = vert([0, simple ? 0.78 : 0.86, 0], [0, 1, 0], -2, 0, 0.7);
     for (let j = 0; j < rows.length; j++) for (let i = 0; i < round; i++) {
       const a = rows[j][i], b = rows[j][(i + 1) % round];
       if (j === rows.length - 1) idx.push(a, tip, b); else { const c = rows[j + 1][i], d = rows[j + 1][(i + 1) % round]; idx.push(a, c, b, b, c, d); }
@@ -57,7 +57,7 @@ export function conifer(kind, simple = false, variant = 0) {
   const bough = (yaw, y, len, up, sag, width, s, hang) => {
     const c = Math.cos(yaw), z = Math.sin(yaw), rows = [], ox = bend(y) * Math.cos(way), oz = bend(y) * Math.sin(way);
     for (let i = 0; i <= spans; i++) {
-      const t = i / spans, r = len * t, h = y + len * (up * t - sag * t * t + curl * t * t * t), w = width * len * taper[i] * (simple ? 1.5 : 1);
+      const t = i / spans, r = len * t, h = y + len * (up * t - sag * t * t + curl * t * t * t), w = width * len * taper[i] * (simple ? 1.85 : 1);
       const fall = up - 2 * sag * t + 3 * curl * t * t, out = 0.45 * t + 0.15; // its own tilt, leaned a little toward the outside of the crown
       const at = (side, dy) => [ox + c * r - z * w * side, h + dy, oz + z * r + c * w * side], n = [c * (out - fall * 0.8), 1, z * (out - fall * 0.8)], lit = s * (0.5 + 0.5 * t);
       rows.push([vert(at(-1, -w * 0.45), [n[0] + z * 0.55, 0.8, n[2] - c * 0.55], t, 0.5, lit), vert(at(0, w * 0.1), n, t, 0.75, lit), vert(at(1, -w * 0.45), [n[0] - z * 0.55, 0.8, n[2] + c * 0.55], t, 1, lit)]);
@@ -71,13 +71,13 @@ export function conifer(kind, simple = false, variant = 0) {
   };
   const tiers = simple ? 15 : many, each = simple ? 6 : boughs;
   for (let t = 0; t < tiers; t++) {
-    const f = t / tiers, y = 0.06 + 0.88 * f, n = each - (f > 0.7 ? 1 : 0) - (!simple && wild > 0.4 && hash(t, seed, 31) < 0.25 ? 2 : 0);
+    const f = t / tiers, y = 0.06 + 0.91 * f, n = each - (f > 0.7 ? 1 : 0) - (!simple && wild > 0.4 && hash(t, seed, 31) < 0.25 ? 2 : 0);
     for (let b = 0; b < n; b++) {
       const a = (b + rnd() * 0.8) / n * Math.PI * 2 + t * 2.4, len = reach(girth, f) * uneven(a, f) * (0.72 + rnd() * 0.42);
       bough(a, y + (rnd() - 0.5) * 0.03, len, lift + f * 0.34 + (rnd() - 0.5) * 0.12, droop * (0.8 + rnd() * 0.5) * (1 - 0.35 * f), 0.36, 0.52 + 0.45 * f + rnd() * 0.16, simple || f > 0.86 ? 0 : 0.3 + rnd() * 0.14);
     }
   }
-  for (let b = 0; b < 3; b++) bough(b * 2.1, 0.915, 0.011, 7, 0, 0.5, 1, 0); // the leader at the top: one thin spire
+  for (let b = 0; b < 3; b++) bough(b * 2.1, 0.945, 0.016, 2.6, 0, 0.55, 1, 0); // the leader at the top: a small upright tuft
   return done();
 }
 
@@ -94,9 +94,9 @@ export function farTree(level) {
     for (let i = 0; i < points; i++) idx.push(apex, rim[(i + 1) % points], rim[i]);
   };
   if (level === 0) {
-    cone(0.1, 0.97, girth * 0.42, 6, false, 0.45, 0.5);
+    cone(0.1, 0.95, girth * 0.33, 6, false, 0.45, 0.5);
     for (let t = 0; t < 14; t++) {
-      const f = t / 14, y = 0.09 + 0.86 * f, n = f > 0.6 ? 5 : 7;
+      const f = t / 14, y = 0.09 + 0.93 * f, n = f > 0.6 ? 5 : 7;
       for (let b = 0; b < n; b++) {
         const a = (b + rnd() * 0.6) / n * Math.PI * 2 + t * 2.4, len = reach(girth, f) * (0.72 + 0.48 * rnd()), half = 0.6, s = 0.55 + 0.45 * f + rnd() * 0.15;
         const tip = (da, v) => vert([Math.cos(a + da) * len, y - len * (0.55 - 0.35 * f), Math.sin(a + da) * len], [Math.cos(a + da), 0.8, Math.sin(a + da)], 1, v, s);

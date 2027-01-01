@@ -95,6 +95,11 @@ const THROUGH = ['#include <lights_fragment_begin>', `#include <lights_fragment_
   { float facing = dot(normal, directLight.direction), soft = max(0.0, (facing + 0.45) / 1.45) - max(0.0, facing);
     float glow = pow(max(0.0, -dot(geometryViewDir, directLight.direction)), 4.0) * max(0.0, 0.6 - facing) * 0.9 * (1.0 - treeSnow);
     reflectedLight.directDiffuse = (reflectedLight.directDiffuse + directLight.color * BRDF_Lambert(diffuseColor.rgb) * (soft * mix(0.55, 0.8, treeSnow) + glow)) * TREE_SUN; }`];
+/** Snow up close lies in lumps, rounded off at the edge of each patch. */
+const LUMPS = `\nif (treeSnow > 0.05 && vClose < 30.0) {
+  float high = treeSnow * (0.035 + 0.05 * texture2D(clumps, vSpot.xy * 0.43 + vSpot.z).r) * (1.0 - smoothstep(14.0, 30.0, vClose));
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), rx = cross(sy, normal), ry = cross(normal, sx); float det = dot(sx, rx);
+  vec3 tipped = normalize(abs(det) * normal - sign(det) * (dFdx(high) * rx + dFdy(high) * ry)); normal = normalize(mix(normal, tipped, 0.75)); }`;
 /** Share of the sun that gets past a tree's own boughs, where no shadow map is there to work it out. */
 const OPEN = { full: 1, mid: 0.72, tiers: 0.58, plain: 0.52 };
 
@@ -129,7 +134,7 @@ export function createTreeModels() {
           float melt = smoothstep(1.0, 3.2, vClose); if (melt < 0.02) discard; // boughs melt away instead of filling the lens
           treeEdge = 1.0; treeSnow = 0.0;
           float clump = vSnow > 0.0 ? texture2D(clumps, vSpot.xy * 0.16 + vSpot.z).r : 1.0;
-          if (vMapUv.x < -1.5) { treeSnow = smoothstep(clump, clump + 0.3, vSnow * 0.55) * 0.6; diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.6; }
+          if (vMapUv.x < -1.5) { treeSnow = smoothstep(clump, clump + 0.3, vSnow * 0.45) * 0.4; diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.6; }
           else if (vMapUv.x < -0.5) { float ridges = abs(fract(vMapUv.y * 9.0 + vSpot.y * 0.3) - 0.5); treeSnow = smoothstep(0.75, 1.0, vSnow * (1.3 - clump)) * 0.8; diffuseColor.rgb = mix(vec3(0.075, 0.058, 0.045), vec3(0.17, 0.145, 0.12), ridges) * vShade; }
           else {
             bool curtain = vMapUv.y < 0.5; float up = curtain ? 0.55 * vMapUv.y * 2.0 : gl_FrontFacing ? 1.0 : 0.12;
@@ -142,7 +147,7 @@ export function createTreeModels() {
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.72 + 0.28 * min(1.0, vShade)) * (0.86 + 0.2 * (1.0 - clump)), treeSnow);`)
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge * melt; // coverage for smooth edges')
-        .replace(...OUTSIDE).replace(...THROUGH);
+        .replace(OUTSIDE[0], OUTSIDE[1] + (full ? LUMPS : '')).replace(...THROUGH);
     };
     return near;
   };
@@ -173,8 +178,8 @@ export function createTreeModels() {
       : 'varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `${DITHER}
         treeEdge = 1.0;
-        if (vMapUv.x < -0.5) { treeSnow = meanCover(coverOf(0.1)) * 0.6; diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.75; }
-        else { ${leaf('treeSnow = meanCover(coverOf(gl_FrontFacing ? 0.85 : 0.2)); a = mix(a, max(a, 0.6), treeSnow * 0.5);')} }
+        if (vMapUv.x < -0.5) { treeSnow = meanCover(coverOf(0.1)) * 0.3; diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.75; }
+        else { ${leaf('treeSnow = meanCover(coverOf(gl_FrontFacing ? 0.85 : 0.2)); a = max(a, treeSnow * smoothstep(0.1, 0.45, textureLod(map, vMapUv, fine + 3.0).a));')} }
         ${white}`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge;'));
     sh.fragmentShader = sh.fragmentShader.replace(...OUTSIDE).replace(...THROUGH);
