@@ -1,0 +1,51 @@
+// Viewpoints for shots.mjs. Each runs inside the page, gets `game`, and returns { eye, to, stand? } in world metres
+// (x east, z south, y = elevation - 1640), or { ticks, step, each } to play instead of look.
+const lift = (n, end, side, out, up, aim = 0) => `(g) => {
+  const l = g.lifts.find(l => l.line.name === ${JSON.stringify(n)}).line, u = ${end} ? l.length : 0, c = l.centre(u), d = ${end} ? -1 : 1, y = l.cableY(u);
+  const at = (a, b) => [c.x + c.fx * d * a - c.fz * d * b, c.z + c.fz * d * a + c.fx * d * b], [x, z] = at(${out}, ${side}), [tx, tz] = at(6, 0);
+  return { eye: [x, Math.max(g.world.height(x, z) + 1.7, y + ${up}), z], to: [tx, y + ${aim}, tz] };
+}`;
+const tower = (n, i, out, side, up, aim) => `(g) => {
+  const l = g.lifts.find(l => l.line.name === ${JSON.stringify(n)}).line, t = l.towers[${i}], c = l.centre(t.u), x = c.x + c.fx * ${out} - c.fz * ${side}, z = c.z + c.fz * ${out} + c.fx * ${side};
+  return { eye: [x, t.y + ${up}, z], to: [c.x, t.y + ${aim}, c.z] };
+}`;
+const chair = (n, out, side, up) => `(g) => {
+  const l = g.lifts.find(l => l.line.name === ${JSON.stringify(n)}), u = l.line.length * 0.4; g.look([0, 900, 0], [0, 0, 1]); g.tick(1);
+  const c = l.chairs.filter(c => c.up).sort((a, b) => Math.abs(a.u - u) - Math.abs(b.u - u))[0];
+  return { eye: [c.x + c.fx * ${out} - c.fz * ${side}, c.y + ${up}, c.z + c.fz * ${out} + c.fx * ${side}], to: [c.x, c.y - 2.4, c.z] };
+}`;
+/** In the trees nearest a wanted elevation (feet), looking along the slope; \`back\` metres from the tree, \`over\` above its foot. */
+const grove = (feet, back, over, x0 = -1900, z0 = -1500) => `(g) => {
+  const want = ${feet} * 0.3048 - 1640; let best = null;
+  for (let x = ${x0} - 1400; x < ${x0} + 1800; x += 128) for (let z = ${z0} - 1400; z < ${z0} + 1800; z += 128) for (const t of g.woodland.trees(x, z, 128, 0.3)) {
+    const s = Math.abs(t.y - want) + Math.hypot(t.x - ${x0}, t.z - ${z0}) * 0.004 - Math.min(t.h, 16) * 0.5; if (!best || s < best.s) best = { ...t, s }; }
+  const d = g.world.downhill(best.x, best.z), x = best.x + d[0] * ${back}, z = best.z + d[1] * ${back};
+  return { eye: [x, g.world.height(x, z) + ${over}, z], to: [best.x, best.y + best.h * 0.5, best.z] };
+}`;
+/** Standing on the slope at x, z: look downhill (or turned by \`turn\` radians) from \`over\` metres up. */
+const slope = (x, z, over, turn = 0, drop = 0.16, ahead = 12) => `(g) => {
+  const d = g.world.downhill(${x}, ${z}), a = Math.atan2(d[1], d[0]) + ${turn}, y = g.world.height(${x}, ${z}), e = [Math.cos(a), Math.sin(a)];
+  return { eye: [${x}, y + ${over}, ${z}], to: [${x} + e[0] * 100, y + ${over} - ${drop} * 100, ${z} + e[1] * 100], stand: [${x} + e[0] * ${ahead}, 0, ${z} + e[1] * ${ahead}] };
+}`;
+const run = (test, over, ahead = 14) => `(g) => {
+  const r = g.runs.filter(r => ${test}).sort((a, b) => b.line.length - a.line.length)[0], i = r.line.length >> 1, [ax, az] = r.line[i - 1], [bx, bz] = r.line[i], s = g.world.height(ax, az) > g.world.height(bx, bz) ? 1 : -1, l = Math.hypot(bx - ax, bz - az) * s, f = [(bx - ax) / l, (bz - az) / l], y = g.world.height(ax, az);
+  return { eye: [ax, y + ${over}, az], to: [ax + f[0] * 40, g.world.height(ax + f[0] * 40, az + f[1] * 40), az + f[1] * 40], stand: [ax + f[0] * ${ahead}, 0, az + f[1] * ${ahead}] };
+}`;
+/** Ski for real from a drop-in, holding keys, and photograph the chase view. */
+const ski = (spawn, seconds, keys) => `(g) => { g.dropIn(g.world.spawns[${spawn}]); const k = ${JSON.stringify(keys)};
+  return { ticks: ${seconds * 30}, step: 33, each: i => { if (i === 0) for (const c of k) dispatchEvent(new KeyboardEvent('keydown', { code: c })); if (i === ${seconds * 30 - 1}) for (const c of k) dispatchEvent(new KeyboardEvent('keyup', { code: c })); } }; }`;
+
+export const VIEWS = {
+  // must come first: the others leave the free camera on
+  skiing: ski(1, 3, ['KeyD']),
+  vista: slope(-1400, -2100, 3, 0, 0.12), across: slope(-1200, -1500, 3, 0.9, 0.05), summit: slope(-1200, -1500, 3, 3.14, -0.25),
+  groomed: run('r.groomed && r.level === "blue"', 1.8), ungroomed: run('r.level === "black" && !r.groomed', 1.8), powder: run('r.level === "double"', 1.8),
+  'trees-5800': grove(5800, 14, 1.8), 'trees-6200': grove(6200, 14, 1.8), 'trees-6400': grove(6400, 14, 1.8), 'trees-6600': grove(6600, 14, 1.8), 'trees-6800': grove(6800, 14, 1.8),
+  'tree-close': grove(5900, 5, 1.7), 'forest-mid': grove(6400, 150, 45), 'forest-far': grove(6400, 900, 260), 'forest-wide': grove(6200, 3000, 700),
+  'mthood-bottom': lift('Mount Hood Express', 0, 17, 24, -2), 'mthood-top': lift('Mount Hood Express', 1, 17, 24, 2), 'star-bottom': lift('Shooting Star Express', 0, 17, 24, -2), 'star-top': lift('Shooting Star Express', 1, 17, 24, 2),
+  'cascade-bottom': lift('Cascade Express', 0, 20, 28, 1), 'cascade-top': lift('Cascade Express', 1, 20, 28, 1), 'hoodriver-bottom': lift('Hood River Express', 0, 17, 24, -2), 'hoodriver-top': lift('Hood River Express', 1, 17, 24, 2),
+  'stadium-bottom': lift('Stadium Express', 0, 17, 24, -2), 'stadium-top': lift('Stadium Express', 1, 17, 24, 2), 'vista-bottom': lift('Vista Express', 0, 17, 24, -2), 'vista-top': lift('Vista Express', 1, 17, 24, 2),
+  'mthood-tower': tower('Mount Hood Express', 5, 7, 7, 1.5, -1), 'star-tower': tower('Shooting Star Express', 5, 7, 7, 1.5, -1), 'cascade-tower': tower('Cascade Express', 5, 7, 7, 1.5, -1), 'hoodriver-tower': tower('Hood River Express', 5, 7, 7, 1.5, -1), 'stadium-tower': tower('Stadium Express', 3, 7, 7, 1.5, -1), 'vista-tower': tower('Vista Express', 5, 7, 7, 1.5, -1),
+  'mthood-chair': chair('Mount Hood Express', 4, 3, -2), 'star-chair': chair('Shooting Star Express', 4, 3, -2), 'cascade-chair': chair('Cascade Express', 4, 3, -2), 'hoodriver-chair': chair('Hood River Express', 4, 3, -2), 'stadium-chair': chair('Stadium Express', 4, 3, -2), 'vista-chair': chair('Vista Express', 4, 3, -2),
+  lodge: `(g) => ({ eye: [110, g.world.height(110, 130) + 22, 130], to: [-10, g.world.height(-10, -10) + 5, -10] })`, 'lodge-snow': `(g) => ({ eye: [30, g.world.height(30, -95) + 2, -95], to: [0, g.world.height(0, 0) + 6, 0] })`,
+};

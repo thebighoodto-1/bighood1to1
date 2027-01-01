@@ -157,6 +157,15 @@ async function start() {
     meter.frame(now, { logic: drawing - began, draw: performance.now() - drawing });
   };
   renderer.setAnimationLoop(frame);
-  window.game = { renderer, get skier() { return s; }, lifts, runs, world, dropIn, camera, sound }; // handy from the browser console
+  /** For tools/shots.mjs: put the free camera at `eye` looking at `to` with everything there loaded, the skier standing at `stand`. */
+  const look = (eye, to, stand = to) => {
+    dropIn({ x: stand[0], z: stand[2], heading: world.downhill?.(stand[0], stand[2]) ?? [0, -1], speed: 0 });
+    camera.position.set(...eye); camera.lookAt(...to);
+    if (free.active) free.toggle(); free.toggle();
+    view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p));
+  };
+  /** Run one frame by hand, `ms` after the last one (stop the loop first with renderer.setAnimationLoop(null)). */
+  const tick = (ms = 16) => frame(last + ms);
+  window.game = { renderer, scene, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });
