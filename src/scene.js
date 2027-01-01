@@ -1,48 +1,81 @@
-// Renderer, sky, light and camera.
+// Renderer, light and camera, and how light behaves on every surface: sun through the air, blue sky, snow throwing light back up.
 import * as THREE from 'three';
-import { AIR, scatter, display, sunColour } from './world/meadows/atmosphere.js';
+import { airColour, airThickness, sunColour, BRIGHT } from './world/meadows/atmosphere.js';
+import { conditions } from './world/meadows/conditions.js';
+import { patchShadows, createShadows } from './shadows.js';
 
-/** Direction to the sun: a low winter afternoon, so bumps and tracks throw shadows. */
-export const SUN = new THREE.Vector3(-0.55, 0.52, 0.66).normalize();
+/** Direction to the sun. */
+export const SUN = new THREE.Vector3(...conditions.sun);
+const num = n => n.toFixed(7), vec = v => `vec3(${v.map(num).join(', ')})`;
 
-/** Aerial perspective on every surface that takes fog: light lost on the way is replaced by light the air scatters in,
- * colour by colour, so near ridges turn blue and the farthest melt into the horizon sky. */
-function aerialScattering() {
-  const C = THREE.ShaderChunk, s = [SUN.x, SUN.y, SUN.z], flat = Math.hypot(s[0], s[2]);
-  const vec = v => `vec3(${v.map(n => n.toFixed(5)).join(', ')})`;
-  // the sky's own colour along the horizon: towards the sun, to the side, and away from it
-  const [to, side, away] = [0, Math.PI / 2, Math.PI].map(a => display(scatter([Math.cos(a), 0.035, Math.sin(a)], [flat, s[1], 0])).map(v => v ** 2.2));
-  // air thickness per metre: molecules (boosted so it reads at game scale) plus grey haze
-  const beta = AIR.BETA_R.map(b => b * 5 + 0.000045);
+/** Film response: gentle in the shade, rolling off softly in sunlit snow so it keeps its shape. Colours do not skew. */
+const FILM = `vec3 film(vec3 c) { c = max(c, 0.0); return 1.0 - exp(-c * (c * 0.55 + 1.0) * ${num(BRIGHT)}); }`;
+
+/** Aerial perspective: light lost on the way is replaced by light the air scatters in, colour by colour, so near ridges turn
+ *  blue and the farthest melt into the horizon sky. Worked out in real light, before the film response, like the sky itself. */
+function patchAir() {
+  const C = THREE.ShaderChunk, flat = Math.hypot(SUN.x, SUN.z), [to, side, away] = [0, Math.PI / 2, Math.PI].map(a => airColour(a, conditions));
   C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
   C.fog_vertex += '\n#ifdef USE_FOG\n vFogRay = mvPosition.xyz * mat3(viewMatrix);\n#endif';
-  C.fog_pars_fragment += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
-  C.fog_fragment = `#ifdef USE_FOG
-    float path = length(vFogRay);
-    float rise = vFogRay.y / 1800.0; // the air thins with height, so peaks stay clearer than valleys
-    float thin = exp(-max(cameraPosition.y - 200.0, -400.0) / 1800.0) * (abs(rise) > 0.001 ? (1.0 - exp(-rise)) / rise : 1.0);
-    vec3 kept = exp(-${vec(beta)} * max(path - 100.0, 0.0) * clamp(thin, 0.15, 1.6));
-    vec2 look = normalize(vFogRay.xz + 1e-5);
-    float toSun = dot(look, ${`vec2(${(s[0] / flat).toFixed(5)}, ${(s[2] / flat).toFixed(5)})`});
-    vec3 air = toSun > 0.0 ? mix(${vec(side)}, ${vec(to)}, toSun * toSun) : mix(${vec(side)}, ${vec(away)}, -toSun);
-    gl_FragColor.rgb = pow(pow(max(gl_FragColor.rgb, 0.0), vec3(2.2)) * kept + air * (1.0 - kept), vec3(1.0 / 2.2));
+  C.fog_pars_fragment += `\n#ifdef USE_FOG
+    varying vec3 vFogRay;
+    vec3 throughAir(vec3 light) {
+      float path = length(vFogRay), rise = vFogRay.y / 1800.0; // the air thins with height, so peaks stay clearer than valleys
+      float thin = exp(-max(cameraPosition.y - 200.0, -400.0) / 1800.0) * (abs(rise) > 0.001 ? (1.0 - exp(-rise)) / rise : 1.0);
+      vec3 kept = exp(-${vec(airThickness(conditions))} * max(path - ${conditions.snow ? '0.0' : '100.0'}, 0.0) * clamp(thin, 0.15, 1.6));
+      float toSun = dot(normalize(vFogRay.xz + 1e-5), vec2(${num(SUN.x / flat)}, ${num(SUN.z / flat)}));
+      return light * kept + (toSun > 0.0 ? mix(${vec(side)}, ${vec(to)}, toSun * toSun) : mix(${vec(side)}, ${vec(away)}, -toSun)) * (1.0 - kept);
+    }
   #endif`;
+  C.fog_fragment = '';
+  C.tonemapping_fragment = `#ifdef USE_FOG
+    gl_FragColor.rgb = throughAir(gl_FragColor.rgb);
+  #endif\n` + C.tonemapping_fragment;
+  C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `${FILM}\nvec3 CustomToneMapping(vec3 color) { return film(color * toneMappingExposure); }`);
+}
+
+/** Sun (with every shadow picture applied), then light from the whole sky and from the snow all round. */
+function patchLight() {
+  const C = THREE.ShaderChunk;
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(/#if \( NUM_DIR_LIGHTS > 0 \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, `
+    #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+      getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
+        if (receiveShadow) directLight.color *= sunShadow();
+      #endif
+      #ifdef SUNLIT
+        directLight.color *= SUNLIT;
+      #endif
+      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    #endif`);
+  // the sky is brighter round the sun, so even the shade has a light side and a dark side
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );', `irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )
+      #if NUM_DIR_LIGHTS > 0
+        * (1.0 + 0.22 * dot(geometryNormal, directionalLights[ 0 ].direction))
+      #endif
+      ;`);
+  // reflections come from the sky picture, but soft light only from the hemisphere above, or it would be counted twice
+  C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '');
 }
 
 export function createScene(inPark) {
-  if (!inPark) aerialScattering();
+  if (!inPark) { patchAir(); patchShadows(); patchLight(); }
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
   scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(0xb8cbe4, 0.0001);
   const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  if (!inPark) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; }
   document.body.prepend(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(inPark ? 0xdcebff : 0x86ade8, inPark ? 0x8090a8 : 0x98a4bc, inPark ? 1.4 : 1.1)); // blue sky above, snow bounce below
-  const sun = new THREE.DirectionalLight(inPark ? 0xfff0dd : 0xffead0, inPark ? 1.8 : 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  const half = inPark ? 15 : 45; Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: 200 }); sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
-  if (!inPark) sun.color.setRGB(...sunColour([SUN.x, SUN.y, SUN.z]));
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-  return { scene, camera, renderer, sun };
+  if (!inPark) {
+    renderer.toneMapping = THREE.CustomToneMapping;
+    const sky = new THREE.HemisphereLight(); sky.color.setRGB(...conditions.sky); sky.groundColor.setRGB(...conditions.bounce); scene.add(sky);
+    return { scene, camera, renderer, shadows: createShadows(renderer, scene, camera, new THREE.Color().setRGB(...sunColour(conditions.sun)), conditions.direct, conditions.sun) };
+  }
+  scene.add(new THREE.HemisphereLight(0xdcebff, 0x8090a8, 1.4));
+  const sun = new THREE.DirectionalLight(0xfff0dd, 1.8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, far: 200 }); sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+  const toSun = SUN.clone().multiplyScalar(90);
+  return { scene, camera, renderer, shadows: { update(at) { sun.target.position.copy(at); sun.position.copy(at).add(toSun); }, refresh() {} } };
 }

@@ -1,49 +1,51 @@
-// Shadows for trees too far for the shadow map: every tree stamps a soft shape, stretched away from the sun, into a
-// top-down picture of the ground that the snow then reads.
+// Tree shadows. The trees you see are not the ones that cast: each big shadow picture gets its own set of plain solid trees,
+// laid out only when it is redrawn. So shadows never come and go with the view, hold still while boughs sway, and cost little.
 import * as THREE from 'three';
-import { STRIDE } from './forest.js';
+import { STRIDE, hash } from './forest.js';
+import { KINDS } from './shapes.js';
 
-const SIZE = 640, RES = 1024, MAX = 16000;
-export const shadeUniforms = { treeShade: { value: null }, shadeBox: { value: new THREE.Vector4(0, 0, SIZE, 0) }, shadeFocus: { value: new THREE.Vector2() } };
+export const NEAR_LAYER = 2, FAR_LAYER = 3; // camera layers: what casts into the near and the far picture
+const REACH = 640, lists = { now: [] }, corner = new WeakMap();
 
-export function createTreeShade(renderer, sunDir) {
-  const rt = new THREE.WebGLRenderTarget(RES, RES, { depthBuffer: false });
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
-  g.filter = 'blur(3px)'; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 250);
-  for (let i = 0; i <= 8; i++) { const y = 225 - i * 25, w = 26 * (1 - i / 9); g.lineTo(32 - w, y); g.lineTo(32 - w * 0.55, y - 14); } // left edge, ragged
-  for (let i = 8; i >= 0; i--) { const y = 225 - i * 25, w = 26 * (1 - i / 9); g.lineTo(32 + w * 0.55, y - 14); g.lineTo(32 + w, y); }
-  g.fill();
-  const flat = Math.hypot(sunDir.x, sunDir.z), reach = flat / sunDir.y, ax = -sunDir.x / flat, az = -sunDir.z / flat; // shadows run away from the sun
-  const geo = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
-  const data = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); geo.setAttribute('tree', data);
-  const material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: new THREE.CanvasTexture(c) }, box: shadeUniforms.shadeBox, along: { value: new THREE.Vector2(ax, az) }, reach: { value: reach } },
-    vertexShader: `attribute vec4 tree; uniform vec4 box; uniform vec2 along; uniform float reach; varying vec2 vUv;
-      void main() { vUv = uv; vec2 p = tree.xy + along * ((position.y - 0.06) * tree.z * reach) + vec2(-along.y, along.x) * position.x * tree.w * 0.62;
-        gl_Position = vec4((p - box.xy) / box.z * 2.0 - 1.0, 0.0, 1.0); }`,
-    fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(map, vUv).r); }',
-    side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true,
-    blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-  });
-  const mesh = new THREE.Mesh(geo, material); mesh.frustumCulled = false;
-  const scene = new THREE.Scene(); scene.add(mesh); const cam = new THREE.Camera();
-  shadeUniforms.treeShade.value = rt.texture;
-  let at = null, seen = 0;
-  return {
-    reach: SIZE / 2,
-    /** lists = tree data of the squares around the camera. Redrawn only when you have moved or squares have arrived. */
-    update(eye, focus, lists) {
-      shadeUniforms.shadeFocus.value.set(focus.x, focus.z);
-      if (at && Math.hypot(eye.x - at.x, eye.z - at.z) < 24 && lists.length === seen) return;
-      at = { x: eye.x, z: eye.z }; seen = lists.length;
-      let n = 0; const a = data.array;
-      for (const t of lists) for (let i = 0; i < t.length && n < MAX; i += STRIDE) { a.set([t[i], t[i + 2], t[i + 3], t[i + 4]], n * 4); n++; }
-      geo.instanceCount = n; data.clearUpdateRanges(); data.addUpdateRange(0, n * 4); data.needsUpdate = true;
-      shadeUniforms.shadeBox.value.set(eye.x - SIZE / 2, eye.z - SIZE / 2, SIZE, 1);
-      const was = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-      renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
-      renderer.setRenderTarget(was); renderer.setClearColor(colour, alpha);
-    },
-  };
+/** Whorls of pointed boughs round a trunk, all solid: seen from the sun it has a fir's ragged outline. */
+function caster(tiers, boughs, rough) {
+  const pos = []; let k = 0; const rnd = () => hash(k++, 3, 17), girth = KINDS[0].girth;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / tiers, y = 0.08 + 0.9 * f, n = f > 0.7 ? boughs - 2 : boughs;
+    for (let b = 0; b < n; b++) {
+      const a = (b + rnd() * 0.7) / n * 6.283 + t * 2.4, len = (girth * (1 - f) ** 0.8 + 0.014) * (0.75 + 0.45 * rnd()), c = Math.cos(a), s = Math.sin(a), w = len * 0.3, r = len * 0.35;
+      if (rough) pos.push(0, y + len * 0.5, 0, c * len * 0.8 - s * len * 0.62, y - len * 0.3, s * len * 0.8 + c * len * 0.62, c * len * 0.8 + s * len * 0.62, y - len * 0.3, s * len * 0.8 - c * len * 0.62);
+      else pos.push(0, y + len * 0.12, 0, c * r - s * w, y - len * 0.05, s * r + c * w, c * len, y - len * 0.3, s * len, 0, y + len * 0.12, 0, c * len, y - len * 0.3, s * len, c * r + s * w, y - len * 0.05, s * r - c * w);
+    }
+  }
+  for (const [a, b] of [[0, 2.1], [1.57, 3.67]]) { const r = 0.028; pos.push(Math.cos(a) * r, -0.03, Math.sin(a) * r, Math.cos(b + 1) * r, -0.03, Math.sin(b + 1) * r, 0, 0.9, 0); } // trunk
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
 }
+
+/** Trees for one shadow picture; `lay` fills it with every tree in the squares that touch the circle. */
+function casters(tiers, boughs, most, layer, rough) {
+  const geo = caster(tiers, boughs, rough), data = new THREE.InstancedInterleavedBuffer(new Float32Array(most * STRIDE), STRIDE); data.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(data, 4, 0)); geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(data, 4, 4)); geo.instanceCount = 1;
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depth.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec4 iA; attribute vec4 iB;\n' + sh.vertexShader.replace('#include <begin_vertex>', `float cs = cos(iB.z), sn = sin(iB.z);
+    vec3 transformed = iA.xyz + vec3((cs * position.x + sn * position.z) * iB.x, position.y * iA.w, (cs * position.z - sn * position.x) * iB.x);`); };
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); mesh.customDepthMaterial = depth;
+  mesh.castShadow = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.layers.set(layer);
+  mesh.userData.lay = (x, z, radius) => {
+    let n = 0;
+    for (const t of lists.now) {
+      if (!t.length) continue;
+      let c = corner.get(t); if (!c) corner.set(t, c = [Math.floor(t[0] / 128) * 128, Math.floor(t[2] / 128) * 128]);
+      if (Math.hypot(Math.max(c[0] - x, 0, x - c[0] - 128), Math.max(c[1] - z, 0, z - c[1] - 128)) > radius || (n + t.length) > data.array.length) continue;
+      data.array.set(t, n); n += t.length;
+    }
+    geo.instanceCount = n / STRIDE; data.clearUpdateRanges(); data.addUpdateRange(0, n); data.needsUpdate = true; mesh.visible = n > 0; return n / STRIDE;
+  };
+  return mesh;
+}
+/** Made once; shadows.js puts them in the scene and lays them out. */
+export const treeCasters = { [NEAR_LAYER]: casters(15, 8, 4000, NEAR_LAYER), [FAR_LAYER]: casters(4, 4, 22000, FAR_LAYER, true) };
+/** How many squares of trees are known; when it changes, more forest has arrived. */
+export const treesKnown = () => lists.now.length;
+
+export const createTreeShade = () => ({ reach: REACH, update(eye, focus, around) { lists.now = around; } });

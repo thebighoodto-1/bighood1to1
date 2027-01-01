@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import './style.css';
 import { setWorld } from './world/current.js';
 import { createScene, SUN } from './scene.js';
+import { conditions } from './world/meadows/conditions.js';
 import { createSky } from './world/meadows/sky.js';
 import { createSkier, reset, step } from './ski/physics.js';
 import { SIZE } from './rider/character.js';
@@ -47,7 +48,7 @@ const inPark = new URLSearchParams(location.search).has('park');
 
 async function start() {
   const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
-  const { scene, camera, renderer, sun } = createScene(inPark);
+  const { scene, camera, renderer, shadows } = createScene(inPark);
   const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
   const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
   if (!inPark) { gradeLifts(world, lines); for (const l of lines) l.settle(); } // station pads first (the builder copies the ground), then fit the ropes over it
@@ -56,18 +57,19 @@ async function start() {
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null;
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
-  const sky = inPark ? null : createSky(scene, SUN);
+  const sky = inPark ? null : createSky(scene, SUN, renderer);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
   const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null, goal: 1 }));
   const base = inPark ? null : buildBase(scene, world);
   const liftSpeed = createLiftSpeed();
   const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p)) || !!base?.hit(p);
-  const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
+  const model = createRiderModel(scene); model.rider.userData.moving = true; // (its shadow is redrawn every frame)
+  const poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
   const meter = createMeter(renderer, $('fps'));
-  const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
+  const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); shadows.refresh(); };
   const dropIn = at => { const [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z]; spawn = { ...at, x, z }; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn, runs);
@@ -81,7 +83,7 @@ async function start() {
     reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
     cancelRides(); ragdoll.clear(); follow.snap(s.p, s.v);
   };
-  const sound = createSound(), breeze = { base: 3, gust: 0 }; let woods = 0;
+  const sound = createSound(), breeze = { base: conditions.wind.base, gust: 0 }; let woods = 0;
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.start()); // browsers only allow sound after a press
   const free = createFreeCamera(camera, renderer.domElement);
   const input = createInput(code => {
@@ -111,8 +113,7 @@ async function start() {
   $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : '<a href="./?park">Go to the practice park</a>';
 
   await model.ready; // the skier has to be in the scene to be warmed up with everything else
-  restart(); warmUp(renderer, scene, camera); $('loading').hidden = true;
-  const SUN_AT = SUN.clone().multiplyScalar(90);
+  restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera); $('loading').hidden = true;
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const head = new THREE.Vector3(), feet = new THREE.Vector3();
@@ -151,11 +152,11 @@ async function start() {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes(), !s.grounded && !s.rail && !riding ? s.q : null);
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
-    sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
+    shadows.update(at);
     sky?.follow(camera.position);
     base?.update(camera);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
-    { const t = now / 1000, a = 0.5 + 0.5 * Math.sin(t * 0.31) * Math.sin(t * 0.127 + 1); breeze.gust = a * a * (0.8 + 0.2 * Math.sin(t * 1.7)); treeWind.value.set(t % 7200, breeze.gust); } // gusts that come and go; trees sway with what you hear
+    breeze.gust = conditions.wind.gust(now / 1000); treeWind.value.set(now / 1000 % 7200, breeze.gust * Math.min(1.6, 0.5 + breeze.base / 7)); // trees sway with the wind you hear
     if (woodland) woods += (forest.around(camera.position) - woods) * Math.min(1, dt);
     sound.update({ s, inp, dt, impact, camera, list: lifts, ride: sitting, body: ragdoll.active, woods, wind: breeze });
     liftSpeed.follow(sitting ? ridden : null);
@@ -174,6 +175,6 @@ async function start() {
   };
   /** Run one frame by hand, `ms` after the last one (stop the loop first with renderer.setAnimationLoop(null)). */
   const tick = (ms = 16) => frame(last + ms);
-  window.game = { renderer, scene, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
+  window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });

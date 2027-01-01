@@ -7,7 +7,7 @@ import { createTreeShade } from './shade.js';
 import { STRIDE, packTrees } from './forest.js';
 import { outOfSight, band } from '../occlusion.js';
 
-const SHADOW = 45;
+const SHADOW = 0; // trees off screen need no drawing: shadows have their own casters (shade.js)
 
 export function buildForestView(scene, renderer, forest, builder, sunDir) {
   const shade = createTreeShade(renderer, sunDir), models = createTreeModels(), cache = new Map(), pending = new Set(); let frame = 0, shown = [], close = [];
