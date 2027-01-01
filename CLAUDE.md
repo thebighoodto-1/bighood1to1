@@ -15,7 +15,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 ## 1. State right now
 
 - **Live on `main`: v62.** Trees grow only in OpenStreetMap woodland. Latest game commit `f054864`.
-- **Unfinished, not on GitHub: v63 trees** (better model, 3D levels of detail to the horizon). It was written in the original chat session's container, passed `npm test` and `npm run build`, and was never looked at in the running game or measured. Section 10 describes it well enough to rebuild. Check `git log` and `git ls-remote origin` first in case it has been pushed since.
+- **Unfinished, on branch `v63-trees-wip` (not merged, not deployed): v63 trees** (better model, 3D levels of detail to the horizon). It passes `npm test` and `npm run build`, and has never been looked at in the running game or measured. See section 10. Merge into `main` only after checking it.
 - **Waiting on the owner:** re-run `/bake/osm.html` and upload the new `meadows-osm.json` to `public/data`. The file in the repo predates v62: it has no `holes` (clearings inside woods are filled with trees) and its woodland query did not cover the far corners of the terrain.
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
 
@@ -217,9 +217,9 @@ The other lifts in the map data are not built.
 
 **What the owner dislikes about this:** the far pictures look pixelated and flat. They want a better model and **3D trees as far as the eye can see**, with LOD changes you cannot notice, photorealistic.
 
-## 10. v63 tree work (not in the repo)
+## 10. v63 tree work (branch `v63-trees-wip`)
 
-Design, as written and unit tested. Rebuild from this if the code was never pushed.
+The design, as written and unit tested on the branch. Paths are under `src/world/meadows/`.
 
 - New `trees/levels.js`: `ROOT = 4096`, `REACH = 16384`; `FULL_IN 55, FULL_OUT 70, NEAR_IN 170, NEAR_OUT 200`.
 
