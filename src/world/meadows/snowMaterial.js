@@ -1,6 +1,5 @@
 // What the ground looks like, painted per pixel: wind-textured snow, glitter, banded rock and forest floor.
 import * as THREE from 'three';
-import { shadeUniforms } from './trees/shade.js';
 import { runUniforms } from './runMap.js';
 
 const noiseMap = (() => {
@@ -11,10 +10,10 @@ const noiseMap = (() => {
 
 /** powder = shared deformation state; patch = true for the fine mesh that the skis dent. */
 export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
   material.customProgramCacheKey = () => (patch ? 'powder' : cut ? 'cut' : 'ground');
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, powder.uniforms, shadeUniforms, runUniforms, { noiseMap: { value: noiseMap } });
+    Object.assign(shader.uniforms, powder.uniforms, runUniforms, { noiseMap: { value: noiseMap } });
     shader.uniforms.sunDir = { value: sunDir.clone().normalize() };
     const dent = `uniform sampler2D deformMap; uniform vec4 hole; uniform sampler2D runMap; uniform vec4 runBox;
       vec4 runAt(vec2 p) { return textureLod(runMap, (p - runBox.xy) * runBox.zw, 0.0); }
@@ -36,7 +35,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         return mix(mix(texelFetch(heightMap, i, 0).r, texelFetch(heightMap, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(heightMap, i + ivec2(0, 1), 0).r, texelFetch(heightMap, i + ivec2(1, 1), 0).r, f.x), f.y);
       }
     ` + shader.vertexShader;
-    shader.fragmentShader = dent + `uniform sampler2D treeShade; uniform vec4 shadeBox; uniform vec2 shadeFocus; uniform vec3 sunDir; varying float vWood; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
+    shader.fragmentShader = '#define SUNLIT vLit\n' + dent + `uniform vec3 sunDir; varying float vWood; varying float vLit; varying vec3 vAt; varying vec3 vUpN;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       uniform sampler2D noiseMap; // the same value noise as before, read from a picture instead of computed
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); return textureLod(noiseMap, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
@@ -96,11 +95,6 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           vec3 canopy = mix(vec3(0.018, 0.045, 0.045), vec3(0.06, 0.105, 0.095), patchy);
           diffuseColor.rgb = mix(diffuseColor.rgb, canopy, clamp(wood * (mix(0.55, 0.85, smoothstep(1500.0, 5000.0, far)) + 0.9 * smoothstep(0.25, 0.75, crowns)), 0.0, 0.93));
         }
-        diffuseColor.rgb *= mix(vec3(0.68, 0.76, 0.90), vec3(1.0), vLit); // blue shade cast by the mountain
-        vec2 su = (vAt.xz - shadeBox.xy) / shadeBox.z;
-        float inside = shadeBox.w * smoothstep(0.0, 0.08, min(min(su.x, su.y), min(1.0 - su.x, 1.0 - su.y)));
-        float under = textureLod(treeShade, su, 0.0).r * inside * smoothstep(30.0, 44.0, max(abs(vAt.x - shadeFocus.x), abs(vAt.z - shadeFocus.y))); // nearer than this the shadow map does it
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.62, 0.86), under);
         ${patch ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.81, 0.97), clamp(-dent(vAt.xz) * 3.0, 0.0, 1.0) * fade(vAt.xz)); // packed blue inside the trench' : ''}`)
       .replace('#include <normal_fragment_maps>', `
         {

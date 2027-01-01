@@ -9,7 +9,7 @@ export const SUN = new THREE.Vector3(...conditions.sun);
 const num = n => n.toFixed(7), vec = v => `vec3(${v.map(num).join(', ')})`;
 
 /** Film response: gentle in the shade, rolling off softly in sunlit snow so it keeps its shape. Colours do not skew. */
-export const FILM = `vec3 film(vec3 c) { c = max(c, 0.0); return 1.0 - exp(-c * (c * 0.55 + 1.0) * ${num(BRIGHT)}); }`;
+const FILM = `vec3 film(vec3 c) { c = max(c, 0.0); return 1.0 - exp(-c * (c * 0.55 + 1.0) * ${num(BRIGHT)}); }`;
 
 /** Aerial perspective: light lost on the way is replaced by light the air scatters in, colour by colour, so near ridges turn
  *  blue and the farthest melt into the horizon sky. Worked out in real light, before the film response, like the sky itself. */
@@ -42,6 +42,9 @@ function patchLight() {
       getDirectionalLightInfo( directionalLights[ 0 ], directLight );
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
         if (receiveShadow) directLight.color *= sunShadow();
+      #endif
+      #ifdef SUNLIT
+        directLight.color *= SUNLIT;
       #endif
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     #endif`);

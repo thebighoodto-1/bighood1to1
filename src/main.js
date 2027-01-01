@@ -169,6 +169,6 @@ async function start() {
   };
   /** Run one frame by hand, `ms` after the last one (stop the loop first with renderer.setAnimationLoop(null)). */
   const tick = (ms = 16) => frame(last + ms);
-  window.game = { renderer, scene, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
+  window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
 }
 start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });

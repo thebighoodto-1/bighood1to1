@@ -1,12 +1,13 @@
 // Sun shadows in three pictures: what moves (sharp, every frame), the trees and buildings around you, and everything further out.
 // The last two are only redrawn once you have moved on, which is what makes the longer reach affordable.
 import * as THREE from 'three';
+import { treeCasters, treesKnown, NEAR_LAYER, FAR_LAYER } from './world/meadows/trees/shade.js';
 
-const MOVING = 1, STILL = 2, SIZE = 2048; // layers: who goes into which picture
+const MOVING = 1, SIZE = 2048; // (layers say who goes into which picture)
 const MAPS = [
   { half: 40, back: 200, deep: 400, bias: 0.03, ahead: 0, layer: MOVING },
-  { half: 90, back: 300, deep: 600, bias: 0.09, ahead: 40, layer: STILL, step: 9, every: 90 },
-  { half: 420, back: 1000, deep: 2000, bias: 0.5, ahead: 220, layer: STILL, step: 60, every: 400 },
+  { half: 90, back: 300, deep: 600, bias: 0.09, ahead: 40, layer: NEAR_LAYER, step: 9, far: 260 },
+  { half: 420, back: 1000, deep: 2000, bias: 0.5, ahead: 220, layer: FAR_LAYER, step: 60, far: 560 },
 ];
 
 export function patchShadows() {
@@ -42,14 +43,15 @@ export function createShadows(renderer, scene, camera, colour, strength, sunDir)
     target.texture = depth; s.map = target; // hand the shaders the depths themselves
     const aim = s.updateMatrices; s.updateMatrices = function (l) { camera.layers.mask = 1 << m.layer; aim.call(this, l); }; // three asks the camera's layers what may cast
     scene.add(light, light.target);
-    return { ...m, light, at: new THREE.Vector3(1e9, 0, 0), age: 1e9 };
+    return { ...m, light, at: new THREE.Vector3(1e9, 0, 0), age: 1e9, trees: 0 };
   });
   const draw = renderer.shadowMap.render; renderer.shadowMap.render = (...a) => { const was = a[2].layers.mask; draw.apply(renderer.shadowMap, a); a[2].layers.mask = was; };
 
+  scene.add(...Object.values(treeCasters));
   /** Sort everything that casts into moving and still. userData.moving on a thing counts for all its parts. */
   const sort = (o, moving = false) => {
     moving ||= !!o.userData.moving;
-    if (o.castShadow && !o.isLight) { o.userData.moving = moving; o.layers.enable(moving ? MOVING : STILL); }
+    if (o.castShadow && !o.isLight && !o.customDepthMaterial) { o.userData.moving = moving; if (moving) o.layers.enable(MOVING); else { o.layers.enable(NEAR_LAYER); o.layers.enable(FAR_LAYER); } } // (trees have stand-ins)
     for (const c of o.children) sort(c, moving);
   };
   const p = new THREE.Vector3(), q = new THREE.Vector3(), ahead = new THREE.Vector3(), stats = { redrawn: '' };
@@ -59,8 +61,8 @@ export function createShadows(renderer, scene, camera, colour, strength, sunDir)
     for (const m of maps) {
       m.age++; p.copy(focus).addScaledVector(ahead, m.ahead);
       if (m.step) {
-        if (!now && (stats.redrawn || (m.at.distanceTo(p) < m.step && m.age < m.every))) continue;
-        sort(scene); stats.redrawn += m.half; m.age = 0; m.light.shadow.needsUpdate = true;
+        if (!now && (stats.redrawn || (m.at.distanceTo(p) < m.step && m.age < 1e8 && (m.trees === treesKnown() || m.age < 30)))) continue;
+        sort(scene); treeCasters[m.layer].userData.lay(p.x, p.z, m.far); m.trees = treesKnown(); stats.redrawn += `${m.half} `; m.age = 0; m.light.shadow.needsUpdate = true;
       }
       m.at.copy(p);
       // move in whole texels, or edges crawl as you ski

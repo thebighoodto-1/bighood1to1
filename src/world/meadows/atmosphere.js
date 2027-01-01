@@ -32,10 +32,10 @@ export function scatter(d, s) {
   }
   // light scattered more than once fills in evenly from all sides: it is what keeps the horizon pale instead of yellow
   const fill = BETA_R.map((b, c) => 1 - Math.exp(-(b * r + BETA_M * 1.1 * m + OZONE[c] * o)));
-  return [0, 1, 2].map(c => SUNLIGHT * (sumR[c] * BETA_R[c] * (pr + 0.018) + sumM[c] * BETA_M * pm + fill[c] * 0.026 * [0.86, 0.96, 1.06][c] * Math.min(1, s[1] * 2.5 + 0.1)));
+  return [0, 1, 2].map(c => SUNLIGHT * (sumR[c] * BETA_R[c] * (pr + 0.018) + sumM[c] * BETA_M * pm + fill[c] * 0.032 * [0.84, 0.9, 1.25][c] * Math.min(1, s[1] * 2.5 + 0.1)));
 }
 /** How the sky's brightness sits beside sunlit snow, and how strongly the picture is exposed. */
-export const SKY_GAIN = 0.42, BRIGHT = 2.1;
+export const SKY_GAIN = 0.4, BRIGHT = 1.62;
 const DULL = [0.56, 0.6, 0.66]; // the grey of thick cloud
 /** Sky light in direction d as the scene sees it: clear air, greyed by whatever cloud there is. */
 export function skyLight(d, { sun, veil }) {
@@ -46,5 +46,5 @@ export function skyLight(d, { sun, veil }) {
 export const airColour = (a, sky) => skyLight([Math.cos(a), 0.035, Math.sin(a)], sky);
 /** Air per metre, colour by colour: molecules (boosted so it reads at this scale) plus grey haze. */
 export const airThickness = ({ haze }) => BETA_R.map(b => b * 5 + 0.000015 + haze);
-/** Colour of direct sunlight after crossing the air, brightest channel 1. */
-export function sunColour(s) { const t = through(...depth([0, PLANET + ALTITUDE, 0], s, 32)), top = Math.max(...t); return t.map(v => v / top); }
+/** Colour of direct sunlight after crossing the air, brightest channel 1. Half way to white, as the eye (and a camera) adapts to it. */
+export function sunColour(s) { const t = through(...depth([0, PLANET + ALTITUDE, 0], s, 32)), top = Math.max(...t); return t.map(v => 0.5 + 0.5 * v / top); }

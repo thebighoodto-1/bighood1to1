@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { skyLight } from './atmosphere.js';
 import { conditions } from './conditions.js';
-import { FILM } from '../../scene.js';
 
 const W = 128, H = 96, num = n => n.toFixed(6);
 export function createSky(scene, sunDir, renderer) {
@@ -20,7 +19,7 @@ export function createSky(scene, sunDir, renderer) {
   const paint = (floor, after) => new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }',
-    fragmentShader: `uniform vec3 sunDir; uniform sampler2D skyMap; varying vec3 vDir; ${FILM}
+    fragmentShader: `uniform vec3 sunDir; uniform sampler2D skyMap; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir); float up = max(d.y, 0.0);
         float az = acos(clamp(dot(normalize(d.xz + 1e-5), normalize(sunDir.xz)), -1.0, 1.0)) / 3.14159265;
@@ -34,7 +33,7 @@ export function createSky(scene, sunDir, renderer) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), paint(`
         float s = max(dot(d, sunDir), 0.0);
         col += vec3(1.0, 0.95, 0.86) * ${num(clear)} * (pow(s, 1400.0) * 0.5 + pow(s, 90.0) * 0.07 + 6.0 * smoothstep(0.99985, 0.99993, s));`, `
-        gl_FragColor.rgb = film(gl_FragColor.rgb);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // breaks up the steps a smooth sky shows on screen`));
   dome.frustumCulled = false; dome.renderOrder = 1000; // drawn last, so only the pixels that show sky are shaded
