@@ -37,6 +37,8 @@ export function createSound(make = () => new AudioContext()) {
     get on() { return !!G; },
     get muted() { return muted; },
     mute() { muted = !muted; try { localStorage.muted = muted ? '1' : ''; } catch { /* private window */ } if (G) G.set(G.master.gain, muted ? 0 : LOUD, 0.02); },
+    /** Stop the sound system for a moment and start it again, as leaving the tab does. */
+    rest(ms = 400) { if (!G) return; G.ctx.suspend?.(); setTimeout(() => { if (G && !document.hidden) G.ctx.resume?.(); }, ms); },
     /** Small interface blip for markers, maps and camera. */
     blip(f = 620) { G?.tone({ f, to: f * 1.35, level: 0.07, long: 0.09 }); },
     /** How loud the mix is right now, for testing. */

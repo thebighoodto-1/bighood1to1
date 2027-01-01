@@ -71,7 +71,12 @@ async function start() {
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
-  const meter = createMeter(renderer, $('fps'));
+  let hold = 0; // until then the game stands still
+  const meter = createMeter(renderer, $('fps'), [
+    { name: 'resting the sound', run: () => sound.rest() },
+    { name: 'resting the drawing', run() { hold = performance.now() + 500; } },
+    { name: 'hiding the picture', run() { const c = renderer.domElement; hold = performance.now() + 250; c.style.display = 'none'; setTimeout(() => { c.style.display = ''; }, 200); } },
+  ]);
   const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); shadows.refresh(); };
   /** Is there a tree, tower, wall or boulder here? And the nearest spot where there is not. */
   const solidAt = (x, z) => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
@@ -136,6 +141,7 @@ async function start() {
     return model.rider.localToWorld(head.copy(J.head).multiplyScalar(SIZE).add(feet));
   };
   const frame = now => {
+    if (now < hold) { last = now; return; }
     const began = performance.now();
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
     let inp = input.read(dt), impact = 0;
@@ -173,7 +179,7 @@ async function start() {
     liftSpeed.follow(sitting ? ridden : null);
     hud.update(s);
     const drawing = performance.now();
-    renderer.render(scene, camera);
+    meter.draw(() => renderer.render(scene, camera));
     meter.frame(now, { logic: drawing - began, draw: performance.now() - drawing });
   };
   renderer.setAnimationLoop(frame);

@@ -16,7 +16,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 - **Live on `main`: v68**: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) and much cheaper trees (v68). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
-- **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. On v67 the owner saw 13 fps, but 30-45 for 10 s after a break: probably the graphics chip slowing down (see the log). Ask how v68 runs, and about heat.
+- **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner says v68 is very smooth, then sticks at 13 fps; v69 is meant to fix or explain that (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
 
 ## Progress log
@@ -25,8 +25,9 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
+- **2027-01-01, v69 (on the development branch until released), the stuck 13 fps.** Owner on v68: very smooth for 10-15 s, then 13 fps *until they leave the tab and return*, which puts it right **instantly**. So not simply heat, as first thought. Found: `meter.js` raised sharpness 6, 12 and 18 s into smooth play and repeated that after every drop. Now a sharpness that failed is not tried again that visit, and time in another tab is not counted. What keeps it stuck is *not known*: so when it sticks, the game does by hand what leaving the tab does (rests the sound, rests the drawing, hides the picture) and the readout says what changed and which one helped. Checked: 34 tests, a forced slowdown in the built game, keys. *Unconfirmed:* whether it cures the owner's computer. **Ask for the lines at the top right** ("slowed from ... put right by ...").
 - **2027-01-01, v68, lighter trees.** Owner asked for cheaper trees, allowed 2D ones, and wants no loss of quality. Trees beyond 55-70 m are now pictures of the close-up model, single triangles beyond 1.3 km. Software drawing against v67: glade 1439 to 938 ms, ungroomed run 1809 to 1129 ms (35-38% less), about 40% of the triangles. Also fixed: glowing rims on tree edges. Checked: 29 tests, screenshots beside v67 and beside real models, golden and storm skies, keys at 44,100 and 48,000 Hz and with no sound device, cost while moving (948 to 562 ms), and seven steps of 3 m through the change-over (no visible jump). Load took 25 s against 18 in software drawing, because the pictures are taken then; it should be brief on a real card. Released without a frame cap, as the owner chose. *Unconfirmed:* real frame rate and load time.
-- **2027-01-01, owner on v67: 13 fps, but 30-45 for about 10 s after leaving the tab and coming back, even fast through deep forest.** Nothing in the game builds up (3.5 minutes of play with drawing off: game code, memory and scenery steady) and returning resets only sound and keys, so the likely cause is the graphics chip slowing itself down (heat, power limit or battery). *Unconfirmed:* asked them to watch the temperature and which GPU is used. Offered an optional 30 fps cap; they chose to release without it.
+- **2027-01-01, owner on v67: 13 fps, but 30-45 for about 10 s after leaving the tab and coming back, even fast through deep forest.** Nothing in the game builds up (3.5 minutes of play with drawing off: game code, memory and scenery steady) and returning resets only sound and keys, so heat or a power limit was suspected (see v69: less likely now). Offered an optional 30 fps cap; they chose to release without it.
 - **2027-01-01, v67, dead controls fixed.** Owner on v65: 7 8 9, M, L and jump did nothing, WASD and wind-ups only sometimes. Cause: the new echo was fixed at 44,100 Hz; browsers refuse that on a 48,000 Hz sound device, the error came back on every key press and threw the press away. Now the echo follows the device, and sound that fails is switched off without touching the controls. Checked: `tools/keys.mjs` at 44,100, 48,000, 96,000 Hz and with no sound device (v65 failed it at 48,000), plus two new tests. *Unconfirmed:* the owner's own computer. Another session had pushed its own v66 (`a1cf6d9`: ignore odd game controllers, a "free camera" message, input tests); the owner asked for it to be reverted in favour of this.
 - **2027-01-01, v65, owner's changes.** Trees turn white from 5,800 to 6,100 ft (was 6,200 to 6,600), and the readout shows elevation in feet.
 - **2027-01-01, v65, independent check and fixes.** A separate pass played the built game. Fixed: R after a fall now faces a clear way down (v64 put you back in front of the tree or tower: 51 of 53 towers and 36 of 42 trees crashed again with no steering; now 0 of 36 and 0 of 24); map drop-ins land clear of trees (37 of 48 crashed, now 0 of 37); on a chair in first person your neighbours' heads are whole; far snowy trees keep the near ones' patches; distant ropes fade instead of merging into a dark band; shadows follow the free camera; groomer, piers, poles and stairs are solid; queue gear stays 8 m off run centres. The help panel now has sky links. Load time equal to v64 (18 to 20 s here) after the woodland lookup was made quicker. **Cost against v64 (software drawing, short runs):** skiing through woods about 15% more (931 against 808 ms), still views 7 to 32% more (skiing 864/786, chair 1355/1265, lodge 990/795, snowy woods 1051/794). In the woods the extra is the trees. If the owner's frame rate drops, start with the far trees. *Unconfirmed:* real frame rate, how it sounds, flicker of glints and shadow edges in motion.
@@ -282,7 +283,7 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 - `occlusion.js`: ground and tree squares wholly behind a ridge are skipped, and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
 - `snowMaterial.js` skips rock, grain and sparkle where they would change nothing. Keep those guards.
 - Terrain and forest are built in a worker (at most 6 jobs in flight).
-- `meter.js` lowers pixel ratio (not below 1.1) under 32 fps and restores it above 50.
+- `meter.js` lowers pixel ratio (not below 1.1) under 32 fps and restores it above 50, but never back to a level that failed. When a smooth game turns slow for about 4.5 s it prints a "slowed from" line (graphics card time, game code, processor speed, sharpness, triangles, card name) and tries its `cures` in turn. `renderer.render` goes through `meter.draw` so the card can be timed.
 - **Lag spikes:** v61 loads the skier model before warm-up and renders two warm-up frames (three.js only has lights ready for the shadow pass on the second). The top-right readout records each 80–3000 ms frame and what caused it, for example `300 ms: drawing 250 ms, 1 new shader` or `mostly outside the game`. **If spikes are reported, ask for that line before changing anything.**
 
 **Practice park** (`?park`): 22° slope with rails, boxes, tubes and four tabletop jumps (lips at 150, 225, 305, 390 m).
@@ -336,12 +337,13 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v66 | another session's controls fix, reverted |
 | v67 | controls no longer die when sound cannot start |
 | v68 | far trees are pictures of the close-up model |
+| v69 | sharpness no longer climbs back to what failed; a stuck game is shaken loose and explained |
 
 ## 14. Outstanding goals
 
 In rough priority. Confirm with the owner before starting a large one.
 
-1. **Frame rate:** ask how v68 runs. If it is not enough: an optional frame cap, then the snow shader, now the largest cost.
+1. **Frame rate:** ask what v69's readout says about the stuck 13 fps. If it is not enough: an optional frame cap, then the snow shader, now the largest cost.
 2. Check clearings and far woodland from the new map data in play.
 3. **Lag spikes:** confirm with the readout on real hardware.
 4. **Steady 30 fps** while doing all of the above.
