@@ -8,7 +8,7 @@ import { LAYERS, layerIndex } from '../kit/surfaces.js';
 import { board, number, notice, signMaterial } from '../kit/signs.js';
 import { TRAIN, head, sheaves, midHead, farHead, mast, ladder, collar, foot, lamps, mastTop, frameTop, plateAt } from './tower.js';
 
-const NEAR = 65, MID = 230, FAR = 1600, ROPE = 1300, UP = new THREE.Vector3(0, 1, 0);
+const NEAR = 65, MID = 230, FAR = 1600, ROPE = 1300, CABLE = 420, UP = new THREE.Vector3(0, 1, 0);
 const shapes = new Map();
 /** A geometry made once and shared by every lift that uses it. */
 export const shape = (key, make) => { if (!shapes.has(key)) shapes.set(key, make().geometry()); return shapes.get(key); };
@@ -29,7 +29,7 @@ function ropeMesh(points, r, tint, sides = 5) {
   const n = points.length, pos = [], nor = [], tints = [], wear = [], uv = [], idx = [], s = 1 / LAYERS.rope, side = new THREE.Vector3(), up = new THREE.Vector3(), d = new THREE.Vector3(); let run = 0;
   points.forEach((p, i) => {
     d.subVectors(points[Math.min(n - 1, i + 1)], points[Math.max(0, i - 1)]).normalize(); side.crossVectors(d, UP).normalize(); up.crossVectors(side, d); if (i) run += p.distanceTo(points[i - 1]);
-    for (let k = 0; k <= sides; k++) { const a = k / sides * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), x = side.x * c + up.x * q, y = side.y * c + up.y * q, z = side.z * c + up.z * q; pos.push(p.x + x * r, p.y + y * r, p.z + z * r); nor.push(x * 127, y * 127, z * 127, 0); tints.push(tint >> 16, (tint >> 8) & 255, tint & 255, layerIndex.rope); wear.push(255, 0, 0, 0); uv.push(k / sides, run * s); }
+    for (let k = 0; k <= sides; k++) { const a = k / sides * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), x = side.x * c + up.x * q, y = side.y * c + up.y * q, z = side.z * c + up.z * q; pos.push(p.x + x * r, p.y + y * r, p.z + z * r); nor.push(x * 127, y * 127, z * 127, 0); tints.push(tint >> 16, (tint >> 8) & 255, tint & 255, layerIndex.rope); wear.push(255, 0, 0, Math.round(r * 2550)); uv.push(k / sides, run * s); } // (the last number tells the material how thick it really is)
     if (i) for (let k = 0; k < sides; k++) { const a = (i - 1) * (sides + 1) + k, b = a + sides + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 4, true));
@@ -66,10 +66,10 @@ export function buildTowers(root, line) {
   for (let d = 0; d < line.total; d += d % 1 === 0 && (line.place(d).u < 6 || line.place(d).u > line.length - 6) ? 0.5 : 3) stops.push(d);
   const exact = line.towers.flatMap(t => [-TRAIN, 0, TRAIN].flatMap(o => [t.u + o, 2 * line.length + half - (t.u + o)])), spot = d => { const p = line.place(d); return new THREE.Vector3(p.x, p.y, p.z); };
   const points = [...stops.filter(d => exact.every(e => Math.abs(d - e) > 0.4)), ...exact].sort((a, b) => a - b).map(spot); points.push(points[0]);
-  const ropes = [], lay = (pts, r, tint, sides) => { const mesh = new THREE.Mesh(ropeMesh(pts, r, tint, sides), thin); root.add(mesh); mesh.geometry.computeBoundingSphere(); ropes.push(mesh); };
-  for (let i = 0; i < points.length - 1; i += 110) lay(points.slice(i, i + 111), 0.025, 0x4c4f50, 6);
+  const ropes = [], lay = (pts, r, tint, sides, far) => { const mesh = new THREE.Mesh(ropeMesh(pts, r, tint, sides), thin); root.add(mesh); mesh.geometry.computeBoundingSphere(); ropes.push({ mesh, far, ball: mesh.geometry.boundingSphere, marks: Array.from({ length: 9 }, (_, i) => pts[Math.round(i / 8 * (pts.length - 1))]), hid: false }); };
+  for (let i = 0; i < points.length - 1; i += 110) lay(points.slice(i, i + 111), 0.025, 0x4c4f50, 6, ROPE);
   // two signal cables from frame to frame, with a little sag
-  for (const s of [-1, 1]) { const pts = []; list.forEach((t, i) => { const q = [t.c.x - t.c.fz * 0.36 * G * s, t.y + frameTop(style, t.hold), t.c.z + t.c.fx * 0.36 * G * s], b = list[i + 1]; pts.push(new THREE.Vector3(...q)); if (!b) return; const e = [b.c.x - b.c.fz * 0.36 * G * s, b.y + frameTop(style, b.hold), b.c.z + b.c.fx * 0.36 * G * s], L = Math.hypot(e[0] - q[0], e[2] - q[2]); for (const f of [0.17, 0.33, 0.5, 0.67, 0.83]) pts.push(new THREE.Vector3(q[0] + (e[0] - q[0]) * f, q[1] + (e[1] - q[1]) * f - 0.014 * L * 4 * f * (1 - f), q[2] + (e[2] - q[2]) * f)); }); if (!spec.plain) lay(pts, 0.009, 0x2c2e30, 4); }
+  for (const s of [-1, 1]) { const pts = []; list.forEach((t, i) => { const q = [t.c.x - t.c.fz * 0.36 * G * s, t.y + frameTop(style, t.hold), t.c.z + t.c.fx * 0.36 * G * s], b = list[i + 1]; pts.push(new THREE.Vector3(...q)); if (!b) return; const e = [b.c.x - b.c.fz * 0.36 * G * s, b.y + frameTop(style, b.hold), b.c.z + b.c.fx * 0.36 * G * s], L = Math.hypot(e[0] - q[0], e[2] - q[2]); for (const f of [0.17, 0.33, 0.5, 0.67, 0.83]) pts.push(new THREE.Vector3(q[0] + (e[0] - q[0]) * f, q[1] + (e[1] - q[1]) * f - 0.014 * L * 4 * f * (1 - f), q[2] + (e[2] - q[2]) * f)); }); if (!spec.plain) for (let i = 0; i < pts.length - 1; i += 24) lay(pts.slice(i, i + 25), 0.009, 0x2c2e30, 4, CABLE); }
 
   return {
     list,
@@ -87,7 +87,7 @@ export function buildTowers(root, line) {
         if (t.lamps && d < 500) lights.add(i, t.lamps);
       });
       for (const p of all) p.end();
-      for (const r of ropes) { const b = r.geometry.boundingSphere; r.visible = b.center.distanceTo(eye) - b.radius < ROPE; }
+      ropes.forEach((r, i) => { const d = r.ball.center.distanceTo(eye) - r.ball.radius; if ((frame + i) % 12 === 0) { const high = P.set(eye.x, eye.y + 6, eye.z); r.hid = d > 120 && r.marks.every(q => hidden(world, high, q.x, q.y, q.z)); } r.mesh.visible = d < r.far && !(r.hid && d > 120); }); // (a little raised, so a rope is there before you top the ridge)
     },
   };
 }

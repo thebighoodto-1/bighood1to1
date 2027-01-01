@@ -1,10 +1,9 @@
 // The small things round the lodges: cars in the car park, picnic tables, ski racks, wooden light poles, a groomer and sleds.
 import { look, built } from '../kit/build.js';
 import { pillow } from '../lift/terminal.js';
-import { BUILDINGS, out } from './site.js';
 
 const BLACK = look('rubber', 0x18191b), STEEL = look('galv', 0xb5bbbe, { snow: 0.3 }), WOOD = look('wood', 0x9c8463, { snow: 0.55 }), POLE = look('log', 0x8f7556), SNOW = look('snow'), GLASS = look('glass', 0x2a3236), DARK = look('paint', 0x1d1f21), RED = look('paint', 0x8e2a22, { snow: 0.3 }), LAMP = look('paint', 0xd8d8cf);
-export const PAINTS = [0xd9dbda, 0x24272a, 0x7d8387, 0xaeb4b7, 0x1f4470, 0x8c1f22, 0x2f5a3f, 0xe6e6e1, 0x3f464c, 0x4f7ea6, 0xa39a82, 0x191b1e, 0xb5541f, 0x2a3c55, 0x9aa06a, 0x5c3a2a, 0xc2c6c8, 0x6b1a22];
+export const PAINTS = [0xd9dbda, 0x24272a, 0x7d8387, 0xaeb4b7, 0x1f4470, 0x8c1f22, 0x2f5a3f, 0xe6e6e1, 0x3f464c, 0x4f7ea6, 0xa39a82, 0x191b1e, 0xb5541f, 0x2a3c55, 0x9aa06a, 0x5c3a2a, 0xc2c6c8, 0x6b1a22].map(c => { const q = [c >> 16, (c >> 8) & 255, c & 255], g = q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11, [r, v, b] = q.map(x => Math.round(x + (g - x) * 0.25)); return (r << 16) | (v << 8) | b; }); // a little greyed: cars here are dull with road salt
 
 // Side profiles from tail to nose, each row [z, sill, belt line, roof], with the half width and wheel size.
 const CARS = [
@@ -55,13 +54,4 @@ export function groomer(k) {
 }
 export function sled(k, lk = look('paint', 0xb7bcbe)) { k.both(() => { k.skin(DARK, [[-0.1, 1.55], [0.02, 1.35], [0, 0.6]].map(([y, z], i) => [[0.42, 0.06 + (i === 0 ? 0.16 : 0), z], [0.6, 0.06 + (i === 0 ? 0.16 : 0), z]]), { two: true }); k.bar(STEEL, [0.5, 0.1, 1], [0.25, 0.5, 0.75], 0.04, 0.05); k.rod(DARK, [0.05, 1.0, 0.25], [0.4, 1.02, 0.15], 0.02, 6); }); k.box(BLACK, 0.42, 0.28, 1.9, 0, 0.16, -0.55, 0.1); k.flesh(lk, [[0, 0.5, 1.2, 0.18, 0.1], [0, 0.55, 0.85, 0.36, 0.22], [0, 0.6, 0.35, 0.34, 0.26], [0, 0.5, 0.0, 0.2, 0.16]], { sides: 12 }); k.flesh(BLACK, [[0, 0.58, 0.0, 0.17, 0.12], [0, 0.56, -0.6, 0.19, 0.13], [0, 0.6, -1.2, 0.17, 0.1]], { sides: 10 }); k.at(0, 0.95, 0.5, () => k.box(GLASS, 0.5, 0.32, 0.02, 0, 0, 0), 0, -0.6); }
 
-const H = BUILDINGS.south, on = (x, z) => out(H, x, z); // the patio, in the long lodge's frame
-/** Everything on the patio and round it as [what, x, z, turn, n], in world metres. */
-export function furniture() {
-  const list = [], t = H.turn;
-  for (let i = 0; i < 12; i++) { const [x, z] = on(-1 + (i % 6) * 8.2 + (i > 5 ? 3.4 : 0), i > 5 ? 20.6 : 17.2); list.push(['table', x, z, t + Math.sin(i * 7) * 0.25, i]); }
-  for (let i = 0; i < 9; i++) { const [x, z] = on(-50 + i * 4.3, 15.4); list.push(['rack', x, z, t, i]); } for (let i = 0; i < 5; i++) { const [x, z] = on(8 + i * 4.3, 24.2); list.push(['rack', x, z, t, i + 20]); }
-  for (const [a, b, r] of [[-58, 17, 0.4], [-20, 30, 0], [14, 31, 0], [50, 22, -0.5], [-58, -16, 2.4], [-10, -14, 3]]) { const [x, z] = on(a, b); list.push(['pole', x, z, t + r, 0]); }
-  list.push(['groomer', 22, 94, 2.2, 0], ['sled', 24, -57, 0.6, 0], ['sled', 22.2, -58.3, 0.75, 1], ['sled', -20, 91, 2.5, 2]); return list;
-}
 export const SHAPES = { table: [table], rack: [0, 1, 2, 3].map(n => k => rack(k, n)), pole: [k => lightPole(k)], groomer: [groomer], sled: [k => sled(k), k => sled(k, look('paint', 0x2b2d2f))] };
