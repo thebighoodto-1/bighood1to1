@@ -1,152 +1,108 @@
-// Conifer shapes and their needle textures, painted in code. Also the flat "photo" of each used far away.
+// What the trees look like: their needle texture, painted in code, and the materials for close and far trees.
 import * as THREE from 'three';
 import { hash } from './forest.js';
+import { KINDS, conifer, farTree } from './shapes.js';
+import { LEVELS, FULL_IN, FULL_OUT, NEAR_IN, NEAR_OUT } from './levels.js';
 
-/** One bough seen from above: colour texture plus a mask saying where snow settles first. */
-function boughTextures() {
-  const make = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; return [c, c.getContext('2d')]; };
-  const [colour, g] = make(), [mask, m] = make(); let k = 0; const rnd = () => hash(k++, 91, 2);
-  m.fillStyle = '#000'; m.fillRect(0, 0, 512, 256);
-  const sprigs = [];
-  for (let i = 0; i < 46; i++) {
-    const u = 10 + i * 10, side = i % 2 ? 1 : -1, reach = 112 * Math.sin(Math.PI * (0.12 + 0.86 * u / 512)) * (0.65 + 0.35 * rnd());
-    sprigs.push([u, 128, u + 42 + rnd() * 24, 128 + side * reach]);
+/** One bough seen from above: a stem, side twigs angled forward, and thousands of short needles. */
+function boughTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); let k = 0; const rnd = () => hash(k++, 91, 2);
+  const twigs = [];
+  for (let i = 0; i < 58; i++) {
+    const u = 16 + i * 16, side = i % 2 ? 1 : -1, out = 232 * Math.sin(Math.PI * (0.1 + 0.86 * u / 1024)) * (0.6 + 0.4 * rnd());
+    twigs.push([u, 256, u + 70 + rnd() * 60, 256 + side * out]);
   }
-  sprigs.push([380, 128, 508, 128]);
-  g.lineCap = m.lineCap = 'round';
-  for (const [ax, ay, bx, by] of sprigs) {
-    g.strokeStyle = '#2b2119'; g.lineWidth = 3; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-    const along = Math.atan2(by - ay, bx - ax);
-    for (let n = 0; n < 130; n++) {
-      const t = rnd(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t, a = along + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 7 + rnd() * 12;
-      g.strokeStyle = `hsl(${112 + rnd() * 40},${16 + rnd() * 18}%,${13 + rnd() * 21}%)`; g.lineWidth = 2 + rnd() * 1.3;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  twigs.push([700, 256, 1012, 256]);
+  g.lineCap = 'round';
+  const stroke = (colour, width, ax, ay, bx, by) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); };
+  stroke('#2b2119', 9, 0, 256, 900, 256);
+  for (const [ax, ay, bx, by] of twigs) {
+    stroke('#2b2119', 4, ax, ay, bx, by);
+    const along = Math.atan2(by - ay, bx - ax), count = Math.hypot(bx - ax, by - ay) * 0.85;
+    for (let n = 0; n < count; n++) {
+      const t = rnd(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t, a = along + (rnd() < 0.5 ? -1 : 1) * (0.55 + rnd() * 0.7), l = 11 + rnd() * 17;
+      stroke(`hsl(${108 + rnd() * 42},${18 + rnd() * 20}%,${10 + 15 * t + rnd() * 11}%)`, 2.6 + rnd() * 1.6, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l);
     }
   }
-  const blob = (x, y, r, v) => { const q = m.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(255,255,255,${v})`); q.addColorStop(0.6, `rgba(255,255,255,${v * 0.75})`); q.addColorStop(1, 'rgba(255,255,255,0)'); m.fillStyle = q; m.beginPath(); m.arc(x, y, r, 0, 7); m.fill(); };
-  for (const [ax, ay, bx, by] of sprigs) for (let n = 0; n < 5; n++) { const t = rnd(); blob(ax + (bx - ax) * t, ay + (by - ay) * t, 9 + rnd() * 17, 0.35 + rnd() * 0.65); }
-  for (let x = 20; x < 500; x += 18) blob(x, 128, 24, 0.6 + rnd() * 0.4);
-  const tex = new THREE.CanvasTexture(colour); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return { colour: tex, mask: new THREE.CanvasTexture(mask) };
-}
-
-/** A tree 1 unit tall: trunk plus whorls of drooping boughs. */
-function conifer(seed, simple = false) {
-  let k = 0; const rnd = () => hash(k++, seed, 9);
-  const pos = [], nor = [], uv = [], shade = [], idx = [];
-  const vert = (p, n, u, v, s) => { pos.push(...p); nor.push(...n); uv.push(u, v); shade.push(s); return pos.length / 3 - 1; };
-  for (let i = 0; i < 6; i++) { // trunk (uv outside 0..1 marks it as bark)
-    const a = i / 6 * Math.PI * 2, n = [Math.cos(a), 0, Math.sin(a)];
-    vert([n[0] * 0.022, -0.03, n[2] * 0.022], n, -1, 0, 0.8); vert([n[0] * 0.004, 0.96, n[2] * 0.004], n, -1, 0, 0.8);
-  }
-  for (let i = 0; i < 6; i++) { const a = i * 2, b = (i + 1) % 6 * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  const bough = (yaw, y, len, lift, droop, width, s) => {
-    const c = Math.cos(yaw), z = Math.sin(yaw), rows = [];
-    const spans = simple ? 1 : 2;
-    for (let i = 0; i <= spans; i++) {
-      const t = i / spans, r = len * t, h = y + lift * len * t - droop * len * t * t, w = width * len * (i === spans ? 0.55 : 1) * (simple ? 1.45 : 1);
-      const at = (side, dy) => [c * r - z * w * side, h + dy, z * r + c * w * side];
-      const n = [c * (0.35 + 0.55 * t), 0.62, z * (0.35 + 0.55 * t)];
-      rows.push([vert(at(-1, -w * 0.45), [n[0] - z * 0.4, n[1], n[2] + c * 0.4], t, 0, s * (0.62 + 0.38 * t)), vert(at(0, 0), n, t, 0.5, s * (0.55 + 0.45 * t)), vert(at(1, -w * 0.45), [n[0] + z * 0.4, n[1], n[2] - c * 0.4], t, 1, s * (0.62 + 0.38 * t))]);
-    }
-    for (let i = 0; i < spans; i++) for (let j = 0; j < 2; j++) { const a = rows[i][j], b = rows[i + 1][j]; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-  };
-  const tiers = simple ? 11 + seed : 21 + seed * 3, girth = [0.2, 0.17, 0.235][seed];
-  for (let t = 0; t < tiers; t++) {
-    const f = t / tiers, y = 0.08 + 0.87 * f, len = girth * (1 - f) ** 0.8 + 0.018, n = (simple ? 4 : 5) - (f > 0.7 ? 1 : 0);
-    for (let b = 0; b < n; b++) bough((b + rnd() * 0.6) / n * Math.PI * 2 + t * 2.4, y + (rnd() - 0.5) * 0.025, len * (0.75 + rnd() * 0.4), 0.05 + f * 0.35, 0.3 + rnd() * 0.25 - f * 0.1, 0.4, 0.55 + 0.45 * f + rnd() * 0.15);
-  }
-  for (let b = 0; b < 4; b++) bough(b * 1.57, 0.93, 0.055, 1.3, 0.1, 0.4, 1);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 1)); g.setIndex(idx);
-  return g;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.premultiplyAlpha = true;
+  // the average needle colour, so the plain far shapes match the textured near ones
+  const d = g.getImageData(0, 0, 1024, 512).data, sum = [0, 0, 0]; let weight = 0;
+  const linear = new THREE.Color();
+  for (let i = 0; i < d.length; i += 4 * 7) if (d[i + 3] > 100) { linear.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace); sum[0] += linear.r; sum[1] += linear.g; sum[2] += linear.b; weight++; }
+  return { tex, average: sum.map(v => v / weight) };
 }
 
 // Detail levels overlap and swap pixel by pixel (screen-door dithering), so there is never a pop.
-export const FULL_IN = 30, FULL_OUT = 42, NEAR_IN = 90, NEAR_OUT = 100;
 const DITHER = 'float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (h >= vFade.x || h < vFade.y) discard;';
-const TINT = `float one = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+const tint = at => `float one = fract(sin(dot(${at}, vec2(12.9898, 78.233))) * 43758.5453);
   vTint = mix(vec3(0.82, 0.92, 0.96), vec3(1.16, 1.08, 0.86), one) * (0.82 + 0.36 * fract(one * 7.13));`;
+const vec3 = c => `vec3(${c.map(v => v.toFixed(4)).join(', ')})`;
+const n1 = v => v.toFixed(3);
+// light both faces like the outside of the crown
+const OUTSIDE = ['#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'];
 
-export function createTreeModels(renderer) {
-  const tex = boughTextures(), shapes = [conifer(0), conifer(1), conifer(2)], simple = [conifer(0, true), conifer(1, true), conifer(2, true)];
+/** Far squares: how each tree thins out and the rest widen to cover, before the next coarser square takes over. Written from
+ *  LEVELS, and the same for every square, so a tree looks alike whichever square is drawing it. */
+function thinning() {
+  return Object.values(LEVELS).filter(L => L.child).map(L => {
+    const fine = LEVELS[L.child];
+    return `{ float s = smoothstep(${n1(L.split * 0.65)}, ${n1(L.split)}, d); if (iB.y >= ${n1(L.keep)}) gone = max(gone, s); wide *= 1.0 + ${n1(Math.sqrt(fine.keep / L.keep) - 1)} * s; }`;
+  }).join('\n');
+}
+
+export function createTreeModels() {
+  const { tex, average } = boughTexture();
+  const shapes = KINDS.map((_, i) => conifer(i)), simple = KINDS.map((_, i) => conifer(i, true)), far = [0, 1, 2].map(farTree);
 
   const nearMaterial = (fadeIn, fadeOut) => {
-    const near = new THREE.MeshLambertMaterial({ map: tex.colour, alphaTest: 0.42, side: THREE.DoubleSide });
+    const near = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: true });
     near.customProgramCacheKey = () => `tree${fadeIn}${fadeOut}`;
     near.onBeforeCompile = sh => {
       sh.vertexShader = 'attribute float aShade; varying float vShade; varying vec3 vTint; varying vec2 vFade; varying float vClose;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vShade = aShade; ${TINT}
+          vShade = aShade; ${tint('instanceMatrix[3].xz')}
           float d = length(cameraPosition.xz - instanceMatrix[3].xz);
           vFade = vec2(${fadeIn}, ${fadeOut});`)
         .replace('#include <project_vertex>', '#include <project_vertex>\nvClose = -mvPosition.z;');
-      sh.fragmentShader = 'varying float vShade; varying vec3 vTint; varying vec2 vFade; varying float vClose;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying float vShade; varying vec3 vTint; varying vec2 vFade; varying float vClose; float treeEdge;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `
           ${DITHER}
           if (vClose < 1.2 + 3.0 * h) discard; // boughs melt away instead of filling the lens
-          if (vMapUv.x < -0.5) diffuseColor.rgb = vec3(0.045, 0.032, 0.025);
-          else { diffuseColor *= texture2D(map, vMapUv); diffuseColor.rgb *= vShade * vTint * 1.7; }`)
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); // light both faces like the outside of the crown
+          treeEdge = 1.0;
+          if (vMapUv.x < -1.5) diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.8;
+          else if (vMapUv.x < -0.5) diffuseColor.rgb = vec3(0.045, 0.032, 0.025) * vShade;
+          else {
+            vec4 leaf = texture2D(map, vMapUv);
+            vec2 dx = dFdx(vMapUv * vec2(1024.0, 512.0)), dy = dFdy(vMapUv * vec2(1024.0, 512.0));
+            float a = leaf.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))))); // small copies thin out; put the body back
+            treeEdge = clamp((a - 0.4) / max(fwidth(a), 0.001) + 0.5, 0.0, 1.0);
+            diffuseColor = vec4(leaf.rgb / max(leaf.a, 0.25) * vShade * vTint * 1.7, a);
+          }`)
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge; // coverage for smooth edges')
+        .replace(...OUTSIDE);
     };
     return near;
   };
-  const near = nearMaterial('1.01', `smoothstep(${FULL_IN}.0, ${FULL_OUT}.0, d)`);
-  const mid = nearMaterial(`smoothstep(${FULL_IN}.0, ${FULL_OUT}.0, d)`, `smoothstep(${NEAR_IN}.0, ${NEAR_OUT}.0, d)`);
-  const nearDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.colour, alphaTest: 0.42 });
+  const near = nearMaterial('1.01', `smoothstep(${n1(FULL_IN)}, ${n1(FULL_OUT)}, d)`);
+  const mid = nearMaterial(`smoothstep(${n1(FULL_IN)}, ${n1(FULL_OUT)}, d)`, `smoothstep(${n1(NEAR_IN)}, ${n1(NEAR_OUT)}, d)`);
+  const nearDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.4 });
 
-  // Far trees are two triangles showing a picture of the near model; take those pictures now.
-  const W = 256, H = 512, cam = new THREE.OrthographicCamera(-0.25, 0.25, 1, 0, 0.1, 10); cam.position.set(0, 0, 3);
-  const flat = () => new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { map: { value: tex.colour } },
-    vertexShader: 'attribute float aShade; varying vec2 vUv; varying float vShade; varying float vDepth; void main() { vUv = uv; vShade = aShade; vDepth = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vShade; varying float vDepth;
-      void main() {
-        bool bark = vUv.x < -0.5; vec4 t = texture2D(map, vUv);
-        if (!bark && t.a < 0.3) discard;
-        float ao = vShade * (0.95 + 1.1 * max(vDepth, -0.14));
-        gl_FragColor = vec4(bark ? vec3(0.045, 0.032, 0.025) : t.rgb * ao * 1.9, 1.0);
-      }`,
-  });
-  // (fragment shader reads only the colour picture)
-  const clearColour = renderer.getClearColor(new THREE.Color()), clearAlpha = renderer.getClearAlpha(), material0 = flat();
-  renderer.setClearColor(0x0a120c, 0);
-  const billboards = shapes.map(shape => {
-    const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    const scene = new THREE.Scene(); scene.add(new THREE.Mesh(shape, material0));
-    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
-    rt.texture.anisotropy = 8;
-    const material = new THREE.MeshLambertMaterial({ map: rt.texture, alphaToCoverage: true });
-    material.onBeforeCompile = sh => {
-      sh.vertexShader = 'attribute float aRank; varying vec3 vTint; varying vec2 vFade;\n' + sh.vertexShader
-        .replace('#include <beginnormal_vertex>', `vec3 toCam = cameraPosition - instanceMatrix[3].xyz; vec2 face = normalize(toCam.xz);
-          vec3 objectNormal = normalize(vec3(face.x * 0.7 + face.y * position.x * 2.6, 0.62, face.y * 0.7 - face.x * position.x * 2.6));`)
-        .replace('#include <begin_vertex>', `float d = length(toCam.xz); ${TINT}
-          // the thinned-out ones dissolve well before the coarser squares take over, and the rest fill out to cover for them
-          float gone = max(aRank > 0.26 ? smoothstep(400.0, 630.0, d) : aRank > 0.07 ? smoothstep(1700.0, 2400.0, d) : 0.0, smoothstep(3800.0, 5600.0, d));
-          vFade = vec2(smoothstep(${NEAR_IN}.0, ${NEAR_OUT}.0, d), 0.0);
-          float wide = 1.0 + 0.45 * smoothstep(420.0, 800.0, d) + 0.5 * smoothstep(1800.0, 2600.0, d);
-          vec3 transformed = vec3(face.y * position.x * wide, position.y, -face.x * position.x * wide) * step(${NEAR_IN}.0, d) * (1.0 - gone);`)
-        .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;');
-      sh.fragmentShader = 'varying vec3 vTint; varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge; // coverage for smooth edges')
-        .replace('#include <map_fragment>', `
-        ${DITHER}
-        vec4 tree = texture2D(map, vMapUv);
-        vec2 dx = dFdx(vMapUv * vec2(256.0, 512.0)), dy = dFdy(vMapUv * vec2(256.0, 512.0));
-        float level = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-        float a = tree.a * (1.0 + 0.22 * level); // small mip levels thin out; put the body back
-        float edge = clamp((a - 0.35) / max(fwidth(a), 0.001) + 0.5, 0.0, 1.0);
-        if (edge < 0.01) discard;
-        vec3 leaf = tree.rgb / max(tree.a, 0.25); // undo the darkening from averaging with empty texels
-        float tiers = 0.82 + 0.36 * smoothstep(0.2, 0.8, fract(vMapUv.y * 9.0 + vTint.r * 7.0 + abs(vMapUv.x - 0.5) * 3.0));
-        treeEdge = edge; diffuseColor = vec4(leaf * vTint * mix(1.0, tiers * (0.75 + 0.45 * vMapUv.y), smoothstep(0.5, 2.5, level)), edge);`)
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
-    };
-    const quad = new THREE.PlaneGeometry(0.5, 1).translate(0, 0.5, 0);
-    return { quad, material };
-  });
-  renderer.setRenderTarget(null); renderer.setClearColor(clearColour, clearAlpha);
-  return { shapes, simple, near, mid, nearDepth, billboards };
+  const distant = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  distant.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec4 iA; attribute vec4 iB; attribute float aShade; varying float vShade; varying vec3 vTint; varying vec2 vFade;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `float cs = cos(iB.z), sn = sin(iB.z);
+        vec3 objectNormal = vec3(cs * normal.x + sn * normal.z, normal.y, cs * normal.z - sn * normal.x);`)
+      .replace('#include <begin_vertex>', `float d = length(cameraPosition.xz - iA.xz); ${tint('iA.xz')}
+        float gone = 0.0, wide = 1.0;
+        ${thinning()}
+        float girth = iB.w < 0.5 ? 1.0 : iB.w < 1.5 ? 0.85 : 1.17;
+        float across = max(iB.x * girth * wide, d * 0.0028); // never thinner than about a pixel, or it sparkles
+        float shown = (1.0 - gone) * step(${n1(NEAR_IN)}, d);
+        vec3 transformed = iA.xyz + vec3((cs * position.x + sn * position.z) * across, position.y * iA.w, (cs * position.z - sn * position.x) * across) * shown;
+        vShade = aShade; vFade = vec2(smoothstep(${n1(NEAR_IN)}, ${n1(NEAR_OUT)}, d), 0.0);`);
+    sh.fragmentShader = 'varying float vShade; varying vec3 vTint; varying vec2 vFade;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `${DITHER}\ndiffuseColor.rgb = ${vec3(average)} * vShade * vTint * 1.45;`)
+      .replace(...OUTSIDE);
+  };
+  return { shapes, simple, far, near, mid, nearDepth, distant };
 }
