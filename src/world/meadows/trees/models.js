@@ -163,7 +163,8 @@ export function createTreeModels() {
   const distant = new THREE.MeshLambertMaterial(plain ? {} : { map: tex, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: true });
   distant.customProgramCacheKey = () => `far${plain}`;
   distant.onBeforeCompile = sh => {
-    sh.vertexShader = VERTEX + 'attribute vec4 iA; attribute vec4 iB;\n' + sh.vertexShader
+    if (!plain) sh.uniforms.clumps = clumps;
+    sh.vertexShader = VERTEX + `attribute vec4 iA; attribute vec4 iB; ${plain ? '' : 'varying vec3 vSpot;'}\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `float cs = cos(iB.z), sn = sin(iB.z);
         vec3 objectNormal = vec3(cs * normal.x + sn * normal.z, normal.y, cs * normal.z - sn * normal.x);`)
       .replace('#include <begin_vertex>', `float d = length(cameraPosition.xz - iA.xz); ${tint('iA.xz', 'iA.y + position.y * iA.w')}
@@ -173,15 +174,15 @@ export function createTreeModels() {
         float across = max(iB.x * girth * wide, d * 0.0028); // never thinner than about a pixel, or it sparkles
         float shown = (1.0 - gone) * step(${n1(NEAR_IN)}, d);
         vec3 transformed = iA.xyz + vec3((cs * position.x + sn * position.z) * across, position.y * iA.w, (cs * position.z - sn * position.x) * across) * shown;
-        vShade = aShade; vFade = vec2(${swap(NEAR_IN, NEAR_OUT)}, 0.0);`);
+        vShade = aShade; vFade = vec2(${swap(NEAR_IN, NEAR_OUT)}, 0.0);${plain ? '' : ' vSpot = vec3(position.xz * across, one * 17.0) + vec3(0.37, -0.51, 0.0) * position.y * iA.w;'}`);
     const white = 'diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.72 + 0.28 * min(1.0, vShade)) * 0.96, treeSnow);';
     sh.fragmentShader = `#define TREE_SUN ${n1(plain ? OPEN.plain : OPEN.tiers)}\n#define TREE_SKY ${n1(plain ? SKY.plain : SKY.tiers)}\n` + PARS + 'float treeSnow;\n' + COVER + (plain ? sh.fragmentShader
       .replace('#include <map_fragment>', `treeSnow = meanCover(coverOf(0.62)); diffuseColor.rgb = frosted(${vec3(average)} * vShade * vTint * 0.8); ${white}`)
-      : 'varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
+      : 'varying vec2 vFade; varying vec3 vSpot; uniform sampler2D clumps; float treeEdge;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `${DITHER}
         treeEdge = 1.0;
         if (vMapUv.x < -0.5) { treeSnow = meanCover(coverOf(0.1)) * 0.3; diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.75; }
-        else { ${leaf('treeSnow = meanCover(coverOf(gl_FrontFacing ? 0.85 : 0.2)); a = max(a, treeSnow * smoothstep(0.1, 0.45, textureLod(map, vMapUv, fine + 3.0).a));')} }
+        else { ${leaf('float clump = vSnow > 0.0 ? texture2D(clumps, vSpot.xy * 0.16 + vSpot.z, -1.5).r : 1.0; treeSnow = smoothstep(clump, clump + 0.3, coverOf(gl_FrontFacing ? 0.9 : 0.3) * 1.3); a = max(a, treeSnow * smoothstep(0.1, 0.45, textureLod(map, vMapUv, fine + 3.0).a));')} }
         ${white}`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge;'));
     sh.fragmentShader = sh.fragmentShader.replace(...OUTSIDE).replace(...THROUGH);

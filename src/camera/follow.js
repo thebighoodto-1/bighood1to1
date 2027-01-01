@@ -35,7 +35,7 @@ export function createFollowCamera(cam, dom) {
       idle = drag ? 0 : idle + dt;
       if (idle > 2.5) { orbit += wrap(-orbit) * damp(1.6, dt); tilt += -tilt * damp(1.6, dt); }
       focus.lerp(at, damp(30, dt)); if (focus.distanceTo(at) > 3) focus.copy(at);
-      const first = P.first && eye, near = first ? 0.3 : 0.7;
+      const first = P.first && eye, near = first ? (airborne && !body ? 0.1 : 0.3) : 0.7; // closer on a chair, or the rider beside you is sliced open
       if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
       if (first) {
         // looking where you are travelling, tipped down the hill; spins and flips turn the skis under you, not your stomach

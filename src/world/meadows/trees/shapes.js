@@ -98,9 +98,9 @@ export function farTree(level) {
     for (let t = 0; t < 14; t++) {
       const f = t / 14, y = 0.09 + 0.93 * f, n = f > 0.6 ? 5 : 7;
       for (let b = 0; b < n; b++) {
-        const a = (b + rnd() * 0.6) / n * Math.PI * 2 + t * 2.4, len = reach(girth, f) * (0.72 + 0.48 * rnd()), half = 0.6, s = 0.55 + 0.45 * f + rnd() * 0.15;
-        const tip = (da, v) => vert([Math.cos(a + da) * len, y - len * (0.55 - 0.35 * f), Math.sin(a + da) * len], [Math.cos(a + da), 0.8, Math.sin(a + da)], 1, v, s);
-        idx.push(vert([0, y + len * 0.12, 0], [Math.cos(a) * 0.4, 0.8, Math.sin(a) * 0.4], 0, 0.75, s * 0.55), tip(half, 1), tip(-half, 0.5));
+        const a = (b + rnd() * 0.7) / n * Math.PI * 2 + t * 2.4, len = reach(girth, f) * (0.62 + 0.62 * rnd()), half = 0.46 + 0.22 * rnd(), s = 0.42 + 0.45 * f + rnd() * 0.5, yb = y + (rnd() - 0.5) * 0.05 * (1 - f); // uneven, or they stack like umbrellas
+        const lean = (rnd() - 0.5) * 0.3, tip = (da, v) => vert([Math.cos(a + da) * len, yb - len * (0.5 - 0.35 * f) - (da > 0 ? len * lean : 0), Math.sin(a + da) * len], [Math.cos(a + da), 0.8, Math.sin(a + da)], 1, v, s);
+        idx.push(vert([0, yb + len * 0.12, 0], [Math.cos(a) * 0.4, 0.8, Math.sin(a) * 0.4], 0, 0.75, s * 0.2), tip(half, 1), tip(-half, 0.5));
       }
     }
   } else if (level === 1) for (let i = 0; i < 4; i++) { const f = i / 4; cone(0.07 + 0.84 * f, [0.5, 0.68, 0.86, 1][i], reach(girth, f) * 1.14, 6, true, 0.6, 0.9 + 0.1 * f); }

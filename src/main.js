@@ -73,7 +73,12 @@ async function start() {
 
   const meter = createMeter(renderer, $('fps'));
   const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); shadows.refresh(); };
-  const dropIn = at => { const [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z]; spawn = { ...at, x, z }; marker = null; reset(s, spawn); restart(); };
+  /** Is there a tree, tower, wall or boulder here? And the nearest spot where there is not. */
+  const solidAt = (x, z) => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
+  const tight = (x, z) => solidAt(x, z) || [0, 1, 2, 3, 4, 5].some(i => solidAt(x + Math.cos(i * 1.047) * 1.1, z + Math.sin(i * 1.047) * 1.1)); // room to stand
+  const clearOf = (x, z) => { let u = x, w = z; for (let i = 1; i <= 40 && tight(u, w); i++) { const r = 0.8 + i * 0.25; u = x + Math.cos(i * 2.4) * r; w = z + Math.sin(i * 2.4) * r; } return [u, w]; };
+  const dropIn = at => { const [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z]; spawn = { ...at, x, z }; marker = null; reset(s, spawn); restart();
+    if (solidAt(x, z)) { const [u, w] = clearOf(x, z); spawn = { ...spawn, x: u, z: w }; reset(s, spawn); follow.snap(s.p, s.v); } };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn, runs);
   const ropes = inPark ? null : buildFences(scene, world, lines, runs); if (!inPark) buildRunSigns(scene, world, runs);
@@ -81,9 +86,12 @@ async function start() {
   const getUp = () => {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p), help = s.assist;
     let [x, z] = base ? base.away(at.x, at.z) : [at.x, at.z];
-    const blocked = () => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
-    for (let i = 1; i <= 24 && blocked(); i++) { const r = 0.6 + i * 0.25; x = at.x + Math.cos(i * 2.4) * r; z = at.z + Math.sin(i * 2.4) * r; }
-    reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
+    [x, z] = clearOf(x, z);
+    // face downhill, or as near to it as there is a way past what you hit
+    const down = world.downhill?.(x, z) ?? spawn.heading, way = a => [down[0] * Math.cos(a) - down[1] * Math.sin(a), down[1] * Math.cos(a) + down[0] * Math.sin(a)];
+    const clear = ([hx, hz]) => { for (let d = 0.4; d < 14; d += 0.4) for (const o of [-0.8, -0.4, 0, 0.4, 0.8]) if (solidAt(x + hx * d - hz * o, z + hz * d + hx * o)) return d; return 14; };
+    let turn = 0, far = 0; for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5]) { const d = clear(way(a)); if (d > far + 0.5) { far = d; turn = a; } if (far >= 14) break; }
+    reset(s, { x, z, heading: way(turn), speed: 1.5 }); s.assist = help;
     cancelRides(); ragdoll.clear(); follow.snap(s.p, s.v);
   };
   const sound = createSound(), breeze = { base: conditions.wind.base, gust: 0 }; let woods = 0;
@@ -119,7 +127,7 @@ async function start() {
   restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera); $('loading').hidden = true;
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
-  const head = new THREE.Vector3(), feet = new THREE.Vector3();
+  const shade = new THREE.Vector3(), head = new THREE.Vector3(), feet = new THREE.Vector3();
   /** Where the skier's head is in the world, matching the resized figure. */
   const eyes = () => {
     const J = poser.joints; if (!J.head) return null;
@@ -155,7 +163,7 @@ async function start() {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes(), !s.grounded && !s.rail && !riding ? s.q : null);
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
-    shadows.update(at);
+    shadows.update(free.active && camera.position.distanceTo(at) > 60 ? shade.set(camera.position.x, world.height(camera.position.x, camera.position.z), camera.position.z) : at);
     sky?.follow(camera.position);
     base?.update(camera); rocky?.update(camera); ropes?.update(camera);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
