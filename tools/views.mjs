@@ -14,13 +14,17 @@ const chair = (n, out, side, up) => `(g) => {
   const c = l.chairs.filter(c => c.up).sort((a, b) => Math.abs(a.u - u) - Math.abs(b.u - u))[0];
   return { eye: [c.x + c.fx * ${out} - c.fz * ${side}, c.y + ${up}, c.z + c.fz * ${out} + c.fx * ${side}], to: [c.x, c.y - 2.4, c.z] };
 }`;
-/** In the trees nearest a wanted elevation (feet), looking along the slope; \`back\` metres from the tree, \`over\` above its foot. */
+/** A tree near a wanted elevation (feet), from `back` metres away in the clear; `over` metres above the snow. */
 const grove = (feet, back, over, x0 = -1900, z0 = -1500) => `(g) => {
-  const want = ${feet} * 0.3048 - 1640; let best = null;
-  for (let x = ${x0} - 1400; x < ${x0} + 1800; x += 128) for (let z = ${z0} - 1400; z < ${z0} + 1800; z += 128) for (const t of g.woodland.trees(x, z, 128, 0.3)) {
-    const s = Math.abs(t.y - want) + Math.hypot(t.x - ${x0}, t.z - ${z0}) * 0.004 - Math.min(t.h, 16) * 0.5; if (!best || s < best.s) best = { ...t, s }; }
-  const d = g.world.downhill(best.x, best.z), x = best.x + d[0] * ${back}, z = best.z + d[1] * ${back};
-  return { eye: [x, g.world.height(x, z) + ${over}, z], to: [best.x, best.y + best.h * 0.5, best.z] };
+  const want = ${feet} * 0.3048 - 1640, all = [];
+  for (let x = ${x0} - 1408; x < ${x0} + 1800; x += 128) for (let z = ${z0} - 1408; z < ${z0} + 1800; z += 128) if (Math.abs(g.world.height(x + 64, z + 64) - want) < 60) all.push(...g.woodland.trees(x, z, 128, 1));
+  let best = null;
+  for (const t of all.filter(t => Math.abs(t.y - want) < 6 && t.h > 7).sort((a, b) => a.rank - b.rank).slice(0, 250)) {
+    const by = all.filter(o => o !== t && Math.hypot(o.x - t.x, o.z - t.z) < Math.min(${back}, 40) + 12);
+    for (let a = 0; a < 6.28; a += 0.52) { const c = Math.cos(a), s = Math.sin(a), ex = t.x + c * ${back}, ez = t.z + s * ${back};
+      const way = by.reduce((n, o) => { const u = (o.x - t.x) * c + (o.z - t.z) * s, v = Math.abs((o.z - t.z) * c - (o.x - t.x) * s); return n + (u > -1 && u < ${back} + 6 && v < 5 ? 1 : 0); }, 0);
+      const sunny = c * -0.55 + s * 0.66, score = way * 10 - sunny - t.h * 0.05 - Math.min(6, by.length) * 0.3; if (!best || score < best.score) best = { t, ex, ez, score }; } }
+  const { t, ex, ez } = best; return { eye: [ex, g.world.height(ex, ez) + ${over}, ez], to: [t.x, t.y + t.h * 0.42, t.z] };
 }`;
 /** Standing on the slope at x, z: look downhill (or turned by \`turn\` radians) from \`over\` metres up. */
 const slope = (x, z, over, turn = 0, drop = 0.16, ahead = 12) => `(g) => {

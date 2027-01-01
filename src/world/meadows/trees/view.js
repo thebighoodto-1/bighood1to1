@@ -1,7 +1,7 @@
 // Draws the forest. Each nearby tree picks its own detail: full boughs or lighter boughs. Further off, whole squares of trees
 // are drawn at once in simpler 3D shapes, out to the edge of the terrain.
 import * as THREE from 'three';
-import { createTreeModels } from './models.js';
+import { createTreeModels, VARIANTS } from './models.js';
 import { LEVELS, LIGHTER, rankLimit, ROOT, REACH, FULL_IN, FULL_OUT, NEAR_OUT } from './levels.js';
 import { createTreeShade } from './shade.js';
 import { STRIDE, packTrees } from './forest.js';
@@ -19,7 +19,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
     mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = models.nearDepth; mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
     return mesh;
   };
-  const full = models.shapes.map(s => pool(s, 500, models.near)), light = models.simple.map(s => pool(s, 1600, models.mid));
+  const full = models.shapes.map(s => pool(s, 300, models.near)), light = models.simple.map(s => pool(s, 1600, models.mid));
   for (const m of light) m.castShadow = false; // they start beyond the reach of the shadow map
   function add(mesh, t, i) {
     const n = mesh.count; if (n >= mesh.instanceMatrix.count) return;
@@ -89,7 +89,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
       ball.center.set(t[i], t[i + 1] + t[i + 3] * 0.5, t[i + 2]); ball.radius = t[i + 3] * 0.62;
       // trees just out of view are kept when near the skier, because their shadows are not
       if (!frustum.intersectsSphere(ball) && Math.hypot(t[i] - focus.x, t[i + 2] - focus.z) > SHADOW) continue;
-      if (d < FULL_OUT) add(full[t[i + 7]], t, i);
+      if (d < FULL_OUT) add(full[t[i + 7] * VARIANTS + (t[i + 6] * 50 % VARIANTS | 0)], t, i);
       if (d > FULL_IN) add(light[t[i + 7]], t, i); // in the overlap both are drawn, sharing the pixels between them
     }
     for (const m of [...full, ...light]) { upload(m.instanceMatrix, m.count); m.visible = m.count > 0; }
@@ -102,5 +102,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
       if (Math.abs(t[i] - p[0]) < 1 && Math.abs(t[i + 2] - p[2]) < 1 && Math.hypot(t[i] - p[0], t[i + 2] - p[2]) < 0.3 + t[i + 3] * 0.015 && p[1] - t[i + 1] < t[i + 3]) return true;
     return false;
   }
-  return { update, hit, prime: (camera, focus) => { for (let i = 0; i < 4; i++) update(camera, focus, true); } };
+  /** How thick the forest is round a spot (0..1), for the sound of wind in it. */
+  const around = p => { let n = 0; for (const t of close) for (let i = 0; i < t.length; i += STRIDE * 4) if ((t[i] - p.x) ** 2 + (t[i + 2] - p.z) ** 2 < 1600) n++; return Math.min(1, n / 14); };
+  return { update, hit, around, prime: (camera, focus) => { for (let i = 0; i < 4; i++) update(camera, focus, true); } };
 }

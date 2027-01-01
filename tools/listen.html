@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+// Plays scripted moments through the game's real sound code into a recording (see listen.mjs).
+import * as THREE from 'three';
+import { createSound } from '/src/audio/sound.js';
+import { createLine } from '/src/world/meadows/lift/line.js';
+import { createSwing } from '/src/world/meadows/lift/swing.js';
+import { LIFTS } from '/src/world/meadows/lift/lifts.js';
+const world = { height: (x, z) => -z * 0.2 }, lift = spec => { const line = createLine(world, { name: spec.sign, line: [[0, 0], [0, -900]] }, spec), swing = createSwing(line); return { line, swing, ride: { state: null }, goal: 1, chairs: null }; };
+const quad = lift(LIFTS[1]), base = () => ({ p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], grounded: true, crashed: false, rail: null, load: 1, skid: 0, bank: 0, crouch: 0, run: { groomed: true, level: 'blue' } });
+const far = { eye: [0, 900, 4000], woods: 0.1 }, wave = (t, p) => Math.sin(t * 2 * Math.PI / p);
+// name: [seconds, (t, s, inp, extra) => changes]
+export const SCENES = {
+  'groomed: gathering speed, then carving': [10, (t, s, i, x) => { s.v = [0, 0, -Math.min(20, 2 + t * 2.6)]; if (t > 5) { s.bank = 0.6 * wave(t, 3); s.load = 1 + 0.6 * Math.abs(wave(t, 3)); i.lean = Math.sign(s.bank); } Object.assign(x, far); }],
+  'groomed: hockey stop': [3, (t, s, i, x) => { const v = Math.max(0, 16 - t * 8); s.v = [0, 0, -v]; s.skid = v > 0.5 ? Math.min(1, t * 2) : 0; s.load = 1.5; s.bank = 0.5; Object.assign(x, far); }],
+  'powder turns': [8, (t, s, i, x) => { s.run = null; s.v = [0, 0, -13]; s.bank = 0.5 * wave(t, 3.2); s.skid = 0.25 * Math.abs(wave(t, 3.2)); s.load = 1 + 0.4 * Math.abs(wave(t, 3.2)); Object.assign(x, far); }],
+  'jump, powder landing, then firm landing': [6, (t, s, i, x) => { s.v = [0, 0, -14]; s.run = t < 3.5 ? null : { groomed: true, level: 'blue' }; const a = t % 3; s.crouch = a < 0.5 ? 1 : 0.4; i.crouch = a < 0.5; s.grounded = a < 0.6 || a > 1.8; x.impact = x.was && !x.was.g && s.grounded ? 5 : 0; x.was = { g: s.grounded }; Object.assign(x, far); }],
+  'standing in trees, pushing off': [5, (t, s, i, x) => { s.v = [0, 0, t > 2 ? -2.5 : 0]; i.fore = t > 2 ? 1 : 0; Object.assign(x, far, { woods: 1 }); }],
+  'ridge in a gale': [7, (t, s, i, x) => { s.p = [0, 700, 4000]; Object.assign(x, far, { woods: 0, wind: { base: 14, gust: 0.5 + 0.5 * wave(t, 5) } }); }],
+  'walking past a lift terminal': [8, (t, s, i, x) => { const z = 30 - t * 7; x.eye = [14, -z * 0.2 + 2, z]; }],
+  'under a tower': [7, (t, s, i, x) => { const w = quad.line.towers[4], c = quad.line.centre(w.u); x.eye = [c.x + 9, w.y - 9, c.z + 6]; }],
+  'riding the chair': [14, (t, s, i, x) => { const k = x.k ??= (() => { const w = quad.line.towers[4].u; return quad.chairs.reduce((b, c, j) => c.up && c.u < w - 15 && (b < 0 || c.u > quad.chairs[b].u) ? j : b, -1); })(); quad.ride.state = { k }; const c = quad.chairs[k]; x.eye = [c.x, c.y - 3, c.z]; x.ride = true; s.grounded = false; s.v = [0, 0, -5]; }],
+};
+window.record = async name => {
+  const [seconds, play] = SCENES[name], ctx = new OfflineAudioContext(2, seconds * 44100, 44100), sound = createSound(() => ctx); sound.start();
+  const camera = new THREE.PerspectiveCamera(), x = {}, STEP = 1 / 40; quad.ride.state = null;
+  const tick = t => { const s = base(), i = { lean: 0, fore: 0, crouch: 0, grab: 0 }; x.impact = 0; quad.chairs = quad.swing.update(t + 50, null, 1); play(t, s, i, x); camera.position.set(...x.eye); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld(); s.p[1] ||= x.eye[1];
+    sound.update({ s, inp: i, dt: t ? STEP : 0, impact: x.impact, camera, list: [quad], ride: !!x.ride, body: false, woods: x.woods || 0, wind: x.wind }); };
+  for (let n = 1; n * STEP < seconds; n++) ctx.suspend(n * STEP).then(() => { try { tick(n * STEP); } catch (e) { console.log('ERR ' + e.stack); } ctx.resume(); });
+  tick(0); const buf = await ctx.startRendering(), l = buf.getChannelData(0), r = buf.getChannelData(1), out = new Int16Array(l.length * 2);
+  for (let k = 0; k < l.length; k++) { out[k * 2] = Math.max(-1, Math.min(1, l[k])) * 32767; out[k * 2 + 1] = Math.max(-1, Math.min(1, r[k])) * 32767; }
+  let bin = ''; const b = new Uint8Array(out.buffer); for (let k = 0; k < b.length; k += 32768) bin += String.fromCharCode(...b.subarray(k, k + 32768)); return btoa(bin);
+};
+window.scenes = Object.keys(SCENES);
+</script>
