@@ -30,6 +30,7 @@ import { createRunMap } from './world/meadows/runMap.js';
 import { buildRunSigns } from './world/meadows/runSigns.js';
 import { createFreeCamera } from './camera/free.js';
 import { createSound } from './audio/sound.js';
+import { treeWind } from './world/meadows/trees/models.js';
 import { LIFTS } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
 import { buildLiftView } from './world/meadows/lift/view.js';
@@ -76,7 +77,7 @@ async function start() {
     reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
     cancelRides(); ragdoll.clear(); follow.snap(s.p, s.v);
   };
-  const sound = createSound(), right = new THREE.Vector3();
+  const sound = createSound(), breeze = { base: 3, gust: 0 }; let woods = 0;
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.start()); // browsers only allow sound after a press
   const free = createFreeCamera(camera, renderer.domElement);
   const input = createInput(code => {
@@ -149,7 +150,9 @@ async function start() {
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
-    sound.update({ s, inp, dt, impact, eye: camera.position, right: right.setFromMatrixColumn(camera.matrixWorld, 0), list: lifts, ride: sitting, body: ragdoll.active });
+    { const t = now / 1000, a = 0.5 + 0.5 * Math.sin(t * 0.31) * Math.sin(t * 0.127 + 1); breeze.gust = a * a * (0.8 + 0.2 * Math.sin(t * 1.7)); treeWind.value.set(t % 7200, breeze.gust); } // gusts that come and go; trees sway with what you hear
+    if (woodland) woods += (forest.around(camera.position) - woods) * Math.min(1, dt);
+    sound.update({ s, inp, dt, impact, camera, list: lifts, ride: sitting, body: ragdoll.active, woods, wind: breeze });
     liftSpeed.follow(sitting ? ridden : null);
     hud.update(s);
     const drawing = performance.now();

@@ -102,5 +102,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
       if (Math.abs(t[i] - p[0]) < 1 && Math.abs(t[i + 2] - p[2]) < 1 && Math.hypot(t[i] - p[0], t[i + 2] - p[2]) < 0.3 + t[i + 3] * 0.015 && p[1] - t[i + 1] < t[i + 3]) return true;
     return false;
   }
-  return { update, hit, prime: (camera, focus) => { for (let i = 0; i < 4; i++) update(camera, focus, true); } };
+  /** How thick the forest is round a spot (0..1), for the sound of wind in it. */
+  const around = p => { let n = 0; for (const t of close) for (let i = 0; i < t.length; i += STRIDE * 4) if ((t[i] - p.x) ** 2 + (t[i + 2] - p.z) ** 2 < 1600) n++; return Math.min(1, n / 14); };
+  return { update, hit, around, prime: (camera, focus) => { for (let i = 0; i < 4; i++) update(camera, focus, true); } };
 }
