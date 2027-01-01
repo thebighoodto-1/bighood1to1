@@ -22,6 +22,8 @@ import { buildParkView } from './world/park/view.js';
 import { loadPacks } from './world/meadows/pack.js';
 import { createMeadows } from './world/meadows/terrain.js';
 import { buildMeadowsView } from './world/meadows/view.js';
+import { clearings } from './world/meadows/base/site.js';
+import { buildBase } from './world/meadows/base/index.js';
 import { createForest } from './world/meadows/trees/forest.js';
 import { buildForestView } from './world/meadows/trees/view.js';
 import { loadOsm } from './world/meadows/osm.js';
@@ -50,28 +52,30 @@ async function start() {
   const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
   if (!inPark) { gradeLifts(world, lines); for (const l of lines) l.settle(); } // station pads first (the builder copies the ground), then fit the ropes over it
   const runs = classifyRuns(osm), runMap = inPark ? null : createRunMap(world, runs);
+  if (osm) osm.clear = [...(osm.clear || []), ...clearings(lines)]; // no trees where buildings stand (before the builder takes its copy)
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null;
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
   const sky = inPark ? null : createSky(scene, SUN);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
   const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null, goal: 1 }));
+  const base = inPark ? null : buildBase(scene, world);
   const liftSpeed = createLiftSpeed();
-  const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p));
+  const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p)) || !!base?.hit(p);
   const model = createRiderModel(scene), poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
   const meter = createMeter(renderer, $('fps'));
   const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); };
-  const dropIn = at => { spawn = at; marker = null; reset(s, spawn); restart(); };
+  const dropIn = at => { const [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z]; spawn = { ...at, x, z }; marker = null; reset(s, spawn); restart(); };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   const map = inPark ? null : createMap(world, dropIn, runs);
   if (!inPark) buildRunSigns(scene, world, runs);
   // after a fall, R stands you up where you ended up (stepping clear of whatever tree or tower you hit)
   const getUp = () => {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p), help = s.assist;
-    let x = at.x, z = at.z;
+    let [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z];
     const blocked = () => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
     for (let i = 1; i <= 24 && blocked(); i++) { const r = 0.6 + i * 0.25; x = at.x + Math.cos(i * 2.4) * r; z = at.z + Math.sin(i * 2.4) * r; }
     reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;
@@ -149,6 +153,7 @@ async function start() {
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
     sun.target.position.copy(at); sun.position.copy(at).add(SUN_AT);
     sky?.follow(camera.position);
+    base?.update(camera);
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
     { const t = now / 1000, a = 0.5 + 0.5 * Math.sin(t * 0.31) * Math.sin(t * 0.127 + 1); breeze.gust = a * a * (0.8 + 0.2 * Math.sin(t * 1.7)); treeWind.value.set(t % 7200, breeze.gust); } // gusts that come and go; trees sway with what you hear
     if (woodland) woods += (forest.around(camera.position) - woods) * Math.min(1, dt);

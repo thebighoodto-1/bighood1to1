@@ -195,12 +195,12 @@ export function terminal(spec, { top, floor, slope, ground, lod = 0 }) {
 }
 /** The level a hut stands at: dug in halfway on sloping ground. */
 const stand = (h, ground) => { const g = [-1, 1].flatMap(a => [-1, 1].map(b => ground(h.x + a * h.w / 2, h.z + b * h.d / 2))); return (Math.max(...g) + Math.min(...g)) / 2; };
-/** Snow banked up against a hut, from a little below its floor down to the ground round it. */
+/** Snow banked up against a hut, from its floor level (or, without one, from the ground at each wall) down to the ground round it. */
 export function bank(k, h, level, ground, lod, high = 0.3) {
   const n = lod ? 3 : 7, edge = []; // once round the walls: [x, z, outward x, outward z]
   for (const [ax, az, bx, bz, ox, oz] of [[-1, 1, 1, 1, 0, 1], [1, 1, 1, -1, 1, 0], [1, -1, -1, -1, 0, -1], [-1, -1, -1, 1, -1, 0]]) for (let i = 0; i <= n; i++) { const t = i / n, c = Math.abs(2 * t - 1) ** 3 * 0.7, s = t < 0.5 ? -1 : 1; edge.push([h.x + (ax + (bx - ax) * t) * h.w / 2, h.z + (az + (bz - az) * t) * h.d / 2, ox + (bx - ax) / 2 * c * s, oz + (bz - az) / 2 * c * s]); }
   edge.push(edge[0]); const rows = [0, 0.18, 0.45, 0.75, 1].map((f, j) => edge.map(([x, z, ox, oz], i) => {
-    const wave = 0.5 + 0.5 * Math.sin(x * 1.9 + z * 1.3) * Math.cos(z * 0.8 - x), y0 = level + high * (0.55 + 0.6 * wave), out = 1 + 0.5 * wave + 0.9 * Math.max(0, y0 - ground(x + ox, z + oz)), px = x + ox * out * f, pz = z + oz * out * f, g = ground(px, pz) - 0.05 - 0.1 * f, e = (1 - f) ** 1.7; return [px, g + Math.max(0, y0 - g) * e * (j ? 1 : 1), pz]; }));
+    const wave = 0.5 + 0.5 * Math.sin(x * 1.9 + z * 1.3) * Math.cos(z * 0.8 - x), y0 = (level ?? ground(x + ox * 0.5, z + oz * 0.5)) + high * (0.55 + 0.6 * wave), out = 1 + 0.5 * wave + 0.9 * Math.max(0, y0 - ground(x + ox, z + oz)), px = x + ox * out * f, pz = z + oz * out * f, g = ground(px, pz) - 0.05 - 0.1 * f, e = (1 - f) ** 1.7; return [px, g + Math.max(0, y0 - g) * e * (j ? 1 : 1), pz]; }));
   k.skin(SNOW, rows, { swap: false });
 }
 /** Small things on the snow: board posts, cones, bins. up = the side riders go up on. */
