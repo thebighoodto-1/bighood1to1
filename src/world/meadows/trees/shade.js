@@ -43,6 +43,8 @@ function casters(tiers, boughs, most, layer, rough) {
   };
   return mesh;
 }
+/** The same stand-in as plain geometry, so the pictures of trees can be shaded just as the real ones are. */
+export function standIn() { const g = new THREE.BufferGeometry().copy(caster(15, 8)), n = g.attributes.position.count; g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2).fill(-1), 2)); return g; }
 /** Made once; shadows.js puts them in the scene and lays them out. */
 export const treeCasters = { [NEAR_LAYER]: casters(15, 8, 4000, NEAR_LAYER), [FAR_LAYER]: casters(4, 4, 22000, FAR_LAYER, true) };
 /** How many squares of trees are known; when it changes, more forest has arrived. */

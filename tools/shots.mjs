@@ -40,7 +40,8 @@ for (const name of names) {
       for (let i = 0; i < n; i++) { game.renderer.render = i < n - 3 ? () => {} : render; pose.each?.(i); game.tick(pose.step || 16); } done(); // only the last frames need drawing
       const ms = []; for (let i = 0; i < timed; i++) { const a = performance.now(); game.tick(1); done(); ms.push(performance.now() - a); }
       const r = game.renderer.info.render;
-      return { ms: Math.round(ms.sort((a, b) => a - b)[ms.length >> 1]), calls: r.calls, triangles: r.triangles, url: game.renderer.domElement.toDataURL('image/png') };
+      const seen = document.createElement('canvas'), from = game.renderer.domElement, g = seen.getContext('2d'); seen.width = from.width; seen.height = from.height; g.fillRect(0, 0, seen.width, seen.height); g.drawImage(from, 0, 0); // on black, as the page shows it
+      return { ms: Math.round(ms.sort((a, b) => a - b)[ms.length >> 1]), calls: r.calls, triangles: r.triangles, url: seen.toDataURL('image/png') };
     }, [VIEWS[name].toString(), name, timed]);
     if (info.url) { await writeFile(join(out, name + '.png'), Buffer.from(info.url.split(',')[1], 'base64')); delete info.url; }
     stats[name] = info; console.log(name.padEnd(18), JSON.stringify(info), `(${((Date.now() - t) / 1000).toFixed(0)} s)`);

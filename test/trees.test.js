@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { conifer, farTree, KINDS } from '../src/world/meadows/trees/shapes.js';
+import { WIDE, TURNS, REACH as REACH_OF, standing, individual, wedge } from '../src/world/meadows/trees/pictures.js';
 import { snowLoad, SNOWLINE } from '../src/world/meadows/trees/snowline.js';
 import { LEVELS, ROOT, REACH, THINNING, goneGlsl, rankLimit } from '../src/world/meadows/trees/levels.js';
 
@@ -10,16 +11,24 @@ const measure = g => {
   return { wide, top, tris: g.index.count / 3 };
 };
 
-test('each tree detail level is much lighter but keeps the same outline', () => {
-  const full = measure(conifer(0)), light = measure(conifer(0, true)), far = [0, 1, 2, 3].map(n => measure(farTree(n)));
-  assert.ok(full.tris > 1200 && full.tris < 3500, `full ${full.tris}`);
-  assert.ok(light.tris < 400, `light ${light.tris}`);
-  assert.deepEqual(far.map(f => f.tris <= [110, 24, 10, 4][far.indexOf(f)]), [true, true, true, true], far.map(f => f.tris).join());
-  for (const f of [light, ...far]) {
-    assert.ok(Math.abs(f.wide / full.wide - 1) < 0.2, `width ${f.wide.toFixed(3)} against ${full.wide.toFixed(3)}`);
-    assert.ok(f.top > 0.93 && f.top < 1.05, `height ${f.top}`);
+test('far trees cost next to nothing and keep the outline of the close-up model', () => {
+  KINDS.forEach((_, kind) => [0, 1].forEach(one => {
+    const full = measure(conifer(kind, one)); assert.ok(full.tris > 1200 && full.tris < 3500, `full ${full.tris}`);
+    assert.ok(full.wide < WIDE[kind] * 1.02, `kind ${kind} reaches ${full.wide.toFixed(3)}, its picture ${WIDE[kind]}`);
+    assert.ok(REACH_OF[kind] > WIDE[kind], 'the wedge is wider than what it shows');
+  }));
+  const card = measure(wedge()), speck = measure(farTree());
+  assert.equal(card.tris, 2); assert.ok(card.top >= 1); assert.equal(speck.tris, 1); assert.ok(Math.abs(speck.top - 1) < 0.01 && Math.abs(speck.wide / measure(conifer(0)).wide - 1) < 0.3, `speck ${speck.wide}`);
+});
+
+test('every tree stands one of three ways to the sun, near enough, and keeps its own look', () => {
+  const sun = { x: 0.5, y: 0.6, z: -0.62 }, ways = new Set(), looks = new Set();
+  for (let t = 0; t < 6.283; t += 0.01) {
+    const s = standing(t, sun), off = (Math.atan2(sun.x, sun.z) - s) / (Math.PI * 2 / TURNS), way = Math.round(off);
+    assert.ok(Math.abs(off - way) * Math.PI * 2 / TURNS <= 0.41, `turned ${off} away from its picture`);
+    ways.add(((way % TURNS) + TURNS) % TURNS); const one = individual(s, 2); assert.ok(one === 0 || one === 1); looks.add(one);
   }
-  assert.equal(KINDS.length, 3);
+  assert.equal(ways.size, TURNS); assert.equal(looks.size, 2);
 });
 
 test('coarser squares hold a thinner share of the same trees, out to the edge of the terrain', () => {

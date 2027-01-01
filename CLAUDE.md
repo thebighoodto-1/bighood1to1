@@ -25,6 +25,8 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
+- **2027-01-01, v68, lighter trees (on the development branch, NOT live yet).** Owner asked for cheaper trees, allowed 2D ones, and wants no loss of quality. Trees beyond 55-70 m are now pictures of the close-up model, single triangles beyond 1.3 km. Software drawing against v67: glade 1439 to 938 ms, ungroomed run 1809 to 1129 ms (35-38% less), about 40% of the triangles. Also fixed: glowing rims on tree edges. Checked: 29 tests, screenshots beside v67 and beside real models, golden and storm skies, keys at 44,100 Hz. *Left before release:* keys at 48,000 Hz and with no sound device, load time, cost while moving (`pace.mjs`), a look at the change-overs in motion.
+- **2027-01-01, owner on v67: 13 fps, but 30-45 for about 10 s after leaving the tab and coming back, even fast through deep forest.** Nothing in the game builds up (3.5 minutes of play with drawing off: game code, memory and scenery steady) and returning resets only sound and keys, so the likely cause is the graphics chip slowing itself down (heat, power limit or battery). *Unconfirmed:* asked them to watch the temperature and which GPU is used. Offered an optional 30 fps cap.
 - **2027-01-01, v67, dead controls fixed.** Owner on v65: 7 8 9, M, L and jump did nothing, WASD and wind-ups only sometimes. Cause: the new echo was fixed at 44,100 Hz; browsers refuse that on a 48,000 Hz sound device, the error came back on every key press and threw the press away. Now the echo follows the device, and sound that fails is switched off without touching the controls. Checked: `tools/keys.mjs` at 44,100, 48,000, 96,000 Hz and with no sound device (v65 failed it at 48,000), plus two new tests. *Unconfirmed:* the owner's own computer. Another session had pushed its own v66 (`a1cf6d9`: ignore odd game controllers, a "free camera" message, input tests); the owner asked for it to be reverted in favour of this.
 - **2027-01-01, v65, owner's changes.** Trees turn white from 5,800 to 6,100 ft (was 6,200 to 6,600), and the readout shows elevation in feet.
 - **2027-01-01, v65, independent check and fixes.** A separate pass played the built game. Fixed: R after a fall now faces a clear way down (v64 put you back in front of the tree or tower: 51 of 53 towers and 36 of 42 trees crashed again with no steering; now 0 of 36 and 0 of 24); map drop-ins land clear of trees (37 of 48 crashed, now 0 of 37); on a chair in first person your neighbours' heads are whole; far snowy trees keep the near ones' patches; distant ropes fade instead of merging into a dark band; shadows follow the free camera; groomer, piers, poles and stairs are solid; queue gear stays 8 m off run centres. The help panel now has sky links. Load time equal to v64 (18 to 20 s here) after the woodland lookup was made quicker. **Cost against v64 (software drawing, short runs):** skiing through woods about 15% more (931 against 808 ms), still views 7 to 32% more (skiing 864/786, chair 1355/1265, lodge 990/795, snowy woods 1051/794). In the woods the extra is the trees. If the owner's frame rate drops, start with the far trees. *Unconfirmed:* real frame rate, how it sounds, flicker of glints and shadow edges in motion.
@@ -88,7 +90,7 @@ src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.
   kit/                     build.js (geometry), material.js, surfaces.js (painted textures), signs.js: shared by lifts and buildings
   base/                    lodges.js, props.js (cars, groomer, racks), site.js (what is solid, plus away()), index.js
   build/                   builder.js, worker.js, chunk.js  (background thread)
-  trees/                   forest.js (where), snowline.js, shapes.js, levels.js, models.js (texture, materials), view.js (drawing), shade.js
+  trees/                   forest.js (where), snowline.js, shapes.js, levels.js, models.js (texture, materials), pictures.js (far trees), view.js (drawing), shade.js
   lift/                    lifts.js (specs), sites.js (station layouts), line.js, ride.js, swing.js, earthworks.js, view.js, chair.js, passenger.js,
                            tower.js, towers.js, terminal.js, halls.js (Cascade's buildings)
 src/world/park/            course.js, view.js
@@ -242,22 +244,25 @@ Trunks are solid.
 
 ## 10. Trees: how they are drawn
 
-Everything is real 3D. **No billboards**: the owner disliked how the old tree pictures pixelated and went flat. They want 3D trees as far as the eye can see and changes of detail you cannot notice.
+Close trees are 3D models; from 55-70 m out they are **pictures of those same models**, and beyond 1.3 km single triangles. The owner allowed 2D trees on 2027-01-01 for speed, *without losing visual quality*: they had disliked older tree pictures that pixelated and went flat, so a picture must stay indistinguishable from the model where it takes over.
 
 `levels.js`: 64 root squares of 4096 m cover the whole terrain and split as you get closer.
 
-| Square | Share of trees | Splits inside | Far shape |
+| Square | Share of trees | Splits inside | Drawn as |
 |---|---|---|---|
-| 4096 | 0.018 | 7000 m | 3: pyramid |
-| 1024 | 0.12 | 2600 m | 3: pyramid |
-| 256 | 0.65 | 650 m | 1: four ragged skirts; 2: two cones beyond 1300 m |
-| 128 | 1 | never | 0: dark core plus 14 tiers of needle boughs, one triangle each |
+| 4096 | 0.018 | 7000 m | specks: one triangle facing you |
+| 1024 | 0.12 | 2600 m | specks |
+| 256 | 0.65 | 650 m | pictures; specks beyond 1300 m (`SPECKS`) |
+| 128 | 1 | never | pictures; the full model inside 55-70 m |
 
-- Nearer than that, single trees: full model to 55-70 m, lighter one to 170-200 m. Each tree changes over at its own distance in the band, and quickly (`swap` in `models.js`), so few are ever mid-change.
-- `shapes.js`: three kinds (fir, spire, hemlock), two individuals of each up close; all levels share one outline. Texture u = -1 marks bark, -2 the dark heart or plain colour; v above 0.5 is the spray, below it the curtain of twigs.
-- Snow (`COVER` in `models.js`) lies on bough tops in patches and leaves dark gaps beneath; far levels use the same cover averaged (`meanCover`), so colours match. `treeWind` (set in `main.js`) sways the nearest trees.
-- `tools/tree-bench.mjs OUT near:6400:-0.1 levels:6400:-0.1` draws the models alone and prints each level's average colour. Use it after any change here.
-- `models.js`: painted needle bough (`LEAF` does the lookup) and one instanced material for all far trees. Shapes 1 to 3 use a solid version with no holes or cross-fade, which is far cheaper. It thins by `rank`, widens the ones left, and never draws a tree thinner than about a pixel.
+- Each tree changes from model to picture at its own distance in the band, and quickly (`swap` in `models.js`), so few are ever mid-change.
+- **Pictures** (`pictures.js`): taken while the game loads, of all six individuals, from 12 sides and 3 heights, into two textures. They hold no finished colours but what the light needs: brightness, lean of the boughs, how deep snow must be to cover a spot, which boughs the sun reaches, and the outline bare and snowy. So snow line, tint, weather and shade work as on the model. They sit on a two-triangle wedge and each pixel allows for the crown being round, so trees turn and keep their place.
+- **Sun:** every tree's turn is moved to one of 3 ways of standing to the sun, give or take a little (`standing`, applied to the lists in `view.js`), because the shade inside a crown is baked for those three. It is baked with the same stand-in shape that casts the shadows (`standIn` in `shade.js`), or the picture and the model would be shaded differently. A new sun direction needs new pictures, which the next load makes.
+- `shapes.js`: three kinds (fir, spire, hemlock), two individuals of each. Texture u = -1 marks bark, -2 the dark heart or plain colour; v above 0.5 is the spray, below it the curtain of twigs.
+- Snow (`COVER` in `models.js`) lies on bough tops in patches and leaves dark gaps beneath; specks use the same cover averaged (`meanCover`). `treeWind` (set in `main.js`) sways the nearest trees.
+- `tools/tree-bench.mjs OUT turns0:6400:0.3 levels:5000:-0.1` draws the models alone: `turns` sets the model above its picture from 12 sides (kind 0 to 2, then feet, then how far above you look from), `levels` prints each level's average colour. Use both after any change here, at 5000, 5950 and 6400 ft.
+- Trees thin out by `rank` with distance and the ones left widen; none is drawn thinner than about a pixel.
+- Soft tree edges leave the canvas slightly see-through, so its backing is black (`scene.js`); on the white page they had glowing rims.
 - `view.js`: a far square uses its packed tree list directly as instance data. Lists are sorted by rank, so trees that have already vanished are simply left off the end (`rankLimit` must agree with the shader text in `goneGlsl`; a test checks it).
 - Beyond about 1.5 km the ground itself is painted as canopy (`snowMaterial.js`), which closes the gaps.
 - Headless screenshots: detail streams in very slowly at 1 fps. Call `game.dropIn` at the spot first, which loads everything at once, then press F and aim.
@@ -273,7 +278,7 @@ Everything is real 3D. **No billboards**: the owner disliked how the old tree pi
 **Sound** (`src/audio/`): all synthesized, nothing downloaded. `textures.js` makes seamless loops as plain numbers, `graph.js` mixes and places them (3D panners, distance, valley echo), then `skiing.js`, `lifts.js` and `mountain.js` decide what is heard each frame. The container's sound device runs at 44,100 Hz but most computers use 48,000, so never assume the rate (`ctx.sampleRate`). Skiing follows speed, edge, skid, load and how firm the snow is; powder stays soft. **Keep** the lift's low 80 Hz drive hum and sheave tick-tock every 0.136 s: they match a recording the owner sent. `tools/listen.mjs OUT` records nine scripted moments as WAV files.
 
 **Performance target: steady 30 fps without visible quality loss.**
-- The game is limited by the graphics card, not game code (about 6 ms a frame). Snow shading is the largest cost, then far trees.
+- The game is limited by the graphics card, not game code (about 6 ms a frame). Snow shading is the largest cost; far trees were next until v68.
 - `occlusion.js`: ground and tree squares wholly behind a ridge are skipped, and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
 - `snowMaterial.js` skips rock, grain and sparkle where they would change nothing. Keep those guards.
 - Terrain and forest are built in a worker (at most 6 jobs in flight).
@@ -298,7 +303,7 @@ Do not bring these back unless asked.
 | Rock as a separate 3D model | rock is part of the terrain |
 | Snow-loaded trees everywhere | snow only by elevation, 5,800 to 6,100 ft (owner, 2027-01-01) |
 | Endless procedural forest beyond the resort (was wanted earlier) | OSM woodland only |
-| Far-tree billboards that pixelate or turn flat | 3D far trees (v63) |
+| Far-tree pictures that pixelate or turn flat | 3D far trees (v63), then pictures that match the model (v68, owner allowed 2D) |
 | Volumetric clouds and weather (built in v49, removed in v50) | deferred; "forget for now" |
 | Flattening or smoothing terrain under towers; big station pads | natural ground; minimal pads |
 | 2D texture clouds | if clouds return: real volumetric ones |
@@ -330,12 +335,13 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v65 | the overhaul: light, skies, shadows, snow, trees with a snow line, lifts from photos, base area, rocks, signs, sound |
 | v66 | another session's controls fix, reverted |
 | v67 | controls no longer die when sound cannot start |
+| v68 | far trees are pictures of the close-up model (not released yet) |
 
 ## 14. Outstanding goals
 
 In rough priority. Confirm with the owner before starting a large one.
 
-1. **Trees:** v63 shipped. Next: lacier boughs up close, and check frame rate with the owner.
+1. **Trees:** finish the checks on v68 and release it when the owner says so; then check frame rate with them.
 2. Check clearings and far woodland from the new map data in play.
 3. **Lag spikes:** confirm with the readout on real hardware.
 4. **Steady 30 fps** while doing all of the above.

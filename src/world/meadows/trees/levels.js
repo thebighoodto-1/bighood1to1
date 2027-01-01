@@ -1,12 +1,12 @@
 // The forest is drawn in squares. Far squares are big and hold a thin share of the trees; coming closer, each splits into
 // finer ones that hold more. Every square picks from the same trees, so a tree never moves when its square is swapped.
 export const ROOT = 4096, REACH = 16384; // out to the edge of the terrain
-// size -> share of the trees held, distance inside which it splits, into what, and which far shape it is drawn with
+// size -> share of the trees held, distance inside which it splits, into what, and how it is drawn: pictures (pictures.js) or specks
 export const LEVELS = {
-  4096: { keep: 0.018, split: 7000, child: 1024, shape: 3 },
-  1024: { keep: 0.12, split: 2600, child: 256, shape: 3 },
-  256: { keep: 0.65, split: 650, fade: 0.8, child: 128, shape: 1 },
-  128: { keep: 1, split: 0, shape: 0 },
+  4096: { keep: 0.018, split: 7000, child: 1024, draw: 'speck' },
+  1024: { keep: 0.12, split: 2600, child: 256, draw: 'speck' },
+  256: { keep: 0.65, split: 650, fade: 0.8, child: 128, draw: 'card' },
+  128: { keep: 1, split: 0, draw: 'card' },
 };
 const FADE = 0.5, EACH = 0.2; // thinning starts at this share of the split distance (later close by, where it would show); each tree takes this much of it to go
 /** The steps at which the forest thins with distance: between `from` and `to` metres the share standing falls from `fine` to `keep`. */
@@ -25,7 +25,7 @@ export function rankLimit(d) {
   }
   return limit;
 }
-// a square drawn with the key shape switches to the lighter one beyond this distance
-export const LIGHTER = { 1: { beyond: 1300, shape: 2 } };
-// closer than these, single trees are drawn in full or lighter detail; the pairs are where one blends into the next
-export const FULL_IN = 55, FULL_OUT = 70, NEAR_IN = 170, NEAR_OUT = 200;
+// squares of pictures turn into specks beyond this
+export const SPECKS = 1300;
+// closer than these, single trees are the full model; each changes over to its picture somewhere between the two
+export const FULL_IN = 55, FULL_OUT = 70;
