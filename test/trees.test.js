@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { conifer, farTree, KINDS } from '../src/world/meadows/trees/shapes.js';
+import { snowLoad, SNOWLINE } from '../src/world/meadows/trees/snowline.js';
 import { LEVELS, ROOT, REACH, THINNING, goneGlsl, rankLimit } from '../src/world/meadows/trees/levels.js';
 
 const measure = g => {
@@ -42,4 +43,12 @@ test('trees left off far squares are exactly ones that have already vanished', (
   for (const t of THINNING) for (let r = 0; r < 1; r += 0.01) for (const d of [10, t.from])
     assert.equal(new Function('d', 'smoothstep', 'min', 'return ' + goneGlsl(t, r.toFixed(6)))(d, smoothstep, Math.min), 0, `rank ${r} thinned too early at ${d} m`);
   assert.equal(rankLimit(100), 1);
+});
+
+test('trees are green below 6,200 ft, white above 6,600 ft, and change smoothly between', () => {
+  const at = ft => snowLoad(ft * 0.3048);
+  assert.equal(at(5000), 0); assert.equal(at(6200), 0); assert.equal(at(6600), 1); assert.equal(at(7200), 1); assert.ok(Math.abs(at(6400) - 0.5) < 1e-6);
+  for (let ft = 6100, last = 0; ft <= 6700; ft += 5) { const v = at(ft); assert.ok(v >= last && v - last < 0.02, `a step at ${ft} ft`); last = v; }
+  const [a, b] = SNOWLINE.match(/-?\d+\.\d+/g).map(Number); // the shaders use the same two heights, measured from the lodge
+  assert.ok(Math.abs(a + 1640 - 6200 * 0.3048) < 0.01 && Math.abs(b + 1640 - 6600 * 0.3048) < 0.01);
 });

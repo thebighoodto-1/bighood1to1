@@ -4,8 +4,6 @@ import { clamp, smooth } from '../../../core/math.js';
 import { classifyRuns, inPolygon, isDouble } from '../runs.js';
 
 const ORIGIN_ELEV = 1640;
-/** How much snow sits on a tree at this height: none, the trees are plain green. */
-export const snowLoad = () => 0;
 /** 1 = full forest, 0 = above the trees. Thins out around 7,000 ft (2,134 m). */
 export const treeline = (elev, wobble) => 1 - smooth(clamp((elev + wobble - 1952) / 240, 0, 1));
 
@@ -81,7 +79,8 @@ function region(rings) {
 }
 
 export function createForest(world, osm) {
-  const clear = corridors(), glades = corridors(), woods = region(osm?.woods || []), holes = region(osm?.holes || []), open = polygons(osm?.areas?.filter(a => !isDouble(a.difficulty)).map(a => a.line));
+  const clear = corridors(), glades = corridors(), woods = region(osm?.woods || []), holes = region([...(osm?.holes || []), ...(osm?.clear || [])]), // clear = ground under buildings
+    open = polygons(osm?.areas?.filter(a => !isDouble(a.difficulty)).map(a => a.line));
   for (const r of classifyRuns(osm)) if (r.level !== 'double') (r.gladed ? glades : clear).add(r.line, r.gladed ? r.half + 4 : 22); // double blacks keep every tree
   for (const l of osm?.lifts || []) {
     clear.add(l.line, 9);
