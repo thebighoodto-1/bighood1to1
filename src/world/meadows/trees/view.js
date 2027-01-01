@@ -1,15 +1,15 @@
-// Draws the forest. Each nearby tree picks its own detail: full boughs, lighter boughs, or (further) a picture of itself.
+// Draws the forest. Each nearby tree picks its own detail: full boughs or lighter boughs. Further off, whole squares of trees
+// are drawn at once in simpler 3D shapes, out to the edge of the terrain.
 import * as THREE from 'three';
-import { createTreeModels, FULL_IN, FULL_OUT, NEAR_OUT } from './models.js';
+import { createTreeModels } from './models.js';
+import { LEVELS, ROOT, REACH, FULL_IN, FULL_OUT, NEAR_OUT } from './levels.js';
 import { createTreeShade } from './shade.js';
 import { STRIDE, packTrees } from './forest.js';
 
-// node size -> share of the trees it holds; a node splits into finer ones when the camera is closer than `split`
-const LEVELS = { 2048: { keep: 0.07, split: 2600 }, 512: { keep: 0.26, split: 650 }, 128: { keep: 1, split: 0 } };
-const REACH = 6000, SHADOW = 45;
+const SHADOW = 45;
 
 export function buildForestView(scene, renderer, forest, builder, sunDir) {
-  const shade = createTreeShade(renderer, sunDir), models = createTreeModels(renderer), cache = new Map(), pending = new Set(); let frame = 0, shown = [], close = [];
+  const shade = createTreeShade(renderer, sunDir), models = createTreeModels(), cache = new Map(), pending = new Set(); let frame = 0, shown = [], close = [];
 
   // one reusable set of instances per shape and detail; refilled every frame with only the trees in view
   const pool = (shape, capacity, material) => {
@@ -18,7 +18,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
     mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = models.nearDepth; mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
     return mesh;
   };
-  const full = models.shapes.map(s => pool(s, 900, models.near)), light = models.simple.map(s => pool(s, 2500, models.mid));
+  const full = models.shapes.map(s => pool(s, 500, models.near)), light = models.simple.map(s => pool(s, 1600, models.mid));
   function add(mesh, t, i) {
     const n = mesh.count; if (n >= mesh.instanceMatrix.count) return;
     const w = t[i + 4], c = Math.cos(t[i + 6]) * w, s = Math.sin(t[i + 6]) * w, m = mesh.instanceMatrix.array;
@@ -27,25 +27,25 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
   }
   const upload = (attr, n) => { attr.clearUpdateRanges(); attr.addUpdateRange(0, n * attr.itemSize); attr.needsUpdate = true; };
 
-  /** Far trees of one square, as pictures. */
-  function pictures(t) {
-    const group = new THREE.Group(), dummy = new THREE.Matrix4();
-    for (let kind = 0; kind < 3; kind++) {
-      const mine = []; for (let i = 0; i < t.length; i += STRIDE) if (t[i + 7] === kind) mine.push(i);
-      if (!mine.length) continue;
-      const base = models.billboards[kind].quad, geo = new THREE.BufferGeometry(); geo.setIndex(base.index); for (const n in base.attributes) geo.setAttribute(n, base.attributes[n]);
-      geo.setAttribute('aRank', new THREE.InstancedBufferAttribute(Float32Array.from(mine, i => t[i + 5]), 1));
-      const mesh = new THREE.InstancedMesh(geo, models.billboards[kind].material, mine.length);
-      mine.forEach((i, n) => mesh.setMatrixAt(n, dummy.makeScale(t[i + 4], t[i + 3], t[i + 4]).setPosition(t[i], t[i + 1], t[i + 2])));
-      mesh.computeBoundingSphere(); mesh.matrixAutoUpdate = false; group.add(mesh);
-    }
-    group.visible = false; group.matrixAutoUpdate = false; scene.add(group); return group;
+  /** One square of far trees. The tree list itself is the instance data, so nothing is copied. */
+  function square(list, shape) {
+    const base = models.far[shape], geo = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(list, STRIDE);
+    geo.index = base.index; for (const n of ['position', 'normal', 'aShade']) geo.setAttribute(n, base.attributes[n]);
+    geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(data, 4, 0)); geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(data, 4, 4));
+    geo.instanceCount = list.length / STRIDE;
+    const box = new THREE.Box3(), at = new THREE.Vector3();
+    for (let i = 0; i < list.length; i += STRIDE) box.expandByPoint(at.set(list[i], list[i + 1], list[i + 2]));
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 40; // trees stand above their feet
+    const mesh = new THREE.Mesh(geo, models.distant); mesh.matrixAutoUpdate = false; mesh.visible = false; scene.add(mesh); return mesh;
   }
-  const drop = g => { if (!g) return; scene.remove(g); for (const m of g.children) { m.geometry.dispose(); m.dispose(); } };
+  const drop = mesh => { // the shape's own buffers are shared, so only this square's data is freed
+    if (!mesh) return; scene.remove(mesh);
+    const geo = mesh.geometry; geo.index = null; for (const n of ['position', 'normal', 'aShade']) geo.deleteAttribute(n); geo.dispose();
+  };
 
   const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), ball = new THREE.Sphere();
   function update(camera, focus, now = false) {
-    const cam = camera.position; frame++; const show = []; close = []; let meshed = 0; const around = [];
+    const cam = camera.position; frame++; const show = []; close = []; const around = [];
     const get = (x, z, size) => {
       const key = `${x},${z},${size}`; let n = cache.get(key);
       const L = LEVELS[size], store = list => cache.set(key, { x, z, size, list, used: frame });
@@ -57,20 +57,19 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
     const visit = n => {
       const d = distance(n), L = LEVELS[n.size];
       if (d < L.split) {
-        const s = n.size / 4, kids = [];
-        for (let i = 0; i < 16; i++) kids.push(get(n.x + (i % 4) * s, n.z + (i >> 2) * s, s));
+        const s = L.child, across = n.size / s, kids = [];
+        for (let i = 0; i < across * across; i++) kids.push(get(n.x + (i % across) * s, n.z + Math.floor(i / across) * s, s));
         if (kids.every(Boolean)) { kids.forEach(visit); return; }
       }
       if (n.size === 128 && d < NEAR_OUT) close.push(n.list);
       if (n.size === 128 && d < shade.reach) around.push(n.list);
-      if (!n.flat) { if (!now && meshed >= 3) return; meshed++; n.flat = pictures(n.list); } // a few uploads per frame at most
-      show.push(n.flat);
+      if (n.mesh === undefined) n.mesh = n.list.length ? square(n.list, L.shape) : null;
+      if (n.mesh) show.push(n.mesh);
     };
-    const i0 = Math.floor((cam.x - REACH) / 2048), i1 = Math.floor((cam.x + REACH) / 2048), j0 = Math.floor((cam.z - REACH) / 2048), j1 = Math.floor((cam.z + REACH) / 2048);
     const roots = [];
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) roots.push([i * 2048, j * 2048, Math.hypot((i + 0.5) * 2048 - cam.x, (j + 0.5) * 2048 - cam.z)]);
-    roots.sort((a, b) => a[2] - b[2]);
-    for (const [x, z, d] of roots) { if (d > REACH) continue; const n = get(x, z, 2048); if (n) visit(n); }
+    for (let x = -REACH; x < REACH; x += ROOT) for (let z = -REACH; z < REACH; z += ROOT) roots.push([x, z, Math.hypot(x + ROOT / 2 - cam.x, z + ROOT / 2 - cam.z)]);
+    roots.sort((a, b) => a[2] - b[2]); // ask for the nearest first
+    for (const [x, z] of roots) { const n = get(x, z, ROOT); if (n) visit(n); }
     for (const g of shown) g.visible = false;
     for (const g of show) g.visible = true;
     shown = show;
@@ -87,7 +86,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
       if (d > FULL_IN) add(light[t[i + 7]], t, i); // in the overlap both are drawn, sharing the pixels between them
     }
     for (const m of [...full, ...light]) { upload(m.instanceMatrix, m.count); m.visible = m.count > 0; }
-    if (cache.size > 900) for (const [k, n] of cache) if (frame - n.used > 200) { drop(n.flat); cache.delete(k); }
+    if (cache.size > 900) for (const [k, n] of cache) if (frame - n.used > 200) { drop(n.mesh); cache.delete(k); }
   }
 
   /** The trunk the skier has run into, if any. */
