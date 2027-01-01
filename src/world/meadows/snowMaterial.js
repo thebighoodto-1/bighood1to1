@@ -75,12 +75,17 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
       // where the ground is bare rock. rocks.js has the same sum, so boulders stand on it: change both or neither
       float rockAmount() { if (vUpN.y >= 0.87) return 0.0; float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
       uniform mediump sampler2DArray kitA, kitB; // the same rock picture as the boulders wear, laid on from three sides so steep faces are not smeared
-      vec3 facet(vec3 p, vec3 w, float size, float pixel, out vec3 tilt) {
-        vec3 c = vec3(0.0); tilt = vec3(0.0); float lod = max(0.0, log2(pixel / size * 512.0)); p /= size;
-        if (w.x > 0.02) { vec3 q = vec3(p.zy, ${layerIndex.rock}.0); vec2 b = textureLod(kitB, q, lod).rg * 2.0 - 1.0; c += textureLod(kitA, q, lod).rgb * w.x; tilt += vec3(0.0, b.y, b.x) * w.x; }
-        if (w.y > 0.02) { vec3 q = vec3(p.xz, ${layerIndex.rock}.0); vec2 b = textureLod(kitB, q, lod).rg * 2.0 - 1.0; c += textureLod(kitA, q, lod).rgb * w.y; tilt += vec3(b.x, 0.0, b.y) * w.y; }
-        if (w.z > 0.02) { vec3 q = vec3(p.xy, ${layerIndex.rock}.0); vec2 b = textureLod(kitB, q, lod).rg * 2.0 - 1.0; c += textureLod(kitA, q, lod).rgb * w.z; tilt += vec3(b.x, b.y, 0.0) * w.z; }
-        return c;
+      vec3 tilted(vec3 p, vec3 w, float lod) { vec3 t = vec3(0.0); vec2 b;
+        if (w.x > 0.0) { b = textureLod(kitB, vec3(p.zy, ${layerIndex.rock}.0), lod).rg * 2.0 - 1.0; t += vec3(0.0, b.y, b.x) * w.x; }
+        if (w.y > 0.0) { b = textureLod(kitB, vec3(p.xz, ${layerIndex.rock}.0), lod).rg * 2.0 - 1.0; t += vec3(b.x, 0.0, b.y) * w.y; }
+        if (w.z > 0.0) { b = textureLod(kitB, vec3(p.xy, ${layerIndex.rock}.0), lod).rg * 2.0 - 1.0; t += vec3(b.x, b.y, 0.0) * w.z; }
+        return t;
+      }
+      vec3 stoneAt(vec3 p, vec3 w, float lod) { vec3 c = vec3(0.0);
+        if (w.x > 0.0) c += textureLod(kitA, vec3(p.zy, ${layerIndex.rock}.0), lod).rgb * w.x;
+        if (w.y > 0.0) c += textureLod(kitA, vec3(p.xz, ${layerIndex.rock}.0), lod).rgb * w.y;
+        if (w.z > 0.0) c += textureLod(kitA, vec3(p.xy, ${layerIndex.rock}.0), lod).rgb * w.z;
+        return c * c;
       }
     ` + shader.fragmentShader
       .replace('#include <color_fragment>', `
@@ -93,17 +98,18 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           float pix = sqrt(length(dFdx(vAt)) * length(dFdy(vAt))), near = 1.0 - smoothstep(0.12, 0.7, pix), ledge = 0.26; // (from afar: the same share of snow, evenly)
           stone *= 0.75 + 0.5 * noise(vec2(vAt.y * 0.35 + noise(at * 0.02) * 6.0, 1.0)); // beds of darker and lighter lava
           if (near > 0.0) {
-            vec3 w = abs(normalize(vUpN)), t1, t2; w *= w; w *= w; w /= w.x + w.y + w.z;
-            vec3 big = facet(vAt + vec3(0.0, noise(at * 0.3) * 0.8, 0.0), w, 7.3, pix, t1), fine = facet(vAt, w, 1.9, pix, t2);
+            vec3 w = abs(normalize(vUpN)); w *= w; w = max(w - 0.16, 0.0); w /= w.x + w.y + w.z; float lod = log2(pix * 512.0);
+            vec3 t1 = tilted((vAt + vec3(0.0, noise(at * 0.3) * 0.8, 0.0)) / 7.3, w, max(0.0, lod - 2.87)), t2 = vec3(0.0), fine = vec3(0.285, 0.27, 0.25); float close = 1.0 - smoothstep(0.03, 0.11, pix); // the small grain goes before its repeats could show
+            if (close > 0.0) { vec3 c = stoneAt(vAt / 1.9, w, max(0.0, lod - 0.93)); fine = mix(fine, mix(c, c.g * vec3(1.05, 1.0, 0.93), 0.6), close); t2 = tilted(vAt / 1.9, w, max(0.0, lod - 0.93)) * close; }
             vec2 block = vec2(noise(at * 0.13 + vAt.y * 0.05), noise(at * 0.37 - vAt.y * 0.11)); // the cliff is broken into blocks that have slipped against each other
-            float lift = vAt.y * 0.42 + sin(vAt.y * 0.9) * 0.3 + dot(at, vec2(0.07, -0.05)) + block.x * 2.2 + floor(block.y * 5.0) * 0.31 + big.g * 0.9, bed = floor(lift), f = lift - bed;
+            float lift = vAt.y * 0.42 + sin(vAt.y * 0.9) * 0.3 + dot(at, vec2(0.07, -0.05)) + block.x * 2.2 + floor(block.y * 5.0) * 0.31 + t1.y * 0.8, bed = floor(lift), f = lift - bed;
             float strong = smoothstep(0.3, 0.7, noise(at * 0.17 + bed * 17.3)); // a shelf runs a few metres, then dies out
             float shelf = smoothstep(0.62, 0.78, f) * (1.0 - smoothstep(0.94, 1.0, f)) * strong, under = (1.0 - smoothstep(0.0, 0.13, f)) * strong;
             crag = (t1 * 1.8 + t2 * 1.1) * near; crag.y += (shelf * 0.55 - under * 0.5) * near;
-            stone = mix(stone, smoothstep(0.3, 0.75, big.g) * 1.04 * fine * vec3(0.52, 0.45, 0.395) * (stone.g / 0.117) * (1.0 - 0.55 * under), near);
+            stone = mix(stone, fine * vec3(0.52, 0.45, 0.395) * (0.6 + 0.5 * block.x + 0.3 * block.y) * (stone.g / 0.117) * (1.0 - 0.55 * under), near);
             float lies = vUpN.y * 0.8 + t1.y * 0.55 + t2.y * 0.3 + shelf * 0.36 - under * 0.3 + (noise(vAt.xz * 0.23 + vAt.y * 0.19) - 0.5) * 0.5; // how level it is just here
             float crisp = clamp(pix * 1.2, 0.02, 0.3); ledge = mix(ledge, smoothstep(0.66 - crisp, 0.66 + crisp, lies), near);
-            rock = mix(rock, smoothstep(0.5 - crisp - 0.04, 0.5 + crisp + 0.04, rock + (fine.g + big.g - 1.04) * 0.9 - (lies - 0.6) * 0.25), near * step(rock, 0.999)); // a broken edge, not a fade
+            rock = mix(rock, smoothstep(0.5 - crisp - 0.04, 0.5 + crisp + 0.04, rock + (fine.g - 0.27 + t1.x * 0.5) * 1.4 - (lies - 0.6) * 0.25), near * step(rock, 0.999)); // a broken edge, not a fade
           }
           rock *= 1.0 - ledge; // snow caught on the shelves
         }
