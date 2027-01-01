@@ -56,24 +56,39 @@ export function fallLine(world, x, z) {
   return line;
 }
 
-const BAND = 32;
-/** "Is this spot inside any of these outlines?" Edges are sorted into strips, so huge woodland shapes stay quick to ask. */
-function region(rings) {
+const BAND = 32, TILE = 64;
+/** "Is this spot inside any of these outlines?" Edges are sorted into strips, and the map into squares that remember the answer
+ *  when no outline crosses them, because this is asked millions of times while the game loads. */
+export function region(rings) {
   const shapes = rings.map(ring => {
     const bands = new Map(); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [ax, az] = ring[i], [bx, bz] = ring[j];
       x0 = Math.min(x0, ax); x1 = Math.max(x1, ax); z0 = Math.min(z0, az); z1 = Math.max(z1, az);
-      if (az !== bz) for (let k = Math.floor(Math.min(az, bz) / BAND); k <= Math.floor(Math.max(az, bz) / BAND); k++) (bands.get(k) || bands.set(k, []).get(k)).push(ax, az, bx, bz);
+      for (let k = Math.floor(Math.min(az, bz) / BAND); k <= Math.floor(Math.max(az, bz) / BAND); k++) (bands.get(k) || bands.set(k, []).get(k)).push(ax, az, bx, bz);
     }
     return { bands, x0, x1, z0, z1 };
   });
-  const has = (x, z) => shapes.some(s => {
+  const inside = (s, x, z) => {
     if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return false;
     const e = s.bands.get(Math.floor(z / BAND)); let odd = false;
     for (let i = 0; e && i < e.length; i += 4) if ((e[i + 1] > z) !== (e[i + 3] > z) && x < e[i] + (e[i + 2] - e[i]) * (z - e[i + 1]) / (e[i + 3] - e[i + 1])) odd = !odd;
     return odd;
-  });
+  };
+  const crosses = (s, x, z) => { // could an edge run through the square at x, z?
+    for (let k = Math.floor(z / BAND); k <= Math.floor((z + TILE) / BAND); k++) { const e = s.bands.get(k);
+      for (let i = 0; e && i < e.length; i += 4) if (Math.min(e[i], e[i + 2]) <= x + TILE && Math.max(e[i], e[i + 2]) >= x && Math.min(e[i + 1], e[i + 3]) <= z + TILE && Math.max(e[i + 1], e[i + 3]) >= z) return true; }
+    return false;
+  };
+  const cells = new Map(), look = (i, j) => {
+    const x = i * TILE, z = j * TILE, near = [];
+    for (const s of shapes) if (x <= s.x1 && x + TILE >= s.x0 && z <= s.z1 && z + TILE >= s.z0) { if (crosses(s, x, z)) near.push(s); else if (inside(s, x + TILE / 2, z + TILE / 2)) return true; }
+    return near.length ? near : false;
+  };
+  const has = (x, z) => {
+    const i = Math.floor(x / TILE), j = Math.floor(z / TILE), key = (i + 4096) * 8192 + j + 4096; let c = cells.get(key); if (c === undefined) cells.set(key, c = look(i, j));
+    if (typeof c === 'boolean') return c; for (const s of c) if (inside(s, x, z)) return true; return false;
+  };
   const touches = (x, z, size) => shapes.some(s => x < s.x1 && x + size > s.x0 && z < s.z1 && z + size > s.z0);
   return { has, touches };
 }
