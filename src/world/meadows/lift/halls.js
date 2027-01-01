@@ -52,13 +52,13 @@ export function lowerHall(k, floor, lod) {
 export function upperHall(k, floor, lod) {
   const H = HALLS.upper, { x0, x1, z0, z1 } = H, [e0, e1] = H.eave, mid = (z0 + z1) / 2, long = z1 - z0, roofAt = x => e0 + (e1 - e0) * (x - x0) / (x1 - x0), line = [[x0, e0], [x1, e1]], plinth = floor + 1.25;
   front(k, H, CHAR, LINING, z1, line, lod);
-  k.box(CHAR, 0.1, e0 - floor + 1, long, x0, (e0 + floor - 1) / 2, mid); k.plate(CONCRETE, [[x0, floor - 2.4], [x1, floor - 2.4], [x1, e1], [x0, e0]], 0.3, 0, 0, z0, 'xy'); k.box(CONCRETE, 0.25, plinth - floor + 4.5, long, x0 + 0.2, (plinth + floor) / 2 - 1, mid);
+  k.box(CHAR, 0.1, e0 - floor + 1, long, x0, (e0 + floor - 1) / 2, mid); k.plate(CHAR, [[x0, floor], [x1, floor], [x1, e1], [x0, e0]], 0.2, 0, 0, z0, 'xy'); k.box(CONCRETE, x1 - x0 + 0.1, 3.65, 0.4, (x0 + x1) / 2, floor - 0.58, z0); k.box(CONCRETE, 0.25, plinth - floor + 4.5, long, x0 + 0.2, (plinth + floor) / 2 - 1, mid);
   for (const [a, b] of [[x0, -H.bay], [H.bay, x1]]) k.box(CONCRETE, b - a + 0.3, 1.25 + 2.4, 0.9, (a + b) / 2, floor - 0.6 + 0.03, z1 + 0.1, 0.03); k.box(CONCRETE, 0.8, 3, 0.8, 0, floor - 0.9, z1 + 0.1);
   k.box(DARK, 0.6, 3.9, 0.5, 0, floor + 2.3, z1 + 0.05);
   // pale battens over the joints, and the silver fascia under the roof edge
   for (const x of [-4.9, -3.55, -1.6, 0, 1.6, 3.55, 5.2, 6.7]) { const a = Math.abs(x) > 1 && Math.abs(x) < 3.6 ? 0.8 : -0.95; k.box(BATTEN, 0.1, roofAt(x) - a - 0.5, 0.05, x, (roofAt(x) + a - 0.5) / 2, z1 + 0.08); }
   const edge = z => [[x0 - 0.5, e0 - 0.06, z], [x1 + 0.6, e1 + 0.07, z]], a = edge(z0 - 0.5), b = edge(z1 + 0.5), up = (q, d) => [q[0], q[1] + d, q[2]];
-  k.skin(ROOF, [[up(a[1], 0.3), up(a[0], 0.3)], [up(b[1], 0.3), up(b[0], 0.3)]], { inside: LINING }); k.skin(LINING, [[a[1], a[0]], [b[1], b[0]]], { two: true });
+  k.skin(ROOF, [[up(a[0], 0.3), up(a[1], 0.3)], [up(b[0], 0.3), up(b[1], 0.3)]], { inside: LINING }); k.skin(LINING, [[a[1], a[0]], [b[1], b[0]]], { two: true });
   for (const [p, q] of [[a, b]]) { k.skin(TIN, [[up(q[0], -0.55), up(q[1], -0.55)], [up(q[0], 0.34), up(q[1], 0.34)]], { two: true, swap: true }); k.skin(TIN, [[up(p[1], -0.4), up(q[1], -0.4)], [up(p[1], 0.34), up(q[1], 0.34)]], { two: true, swap: true }); k.skin(TIN, [[up(p[0], -0.4), up(q[0], -0.4)], [up(p[0], 0.34), up(q[0], 0.34)]], { two: true, swap: true }); }
   // the operator's cabin in the corner beside the line, and the open side
   const cx = 5.3, cz = 11.2; k.box(CHAR, 0.1, e1 - floor + 1, z1 - cz, x1, (e1 + floor - 1) / 2, (cz + z1) / 2); k.box(LINING, 0.1, e1 - floor - 0.4, z1 - cz, cx, (e1 + floor) / 2 - 0.3, (cz + z1) / 2); k.box(LINING, x1 - cx, e1 - floor - 0.4, 0.1, (cx + x1) / 2, (e1 + floor) / 2 - 0.3, cz);
@@ -73,7 +73,8 @@ export function upperHall(k, floor, lod) {
 /** Either building from far away: walls, roof and dark openings. */
 export function farHall(k, floor, top) {
   const H = HALLS[top ? 'upper' : 'lower'], { x0, x1, z0, z1 } = H, line = top ? [[x0, H.eave[0]], [x1, H.eave[1]]] : [[x0, H.eave[0]], [H.ridge, H.eave[1]], [x1, H.eave[2]]], lk = top ? CHAR : TAUPE, over = line.map(([x, y], i) => [x + (i ? (i === line.length - 1 ? 0.5 : 0) : -0.5), y + 0.2]);
-  k.plate(lk, [[x0, floor - 2], [x1, floor - 2], ...line.slice().reverse()], z1 - z0, 0, 0, (z0 + z1) / 2, 'xy'); k.skin(ROOF, [z1 + 0.5, z0 - 0.5].map(z => over.map(([x, y]) => [x, y, z])), { two: true });
+  k.plate(lk, [[x0, floor - 2], [x1, floor - 2], ...line.slice().reverse()], z1 - z0, 0, 0, (z0 + z1) / 2, 'xy'); k.skin(ROOF, [z0 - 0.5, z1 + 0.5].map(z => over.map(([x, y]) => [x, y, z])), { inside: DARK });
+  if (top) k.box(CONCRETE, x1 - x0 + 0.2, 3.65, z1 - z0 + 0.2, (x0 + x1) / 2, floor - 0.58, (z0 + z1) / 2);
   for (const s of [-1, 1]) k.box(DARK, H.bay - 0.4, 3.6, 0.1, s * (H.bay / 2 + 0.1), floor + 1.8, z1 + 0.06); if (top) k.box(DARK, 0.1, 6, cz0(H), x1 + 0.03, floor + 3, 1); else k.box(DARK, 4.6, 4.3, 0.1, -12.1, floor + 2.1, z0 - 0.06);
 }
 const cz0 = H => 11.2 - H.z0 - 1;

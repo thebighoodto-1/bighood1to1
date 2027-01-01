@@ -33,13 +33,20 @@ export function clearings(lines) {
 
 // The car park: rows of stalls across a slope that falls gently to the south-east; lanes between every pair of rows.
 const LOT = { along: [0.52, -0.854], down: [0.854, 0.52], from: [20, 58] };
+const inLot = (x, z) => x > 24 && x + z * 0.35 < 158 - (z < 20 ? (20 - z) * 0.9 : 0) && z > 4 + Math.max(0, 48 - x) * 0.9 && z < 128 - Math.max(0, 92 - x) * 0.75 && Math.hypot(x - 68, z - 121) > 17;
+const spot = (s, d) => [LOT.from[0] + LOT.along[0] * s + LOT.down[0] * d, LOT.from[1] + LOT.along[1] * s + LOT.down[1] * d];
+/** The longest stretch inside the lot of the line `d` metres down it. */
+const across = d => { let best = [], now = []; for (let s = -52; s <= 74; s += 2) { const q = spot(s, d); if (inLot(...q)) { now.push(q); if (now.length > best.length) best = now; } else now = []; } return best; };
+/** Ploughed drive lanes, in the form of groomed runs, so the snow shader and the powder treat them as packed. */
+export const lanes = () => Array.from({ length: 7 }, (_, i) => across(i * 17.5 + 11.55)).filter(l => l.length > 3).map(line => ({ name: 'Car park', level: 'green', groomed: true, gladed: false, half: 4.6, line }));
+/** Ridges of ploughed snow between the noses of facing cars. */
+export const ridges = () => Array.from({ length: 7 }, (_, i) => across(i * 17.5 + 2.8)).filter(l => l.length > 3);
 export function stalls() {
   const list = []; let n = 0;
   for (let row = 0; row < 14; row++) for (let i = -18; i < 26; i++) {
-    const s = i * 2.75, d = Math.floor(row / 2) * 17.5 + (row % 2) * 5.6, x = LOT.from[0] + LOT.along[0] * s + LOT.down[0] * d, z = LOT.from[1] + LOT.along[1] * s + LOT.down[1] * d, chance = Math.abs(Math.sin(n++ * 12.9898) * 43758.5453) % 1;
-    const inside = x > 24 && x + z * 0.35 < 158 - (z < 20 ? (20 - z) * 0.9 : 0) && z > 4 + Math.max(0, 48 - x) * 0.9 && z < 128 - Math.max(0, 92 - x) * 0.75;
-    if (!inside || Math.hypot(x - 68, z - 121) < 17 || i % 15 === 7 || chance < 0.16) continue;
-    list.push({ x, z, turn: Math.atan2(LOT.down[0], LOT.down[1]) + (row % 2 ? Math.PI : 0) + (chance - 0.5) * 0.06, kind: Math.floor(chance * 97) % 3, paint: Math.floor(chance * 1009) });
+    const r = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1, q = Math.abs(Math.sin(n++ * 78.233 + 4) * 24634.6345) % 1, d = Math.floor(row / 2) * 17.5 + (row % 2) * 5.6 + (q - 0.5) * 0.5, [x, z] = spot(i * 2.75 + (r - 0.5) * 0.3, d);
+    if (!inLot(x, z) || i % 15 === 7 || r < 0.15 || Math.sin(i * 0.7 + row * 2.1) * Math.sin(i * 0.23 + row) > 0.62) continue; // gaps, some of them whole stretches
+    list.push({ x, z, turn: Math.atan2(LOT.down[0], LOT.down[1]) + ((row % 2) ^ (q > 0.8) ? Math.PI : 0) + (r - 0.5) * 0.08, kind: [0, 1, 1, 2, 3, 3, 3, 4, 4, 5, 0, 3][Math.floor(q * 997) % 12], paint: Math.floor(r * 1009), snow: (q * 13) % 1 < 0.45, box: (q * 29) % 1 < 0.22 });
   }
   return list;
 }

@@ -26,6 +26,12 @@ const grove = (feet, back, over, x0 = -1900, z0 = -1500) => `(g) => {
       const sunny = c * -0.55 + s * 0.66, score = way * 10 - sunny - t.h * 0.05 - Math.min(6, by.length) * 0.3; if (!best || score < best.score) best = { t, ex, ez, score }; } }
   const { t, ex, ez } = best; return { eye: [ex, g.world.height(ex, ez) + ${over}, ez], to: [t.x, t.y + t.h * 0.42, t.z] };
 }`;
+/** Rocky ground near x, z from across the slope below it, wherever the ground leaves the view open. */
+const outcrop = (x, z) => `(g) => {
+  const h = g.world.height, y = h(${x}, ${z}) + 1; let best = null;
+  for (let a = 0; a < 6.28; a += 0.2) for (const r of [22, 32]) { const ex = ${x} + Math.cos(a) * r, ez = ${z} + Math.sin(a) * r, ey = h(ex, ez) + 3; let gap = 9; for (let t = 0.15; t < 0.9; t += 0.05) gap = Math.min(gap, ey + (y - ey) * t - h(ex + (${x} - ex) * t, ez + (${z} - ez) * t)); const score = Math.min(gap, 1.5) * 10 - Math.abs(ey - y + 4) + (Math.cos(a) * -0.55 + Math.sin(a) * 0.66) * 4; if (!best || score > best.score) best = { score, eye: [ex, ey, ez], to: [${x}, y, ${z}] }; }
+  return best;
+}`;
 /** Standing on the slope at x, z: look downhill (or turned by \`turn\` radians) from \`over\` metres up. */
 const slope = (x, z, over, turn = 0, drop = 0.16, ahead = 12) => `(g) => {
   const d = g.world.downhill(${x}, ${z}), a = Math.atan2(d[1], d[0]) + ${turn}, y = g.world.height(${x}, ${z}), e = [Math.cos(a), Math.sin(a)];
@@ -53,6 +59,10 @@ export const VIEWS = {
   'mthood-tower': tower('Mount Hood Express', 5, 7, 7, 1.5, -1), 'star-tower': tower('Shooting Star Express', 5, 7, 7, 1.5, -1), 'cascade-tower': tower('Cascade Express', 5, 7, 7, 1.5, -1), 'hoodriver-tower': tower('Hood River Express', 5, 7, 7, 1.5, -1), 'stadium-tower': tower('Stadium Express', 3, 7, 7, 1.5, -1), 'vista-tower': tower('Vista Express', 5, 7, 7, 1.5, -1),
   'mthood-chair': chair('Mount Hood Express', 4, 3, -2), 'star-chair': chair('Shooting Star Express', 4, 3, -2), 'cascade-chair': chair('Cascade Express', 4, 3, -2), 'hoodriver-chair': chair('Hood River Express', 4, 3, -2), 'stadium-chair': chair('Stadium Express', 4, 3, -2), 'vista-chair': chair('Vista Express', 4, 3, -2),
   'vista-loop': lift('Vista Express', 0, 20, -38, -1, -2), 'vista-hut': lift('Vista Express', 1, 20, 30, -1, -3), 'star-far': tower('Shooting Star Express', 6, -120, 30, 4, -6), 'riders': chair('Shooting Star Express', 3, 1.5, -2.2), 'riders-six': chair('Mount Hood Express', 3.4, -2, -2.3),
+  'rocks-a': outcrop(1440, -2960), 'rocks-b': outcrop(1200, -800), 'rocks-c': outcrop(574, -1788), 'rocks-d': outcrop(-1760, 80), 'rocks-e': outcrop(-520, -2693),
+  'queue-star': `(g) => { const l = g.lifts[1].line, c = l.centre(0), at = (x, z) => [c.x + c.fz * x + c.fx * z, c.z - c.fx * x + c.fz * z], [x, z] = at(-14, -32), [u, w] = at(0, -8); return { eye: [x, g.world.height(x, z) + 2.6, z], to: [u, g.world.height(u, w) + 1.5, w] }; }`,
+  'rope-line': `(g) => { const l = g.lifts[1].line, c = l.centre(0), at = (x, z) => [c.x + c.fz * x + c.fx * z, c.z - c.fx * x + c.fz * z], [x, z] = at(18, -12), [u, w] = at(12, 10); return { eye: [x, g.world.height(x, z) + 1.7, z], to: [u, g.world.height(u, w) + 1.2, w] }; }`,
+  'trail-sign': `(g) => { const r = g.runs.filter(r => r.name && r.level !== 'double' && r.half)[${0}], line = g.world.height(...r.line[0]) >= g.world.height(...r.line.at(-1)) ? r.line : [...r.line].reverse(), [a, b] = line, l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { eye: [a[0] - f[1] * 11, g.world.height(a[0] - f[1] * 11, a[1] + f[0] * 11) + 2, a[1] + f[0] * 11], to: [a[0] + f[0] * 6 - f[1] * 11, g.world.height(a[0] + f[0] * 6 - f[1] * 11, a[1] + f[1] * 6 + f[0] * 11) + 1.8, a[1] + f[1] * 6 + f[0] * 11] }; }`,
   'base-hall': `(g) => ({ eye: [14, g.world.height(14, -66) + 3, -66], to: [16, 2, -10] })`, 'base-south': `(g) => ({ eye: [-44, 3.6, -26], to: [-14, 3, 6] })`, 'base-lot': `(g) => ({ eye: [62, g.world.height(62, 34) + 2.2, 34], to: [0, 0, 22] })`, 'base-cars': `(g) => ({ eye: [47, g.world.height(47, 44) + 1.8, 44], to: [120, -11, 62] })`,
   lodge: `(g) => ({ eye: [110, g.world.height(110, 130) + 22, 130], to: [-10, g.world.height(-10, -10) + 5, -10] })`, 'lodge-snow': `(g) => ({ eye: [30, g.world.height(30, -95) + 2, -95], to: [0, g.world.height(0, 0) + 6, 0] })`,
 };

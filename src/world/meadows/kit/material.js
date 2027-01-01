@@ -38,7 +38,7 @@ export function builtMaterial(fat = false) {
       .replace('#include <color_pars_fragment>', '').replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `
       vec4 kA = texture(kitA, vec3(vUvm, vLayer)), kB = texture(kitB, vec3(vUvm, vLayer));
-      if (vLayer == ${layerIndex.grate}.0 && kB.a < 0.4) discard;
+      if ((vLayer == ${layerIndex.grate}.0 || vLayer == ${layerIndex.net}.0) && kB.a < 0.4) discard;
       float patchy = texture(kitA, vec3(vAt.xz * 0.37 + vAt.y * 0.21, ${layerIndex.rock}.0)).g;
       float snowy = vWear.g * smoothstep(0.52, 0.7, vUp + (patchy - 0.5) * 0.7 + (vWear.g - 1.0) * 0.35);
       vec3 made = kA.rgb * kA.rgb * pow(vTint, vec3(2.2)) / 0.81; // the layers are painted around 0.9
@@ -51,6 +51,7 @@ export function builtMaterial(fat = false) {
         float det = max(dot(T, T), dot(Bt, Bt)), k = det == 0.0 ? 0.0 : inversesqrt(det); vec2 b = (kB.rg * 2.0 - 1.0) * (1.0 - 0.7 * snowy);
         normal = normalize(T * (b.x * k) + Bt * (b.y * k) + normal * sqrt(max(0.05, 1.0 - dot(b, b)))); }${fat ? `
       normal = normalize(mix(normal, normalize(mat3(viewMatrix) * vec3(-0.35, 0.8, 0.45)), away));` : ''}`)
+      .replace('#include <emissivemap_fragment>', `if (vLayer == ${layerIndex.room}.0) totalEmissiveRadiance += made * 0.55; // lights on indoors`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kitLight; reflectedLight.indirectSpecular *= kitLight * kitLight;');
   };
   m.customProgramCacheKey = () => 'built' + fat;

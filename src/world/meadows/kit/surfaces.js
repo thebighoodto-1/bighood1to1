@@ -1,9 +1,9 @@
-// The materials of everything built: galvanised steel, paint, ribbed panels, timber, concrete, rubber, glazing, rock, snow.
+// The materials of everything built: galvanised steel, paint, ribbed panels, timber, concrete, rubber, glazing, lit rooms, rock, snow.
 // Each is one 512 px layer of two stacked textures, so a whole lift tower or lodge is a single mesh with a single material.
 // Painted in code at load. A = colour + roughness, B = bump direction + metalness + holes.
 const N = 512, M = N - 1;
 /** Metres one tile covers, by layer. */
-export const LAYERS = { galv: 1.2, paint: 2, rib: 1, batten: 1.6, wood: 1.6, log: 1.2, concrete: 2.4, rubber: 0.5, vinyl: 0.6, grate: 0.4, glass: 2, snow: 2, rock: 3, cloth: 0.5, seam: 1.6, perf: 1, rope: 0.16 };
+export const LAYERS = { galv: 1.2, paint: 2, rib: 1, batten: 1.6, wood: 1.6, log: 1.2, concrete: 2.4, rubber: 0.5, vinyl: 0.6, grate: 0.4, glass: 2, room: 3, snow: 2, rock: 3, cloth: 0.5, seam: 1.6, perf: 1, rope: 0.16, net: 0.5 };
 export const layerIndex = Object.fromEntries(Object.keys(LAYERS).map((k, i) => [k, i]));
 
 const hash = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -58,11 +58,14 @@ export function paintLayers() {
     grate: (i, u, v) => { // bearing bars close together, twisted cross bars farther apart
       const a = Math.abs(((u * 12) % 1) - 0.5), b = Math.abs(((v * 4) % 1) - 0.5), bar = a > 0.36, cross = b > 0.42; px[0] = px[1] = px[2] = bar ? 0.6 : 0.5; px[3] = 0.5; px[4] = 0.8; px[5] = bar || cross ? 1 : 0; return bar ? 6 : 2; },
     glass: (i, u, v) => { const g = 0.86 + 0.14 * soft[i] + 0.06 * (streak[i] - 0.5); px[0] = g; px[1] = g; px[2] = g; px[3] = 0.1 + 0.1 * step(0.5, 0.9, streak[i]) + 0.04 * soft[i]; px[4] = 0; return 1.5 * soft[i]; },
+    room: (i, u, v) => { // a window with the lights on behind it: lamps, furniture and people out of focus
+      const lamp = step(0.52, 0.85, mid[i]), deep = 0.3 + 0.45 * soft[i] - 0.22 * step(0.5, 0.7, streak[i]), g = deep + 0.55 * lamp; px[0] = clamp(g); px[1] = clamp(g * 0.84); px[2] = clamp(g * (0.56 + 0.12 * lamp)); px[3] = 0.12; px[4] = 0; return 1.5 * soft[i]; },
     snow: (i) => { const g = 0.95 + 0.05 * (mid[i] - 0.5) + 0.04 * (grit[i] - 0.5); px[0] = g * 0.985; px[1] = g * 0.995; px[2] = Math.min(1, g * 1.01); px[3] = 0.9; px[4] = 0; return 26 * soft[i] + 7 * mid[i] + 0.6 * grit[i]; },
     rock: (i) => { const c = stones.edge[i], d = 0.45 * soft[i] + 0.3 * mid[i] + 0.25 * fine[i], lichen = step(0.66, 0.78, mid[i]) * step(0.45, 0.7, soft[i]), g = 0.52 + 0.5 * (d - 0.5) + 0.16 * (grit[i] - 0.5) - 0.07 * (1 - step(0, 0.05, c)); px[0] = mix(g * 1.03, g * 1.0, lichen); px[1] = mix(g * 0.98, g * 1.12, lichen); px[2] = mix(g * 0.93, g * 0.82, lichen); px[3] = 0.92; px[4] = 0; return 60 * d + 14 * fine[i] + 5 * grit[i] + 6 * step(0, 0.08, c) + 22 * stones.id[i]; },
     cloth: (i, u, v, x, y) => { const g = 0.9 + 0.14 * (soft[i] - 0.5) + 0.12 * (((x >> 1) + (y >> 1)) & 1 ? 0.5 : -0.5) * 0.5; px[0] = px[1] = px[2] = clamp(g); px[3] = 0.82; px[4] = 0; return 9 * soft[i] + 3 * mid[i]; },
     seam: (i, u) => { const r = trap(u, 4, 0.02, 0.03), d = streak[i], g = 0.9 - 0.1 * step(0.5, 0.95, d) + 0.06 * (soft[i] - 0.5); px[0] = px[1] = px[2] = g; px[3] = 0.42 + 0.2 * d; px[4] = 0.25; return 30 * r; },
     rope: (i, u, v) => { const t = ((u * 3 + v) % 1) * 2 - 1, r = Math.sqrt(1 - t * t * 0.9), g = 0.5 + 0.42 * r + 0.1 * (grit[i] - 0.5); px[0] = px[1] = px[2] = g; px[3] = 0.5; px[4] = 0.6; return 7 * r; },
+    net: (i, u, v) => { const a = Math.abs(((u * 10) % 1) - 0.5), b = Math.abs(((v * 10) % 1) - 0.5), cord = a > 0.33 || b > 0.33; px[0] = px[1] = px[2] = 0.85; px[3] = 0.8; px[4] = 0; px[5] = cord ? 1 : 0; return cord ? 1 : 0; },
     perf: (i, u, v) => { const a = Math.hypot((u * 24) % 1 - 0.5, (v * 24) % 1 - 0.5) < 0.3; px[0] = px[1] = px[2] = a ? 0.12 : 0.8; px[3] = 0.5; px[4] = a ? 0 : 0.7; return a ? -4 : 0; },
   };
   names.forEach((name, layer) => {

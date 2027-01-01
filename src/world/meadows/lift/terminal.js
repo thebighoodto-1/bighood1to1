@@ -236,8 +236,8 @@ export const parked = (spec, top) => { const out = []; if (top) return out; if (
 export function farTerminal(spec, { top, floor }) {
   const st = STYLES[spec.hood], site = siteOf(spec, top), { R } = st;
   return built(k => {
-    k.box(st.skirt, 2 * R, 1.3, END + R, 0, 0.8, (END - R) / 2); k.box(BLACK, 2 * R - 1, 0.5, END + R - 1, 0, -0.1, (END - R) / 2);
     if (spec.house) return farHall(k, floor, top);
+    k.box(st.skirt, 2 * R, 1.3, END + R, 0, 0.8, (END - R) / 2); k.box(BLACK, 2 * R - 1, 0.5, END + R - 1, 0, -0.1, (END - R) / 2);
     const H = st.top - 1.45, arc = Array.from({ length: 7 }, (_, i) => [-R * Math.cos(Math.PI * i / 6), 1.45 + H * Math.sin(Math.PI * i / 6)]), cut = st.dome ? 1.8 : 0;
     k.skin(st.glaze, [-R + 0.1, END].map((z, j) => arc.map(([x, y]) => [x * (j || !cut ? 1 : 0.8), y, z + (j ? 0 : cut * (y - 1.45) / H)]))); for (const z of [-R + 0.1 + cut * 0.4, END]) k.plate(st.dome || z > 0 ? st.glaze : st.rim, arc.slice().reverse(), 0.05, 0, 0, z, 'xy');
     for (const c of site.columns) k.bar(FRAME, [0, floor - 1, c.z + c.lean], [0, -0.3, c.z], c.w, c.d, [0, 0, 1]);
