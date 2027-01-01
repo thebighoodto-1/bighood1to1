@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import './style.css';
 import { setWorld } from './world/current.js';
 import { createScene, SUN } from './scene.js';
-import { conditions } from './world/meadows/conditions.js';
+import { conditions, NAMES } from './world/meadows/conditions.js';
 import { createSky } from './world/meadows/sky.js';
 import { createSkier, reset, step } from './ski/physics.js';
 import { SIZE } from './rider/character.js';
@@ -113,7 +113,7 @@ async function start() {
     if (n !== undefined && world.spawns[n]) dropIn(world.spawns[n]);
   });
   $('assist').oninput = e => { s.assist = +e.target.value; e.target.blur(); };
-  $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : '<a href="./?park">Go to the practice park</a>';
+  $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : `<a href="./?park">Go to the practice park</a> · Sky: ${NAMES.map(n => n === conditions.name ? `<b>${n}</b>` : `<a href="./?sky=${n}">${n}</a>`).join(' ')}`;
 
   await model.ready; // the skier has to be in the scene to be warmed up with everything else
   restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera); $('loading').hidden = true;
