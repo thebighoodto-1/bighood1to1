@@ -72,11 +72,7 @@ async function start() {
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
   let hold = 0; // until then the game stands still
-  const meter = createMeter(renderer, $('fps'), [
-    { name: 'resting the sound', run: () => sound.rest() },
-    { name: 'resting the drawing', run() { hold = performance.now() + 500; } },
-    { name: 'hiding the picture', run() { const c = renderer.domElement; hold = performance.now() + 250; c.style.display = 'none'; setTimeout(() => { c.style.display = ''; }, 200); } },
-  ]);
+  const meter = createMeter(renderer, $('fps'), ms => { hold = performance.now() + ms; });
   const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); shadows.refresh(); };
   /** Is there a tree, tower, wall or boulder here? And the nearest spot where there is not. */
   const solidAt = (x, z) => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };

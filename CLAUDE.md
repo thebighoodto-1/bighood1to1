@@ -14,9 +14,9 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v68**: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) and much cheaper trees (v68). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v70**: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
-- **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner says v68 is very smooth, then sticks at 13 fps; v69 is meant to fix or explain that (see the log).
+- **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
 
 ## Progress log
@@ -25,7 +25,8 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
-- **2027-01-01, v69 (on the development branch until released), the stuck 13 fps.** Owner on v68: very smooth for 10-15 s, then 13 fps *until they leave the tab and return*, which puts it right **instantly**. So not simply heat, as first thought. Found: `meter.js` raised sharpness 6, 12 and 18 s into smooth play and repeated that after every drop. Now a sharpness that failed is not tried again that visit, and time in another tab is not counted. What keeps it stuck is *not known*: so when it sticks, the game does by hand what leaving the tab does (rests the sound, rests the drawing, hides the picture) and the readout says what changed and which one helped. Checked: 34 tests, a forced slowdown in the built game, keys. *Unconfirmed:* whether it cures the owner's computer. **Ask for the lines at the top right** ("slowed from ... put right by ...").
+- **2027-01-01, v70, the stuck 13 fps, acted on.** Owner's v69 readout (a Mac, "Apple GPU"): 38 to 14 fps, *graphics card 17 to 57 ms*, game code 6 to 10 ms, sharpness 90 to 73%, "put right by: resting the drawing". So the card itself turns slow on much the same picture and a pause in drawing frees it; *why* is not proven (it fits the chip lowering its own speed). New `ui/stall.js` times the card and rests it within about a second: 120, 250 or 500 ms, the shortest that works, remembered, at least 4 s apart, and it gives up if resting does not help. Sharpness is no longer cut for it and comes back. The v69 cures (sound, hiding the picture) are gone. Checked: tests, a pretended slowdown in the built game (freed in 1.0 and 1.6 s, sharpness 100%), keys. *Unconfirmed:* on the owner's Mac how short a rest works and how often it is needed. **Ask for the "graphics slowed down" line.** If it comes back every few seconds, offer the 30 fps cap again.
+- **2027-01-01, v69, the stuck 13 fps.** Owner on v68: very smooth for 10-15 s, then 13 fps *until they leave the tab and return*, which puts it right **instantly**. So not simply heat, as first thought. Found: `meter.js` raised sharpness 6, 12 and 18 s into smooth play and repeated that after every drop. Now a sharpness that failed is not tried again that visit, and time in another tab is not counted. What keeps it stuck is *not known*: so when it sticks, the game does by hand what leaving the tab does (rests the sound, rests the drawing, hides the picture) and the readout says what changed and which one helped. Checked: 34 tests, a forced slowdown in the built game, keys. *Unconfirmed:* whether it cures the owner's computer. **Ask for the lines at the top right** ("slowed from ... put right by ...").
 - **2027-01-01, v68, lighter trees.** Owner asked for cheaper trees, allowed 2D ones, and wants no loss of quality. Trees beyond 55-70 m are now pictures of the close-up model, single triangles beyond 1.3 km. Software drawing against v67: glade 1439 to 938 ms, ungroomed run 1809 to 1129 ms (35-38% less), about 40% of the triangles. Also fixed: glowing rims on tree edges. Checked: 29 tests, screenshots beside v67 and beside real models, golden and storm skies, keys at 44,100 and 48,000 Hz and with no sound device, cost while moving (948 to 562 ms), and seven steps of 3 m through the change-over (no visible jump). Load took 25 s against 18 in software drawing, because the pictures are taken then; it should be brief on a real card. Released without a frame cap, as the owner chose. *Unconfirmed:* real frame rate and load time.
 - **2027-01-01, owner on v67: 13 fps, but 30-45 for about 10 s after leaving the tab and coming back, even fast through deep forest.** Nothing in the game builds up (3.5 minutes of play with drawing off: game code, memory and scenery steady) and returning resets only sound and keys, so heat or a power limit was suspected (see v69: less likely now). Offered an optional 30 fps cap; they chose to release without it.
 - **2027-01-01, v67, dead controls fixed.** Owner on v65: 7 8 9, M, L and jump did nothing, WASD and wind-ups only sometimes. Cause: the new echo was fixed at 44,100 Hz; browsers refuse that on a 48,000 Hz sound device, the error came back on every key press and threw the press away. Now the echo follows the device, and sound that fails is switched off without touching the controls. Checked: `tools/keys.mjs` at 44,100, 48,000, 96,000 Hz and with no sound device (v65 failed it at 48,000), plus two new tests. *Unconfirmed:* the owner's own computer. Another session had pushed its own v66 (`a1cf6d9`: ignore odd game controllers, a "free camera" message, input tests); the owner asked for it to be reverted in favour of this.
@@ -83,7 +84,7 @@ src/rider/                 character.js (skinned model), model.js (skis, poles),
 src/camera/                follow.js (chase and first person), free.js
 src/fx/snow.js             spray; line tracks only in the park
 src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, lifts.js, mountain.js; all synthesized
-src/ui/                    hud.js, map.js, meter.js, liftSpeed.js
+src/ui/                    hud.js, map.js, meter.js, stall.js (rests a stuck graphics card), liftSpeed.js
 src/world/current.js       the loaded world; physics, camera and effects read ground through it
 src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.js, snowMaterial.js, powder.js,
                            sky.js, atmosphere.js, conditions.js (sky, sun, wind), groundLight.js (mountain shadow, sky in view),
@@ -283,7 +284,7 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 - `occlusion.js`: ground and tree squares wholly behind a ridge are skipped, and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
 - `snowMaterial.js` skips rock, grain and sparkle where they would change nothing. Keep those guards.
 - Terrain and forest are built in a worker (at most 6 jobs in flight).
-- `meter.js` lowers pixel ratio (not below 1.1) under 32 fps and restores it above 50, but never back to a level that failed. When a smooth game turns slow for about 4.5 s it prints a "slowed from" line (graphics card time, game code, processor speed, sharpness, triangles, card name) and tries its `cures` in turn. `renderer.render` goes through `meter.draw` so the card can be timed.
+- `meter.js` lowers pixel ratio (not below 1.1) under 32 fps and restores it above 50, but never back to a level that failed. `stall.js` notices the card suddenly taking 1.7 times as long and under 25 fps, and rests it briefly (see v70 in the log). `renderer.render` goes through `meter.draw` so the card can be timed.
 - **Lag spikes:** v61 loads the skier model before warm-up and renders two warm-up frames (three.js only has lights ready for the shadow pass on the second). The top-right readout records each 80–3000 ms frame and what caused it, for example `300 ms: drawing 250 ms, 1 new shader` or `mostly outside the game`. **If spikes are reported, ask for that line before changing anything.**
 
 **Practice park** (`?park`): 22° slope with rails, boxes, tubes and four tabletop jumps (lips at 150, 225, 305, 390 m).
@@ -338,12 +339,13 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v67 | controls no longer die when sound cannot start |
 | v68 | far trees are pictures of the close-up model |
 | v69 | sharpness no longer climbs back to what failed; a stuck game is shaken loose and explained |
+| v70 | a graphics card that turns slow is rested within a second |
 
 ## 14. Outstanding goals
 
 In rough priority. Confirm with the owner before starting a large one.
 
-1. **Frame rate:** ask what v69's readout says about the stuck 13 fps. If it is not enough: an optional frame cap, then the snow shader, now the largest cost.
+1. **Frame rate:** ask what v70's "graphics slowed down" line says, and how often it happens. If it is not enough: an optional frame cap, then the snow shader, now the largest cost.
 2. Check clearings and far woodland from the new map data in play.
 3. **Lag spikes:** confirm with the readout on real hardware.
 4. **Steady 30 fps** while doing all of the above.
