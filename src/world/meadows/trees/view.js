@@ -30,7 +30,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
   /** One square of far trees. The tree list itself is the instance data, so nothing is copied. */
   function square(list, shape) {
     const base = models.far[shape], geo = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(list, STRIDE);
-    geo.index = base.index; for (const n of ['position', 'normal', 'aShade']) geo.setAttribute(n, base.attributes[n]);
+    geo.index = base.index; for (const n of ['position', 'normal', 'uv', 'aShade']) geo.setAttribute(n, base.attributes[n]);
     geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(data, 4, 0)); geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(data, 4, 4));
     geo.instanceCount = list.length / STRIDE;
     const box = new THREE.Box3(), at = new THREE.Vector3();
@@ -40,7 +40,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
   }
   const drop = mesh => { // the shape's own buffers are shared, so only this square's data is freed
     if (!mesh) return; scene.remove(mesh);
-    const geo = mesh.geometry; geo.index = null; for (const n of ['position', 'normal', 'aShade']) geo.deleteAttribute(n); geo.dispose();
+    const geo = mesh.geometry; geo.index = null; for (const n of ['position', 'normal', 'uv', 'aShade']) geo.deleteAttribute(n); geo.dispose();
   };
 
   const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), ball = new THREE.Sphere();

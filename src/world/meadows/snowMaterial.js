@@ -91,7 +91,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           float crowns = mix(noise(vAt.xz / 13.0) * 0.6 + noise(vAt.xz / 5.0) * 0.4, 0.5, smoothstep(1500.0, 4500.0, far)); // evens out before it can shimmer
           float patchy = noise(vAt.xz / 90.0);
           vec3 canopy = mix(vec3(0.018, 0.045, 0.045), vec3(0.06, 0.105, 0.095), patchy);
-          diffuseColor.rgb = mix(diffuseColor.rgb, canopy, clamp(wood * (0.55 + 0.9 * smoothstep(0.25, 0.75, crowns)), 0.0, 0.93));
+          diffuseColor.rgb = mix(diffuseColor.rgb, canopy, clamp(wood * (mix(0.55, 0.85, smoothstep(1500.0, 5000.0, far)) + 0.9 * smoothstep(0.25, 0.75, crowns)), 0.0, 0.93));
         }
         diffuseColor.rgb *= mix(vec3(0.68, 0.76, 0.90), vec3(1.0), vLit); // blue shade cast by the mountain
         vec2 su = (vAt.xz - shadeBox.xy) / shadeBox.z;

@@ -14,9 +14,9 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v62.** Trees grow only in OpenStreetMap woodland. Latest game commit `f054864`.
-- **Unfinished, on branch `v63-trees-wip` (not merged, not deployed): v63 trees** (better model, 3D levels of detail to the horizon). It passes `npm test` and `npm run build`, and has never been looked at in the running game or measured. See section 10. Merge into `main` only after checking it.
-- **Waiting on the owner:** re-run `/bake/osm.html` and upload the new `meadows-osm.json` to `public/data`. The file in the repo predates v62: it has no `holes` (clearings inside woods are filled with trees) and its woodland query did not cover the far corners of the terrain.
+- **Live on `main`: v63.** 3D trees at every distance, out to the edge of the terrain. Trees grow only in OpenStreetMap woodland.
+- The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
+- **Not measured:** v63 frame rate on a real GPU. It draws about 3 to 4 million triangles in forest views.
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
 
 ## 2. Working with the owner
@@ -66,7 +66,7 @@ src/world/current.js       the loaded world; physics, camera and effects read gr
 src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.js, snowMaterial.js, powder.js,
                            sky.js, atmosphere.js, runs.js, runMap.js, runSigns.js, osm.js
   build/                   builder.js, worker.js, chunk.js  (background thread)
-  trees/                   forest.js (where), models.js (shapes), view.js (drawing), shade.js (far shadows)
+  trees/                   forest.js (where), shapes.js, levels.js, models.js (texture, materials), view.js (drawing), shade.js
   lift/                    lifts.js (specs), line.js, ride.js, swing.js, earthworks.js, view.js, chair.js, tower.js, terminal.js, parts.js
 src/world/park/            course.js, view.js
 public/data/               terrain packs, terrain-manifest.json, meadows-osm.json
@@ -106,7 +106,7 @@ Three nested height grids, sampled as one surface (`composite` blends each into 
 
 `/bake/osm.html` queries Overpass: lifts and pistes within ±8 km, woodland within ±16 km. Woodland is `natural=wood` or `landuse=forest` (the OSM tag is `wood`; "natural=woodland" in conversation means this). Inner rings of multipolygons become `holes`. Output: `{version, source, lifts, runs, areas, woods, holes, stats, origin}`.
 
-Current file: 28 lifts, 225 runs, 16 ski areas, 240 wood rings, no `holes`.
+Current file: 28 lifts, 225 runs, 16 ski areas, 313 wood rings, 197 `holes`.
 
 `terrain.js` builds the world. `view.js` draws a quadtree (root 32768 m, 64 segments per square, split by screen-space error, cache 700) built by the worker, with skirts to hide seams, baked mountain shadow (`lit`) and forest cover (`wood`) per vertex.
 
@@ -203,7 +203,7 @@ The other lifts in the map data are not built.
 
 `runMap.js` paints runs into a texture: corduroy and seams on groomed, ski tracks on ungroomed. `runSigns.js` signs the top of each named run. Powder: 0.3 m loose snow on a packed base; `powder.js` draws a fine patch around the skier that the skis cut into (up to 0.45 m, shallow on groomed runs). `snowMaterial.js` does wind ripples, glints, rock on steep ground and distant forest canopy. `fx/snow.js` throws the spray.
 
-## 9. Trees (v62, live)
+## 9. Trees: where they stand
 
 **Where** (`forest.js`, deterministic):
 - Only inside OSM woodland, minus holes. **No procedural forest.** No map data means no trees.
@@ -213,28 +213,27 @@ The other lifts in the map data are not built.
 - Plain green, **no snow on them** (`snowLoad` returns 0).
 - Each tree: `x, y, z, height, width, rank, turn, kind` (`STRIDE = 8`). `rank` lets coarse squares hold a fixed subset, so trees never move between detail levels.
 
-**Drawing** (`view.js`, `models.js`): full mesh to 30–42 m, simpler mesh to 90–100 m, then camera-facing pictures of the tree. Squares of 2048 / 512 / 128 m to 6 km, screen-door crossfades, ground painted with canopy farther out, soft far shadows within a 640 m map (`shade.js`). Trunks are solid.
+Trunks are solid.
 
-**What the owner dislikes about this:** the far pictures look pixelated and flat. They want a better model and **3D trees as far as the eye can see**, with LOD changes you cannot notice, photorealistic.
+## 10. Trees: how they are drawn (v63)
 
-## 10. v63 tree work (branch `v63-trees-wip`)
+Everything is real 3D. **No billboards**: the owner disliked how the old tree pictures pixelated and went flat. They want 3D trees as far as the eye can see and changes of detail you cannot notice.
 
-The design, as written and unit tested on the branch. Paths are under `src/world/meadows/`.
+`levels.js`: 64 root squares of 4096 m cover the whole terrain and split as you get closer.
 
-- New `trees/levels.js`: `ROOT = 4096`, `REACH = 16384`; `FULL_IN 55, FULL_OUT 70, NEAR_IN 170, NEAR_OUT 200`.
+| Square | Share of trees | Splits inside | Far shape |
+|---|---|---|---|
+| 4096 | 0.035 | 7000 m | 2: pyramid |
+| 1024 | 0.12 | 2600 m | 2: pyramid |
+| 256 | 0.4 | 600 m | 1: four ragged skirts |
+| 128 | 1 | never | 0: dark core plus 14 tiers of needle boughs, one triangle each |
 
-| Square | Share of trees | Splits inside | Into | Far shape |
-|---|---|---|---|---|
-| 4096 | 0.012 | 7000 m | 1024 | 2 (pyramid) |
-| 1024 | 0.07 | 2600 m | 256 | 2 (pyramid) |
-| 256 | 0.4 | 600 m | 128 | 1 (two cones) |
-| 128 | 1 | never | | 0 (skirts) |
-
-- New `trees/shapes.js`: three kinds (girth/tiers .2/27, .17/31, .235/25); bough reach `girth*(1-f)^0.8 + 0.018`. Full tree about 2,000 triangles (7-sided trunk, ragged dark inner cone so it is never see-through, whorls of drooping boughs with upturned tips, leader); light under 400; far shapes: six ragged skirts (48 triangles), two 5-sided cones, 4-sided pyramid, all with the same outline.
-- `models.js`: a 1024x512 painted needle bough (premultiplied alpha; its average linear colour tints the far shapes), alpha-to-coverage with a mip alpha boost, and one instanced shader for all far trees that reads the tree array directly, thins by `rank` over `[0.65*split, split]`, widens the survivors by `sqrt(finer share / coarser share)`, and keeps each at least `distance*0.0028` wide. **Billboards removed.**
-- `view.js`: each far square is one `InstancedBufferGeometry` using its packed tree list as the interleaved buffer (no copy); all 64 root squares requested nearest first; pools: full 500, light 1600.
-- New `test/trees.test.js`: triangle budgets, far outlines within 20% of the full width, finer levels hold more and split closer, root = 4096, reach at least 15 km.
-- **Still to do:** screenshots near and far, check transitions, draw calls, triangles, load time and worker time. Main risk: a 4096 m square tests about 410,000 candidate cells and there are 64 of them, so streaming time needs measuring.
+- Nearer than that, single trees: full model to 55-70 m, lighter one to 170-200 m. Each tree changes over at its own distance in the band, and quickly (`swap` in `models.js`), so few are ever mid-change.
+- `shapes.js`: all shapes share one outline. Texture u = -1 marks bark, -2 plain colour.
+- `models.js`: painted needle bough (`LEAF` does the lookup) and one instanced material for all far trees. It thins by `rank`, widens the ones left, and never draws a tree thinner than about a pixel.
+- `view.js`: a far square uses its packed tree list directly as instance data.
+- Beyond about 1.5 km the ground itself is painted as canopy (`snowMaterial.js`), which closes the gaps.
+- Headless screenshots: detail streams in very slowly at 1 fps. Call `game.dropIn` at the spot first, which loads everything at once, then press F and aim.
 
 ## 11. Look, sound, performance
 
@@ -265,7 +264,7 @@ Do not bring these back unless asked.
 | Rock as a separate 3D model | rock is part of the terrain |
 | Snow-loaded trees | plain green |
 | Endless procedural forest beyond the resort (was wanted earlier) | OSM woodland only |
-| Far-tree billboards that pixelate or turn flat | 3D far trees (v63, unfinished) |
+| Far-tree billboards that pixelate or turn flat | 3D far trees (v63) |
 | Volumetric clouds and weather (built in v49, removed in v50) | deferred; "forget for now" |
 | Flattening or smoothing terrain under towers; big station pads | natural ground; minimal pads |
 | A unique tower design per lift | the one old design on all |
@@ -293,13 +292,14 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v59, v60 | first person, and air rotation in first person |
 | v61 | shaders built at load, spike readout |
 | v62 | trees only in OSM woodland |
+| v63 | new tree model, 3D trees to the horizon, no billboards |
 
 ## 14. Outstanding goals
 
 In rough priority. Confirm with the owner before starting a large one.
 
-1. **Trees:** better model, seamless LODs, 3D to the horizon, photorealistic (finish v63).
-2. **Re-bake OSM** (owner's step), then check clearings and far woodland.
+1. **Trees:** v63 shipped. Next: lacier boughs up close, and check frame rate with the owner.
+2. Check clearings and far woodland from the new map data in play.
 3. **Lag spikes:** confirm with the readout on real hardware.
 4. **Steady 30 fps** while doing all of the above.
 5. **Photorealism** of terrain, snow and lighting.

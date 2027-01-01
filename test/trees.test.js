@@ -13,7 +13,7 @@ test('each tree detail level is much lighter but keeps the same outline', () => 
   const full = measure(conifer(0)), light = measure(conifer(0, true)), far = [0, 1, 2].map(n => measure(farTree(n)));
   assert.ok(full.tris > 1200 && full.tris < 3500, `full ${full.tris}`);
   assert.ok(light.tris < 400, `light ${light.tris}`);
-  assert.deepEqual(far.map(f => f.tris <= [60, 12, 4][far.indexOf(f)]), [true, true, true], far.map(f => f.tris).join());
+  assert.deepEqual(far.map(f => f.tris <= [110, 24, 4][far.indexOf(f)]), [true, true, true], far.map(f => f.tris).join());
   for (const f of [light, ...far]) {
     assert.ok(Math.abs(f.wide / full.wide - 1) < 0.2, `width ${f.wide.toFixed(3)} against ${full.wide.toFixed(3)}`);
     assert.ok(f.top > 0.93 && f.top < 1.05, `height ${f.top}`);

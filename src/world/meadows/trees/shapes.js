@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { hash } from './forest.js';
 
-export const KINDS = [{ girth: 0.2, tiers: 27 }, { girth: 0.17, tiers: 31 }, { girth: 0.235, tiers: 25 }]; // fir, spire, hemlock
+export const KINDS = [{ girth: 0.2, tiers: 32 }, { girth: 0.17, tiers: 36 }, { girth: 0.235, tiers: 30 }]; // fir, spire, hemlock
 const reach = (girth, f) => girth * (1 - f) ** 0.8 + 0.018; // how far the boughs stick out, f = 0 at the bottom, 1 at the top
 
 function builder() {
@@ -53,27 +53,37 @@ export function conifer(seed, simple = false) {
   };
   const tiers = simple ? 13 + seed : many;
   for (let t = 0; t < tiers; t++) {
-    const f = t / tiers, y = 0.09 + 0.86 * f, n = (simple ? 4 : 6) - (f > 0.65 ? 1 : 0);
+    const f = t / tiers, y = 0.09 + 0.86 * f, n = (simple ? 5 : 7) - (f > 0.65 ? 1 : 0);
     for (let b = 0; b < n; b++) bough((b + rnd() * 0.7) / n * Math.PI * 2 + t * 2.4, y + (rnd() - 0.5) * 0.028, reach(girth, f) * (0.72 + rnd() * 0.43), 0.02 + f * 0.4,
-      0.34 + rnd() * 0.26 - f * 0.14, 0.4, 0.55 + 0.45 * f + rnd() * 0.15);
+      0.34 + rnd() * 0.26 - f * 0.14, 0.34, 0.55 + 0.45 * f + rnd() * 0.15);
   }
-  for (let b = 0; b < 4; b++) bough(b * 1.57, 0.92, 0.06, 1.35, 0.1, 0.4, 1); // the leader at the top
+  for (let b = 0; b < 4; b++) bough(b * 1.57, 0.925, 0.02, 3.4, 0, 0.34, 1); // the leader at the top: one thin spire
   return done();
 }
 
-/** The same outline in ever fewer triangles, plain colour: 0 = six ragged skirts, 1 = two cones, 2 = a pyramid. */
+/** The same outline in ever fewer triangles: 0 = a dark heart in tiers of real needle boughs, one triangle each,
+ *  1 = four ragged skirts, 2 = a pyramid. Only 0 uses the needle texture; the others are marked plain (u = -2). */
 export function farTree(level) {
-  const { vert, idx, done } = builder(), girth = KINDS[0].girth;
-  const skirt = (bottom, top, r, points, ragged) => {
-    const apex = vert([0, top, 0], [0, 1, 0], 0, 0, 0.6), rim = [];
+  const { vert, idx, done } = builder(), girth = KINDS[0].girth; let k = 0; const rnd = () => hash(k++, 7, 5);
+  const cone = (bottom, top, r, points, ragged, low = 0.75, high = 1) => {
+    const apex = vert([0, top, 0], [0, 1, 0], -2, 0, high * 0.75), rim = [], turn = bottom * 11;
     for (let i = 0; i < points; i++) {
-      const a = i / points * Math.PI * 2 + bottom * 11, inner = ragged && i % 2, R = inner ? r * 0.62 : r;
-      rim.push(vert([Math.cos(a) * R, bottom + (inner ? 0.035 : 0), Math.sin(a) * R], [Math.cos(a), 0.75, Math.sin(a)], 0, 0, inner ? 0.72 : 1));
+      const a = (i + (ragged ? rnd() * 0.5 : 0)) / points * Math.PI * 2 + turn, inner = ragged && i % 2, R = inner ? r * 0.6 : r * (ragged ? 0.85 + 0.15 * rnd() : 1);
+      rim.push(vert([Math.cos(a) * R, bottom + (inner ? 0.035 : 0), Math.sin(a) * R], [Math.cos(a), 0.75, Math.sin(a)], -2, 0, inner ? low : high));
     }
     for (let i = 0; i < points; i++) idx.push(apex, rim[(i + 1) % points], rim[i]);
   };
-  if (level === 0) for (let i = 0; i < 6; i++) { const f = i / 6, y = 0.07 + 0.85 * f; skirt(y, Math.min(0.99, y + 0.24 - 0.01 * i), reach(girth, f) * 1.14, 8, true); }
-  else if (level === 1) { skirt(0.08, 0.7, 0.235, 5); skirt(0.42, 0.99, 0.15, 5); }
-  else skirt(0.07, 0.99, 0.23, 4);
+  if (level === 0) {
+    cone(0.1, 0.97, girth * 0.55, 6, false, 0.5, 0.6);
+    for (let t = 0; t < 14; t++) {
+      const f = t / 14, y = 0.09 + 0.86 * f, n = f > 0.6 ? 5 : 7;
+      for (let b = 0; b < n; b++) {
+        const a = (b + rnd() * 0.6) / n * Math.PI * 2 + t * 2.4, len = reach(girth, f) * (0.82 + 0.34 * rnd()), half = 0.62, s = 0.55 + 0.45 * f + rnd() * 0.15;
+        const tip = (da, v) => vert([Math.cos(a + da) * len, y - len * (0.3 - 0.3 * f), Math.sin(a + da) * len], [Math.cos(a + da), 0.65, Math.sin(a + da)], 1, v, s);
+        idx.push(vert([0, y + len * 0.12, 0], [Math.cos(a) * 0.4, 0.7, Math.sin(a) * 0.4], 0, 0.5, s * 0.55), tip(half, 1), tip(-half, 0));
+      }
+    }
+  } else if (level === 1) for (let i = 0; i < 4; i++) { const f = i / 4; cone(0.07 + 0.84 * f, [0.5, 0.68, 0.86, 1][i], reach(girth, f) * 1.14, 6, true, 0.6, 0.9 + 0.1 * f); }
+  else cone(0.07, 0.99, 0.225, 4, false);
   return done();
 }
