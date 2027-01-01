@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **In progress:** v65, the overhaul the owner asked for on 2026-12-31 (light, snow, lifts, buildings, trees, sound), on branch `claude/determined-mendel-k0lo7l`. **Ask the owner before putting it on `main`.** **Next up:** the older lifts (owner: "add the older lifts later").
 
+- **2027-01-01, v65, owner's changes (on the branch, not live).** Trees turn white from 5,800 to 6,100 ft (was 6,200 to 6,600), and the readout shows elevation in feet.
 - **2027-01-01, v65, independent check and fixes (on the branch, not live).** A separate pass played the built game. Fixed: R after a fall now faces a clear way down (v64 put you back in front of the tree or tower: 51 of 53 towers and 36 of 42 trees crashed again with no steering; now 0 of 36 and 0 of 24); map drop-ins land clear of trees (37 of 48 crashed, now 0 of 37); on a chair in first person your neighbours' heads are whole; far snowy trees keep the near ones' patches; distant ropes fade instead of merging into a dark band; shadows follow the free camera; groomer, piers, poles and stairs are solid; queue gear stays 8 m off run centres. The help panel now has sky links. Load time equal to v64 (18 to 20 s here) after the woodland lookup was made quicker. **Cost against v64 (software drawing, short runs):** skiing through woods about 15% more (931 against 808 ms), still views 7 to 32% more (skiing 864/786, chair 1355/1265, lodge 990/795, snowy woods 1051/794). In the woods the extra is the trees. If the owner's frame rate drops, start with the far trees. *Unconfirmed:* real frame rate, how it sounds, flicker of glints and shadow edges in motion.
 - **2027-01-01, v65, light, snow, base area (on the branch, not live).** One film response and a physical sky; three sun shadow maps; mountain shadow and sky in view baked at load; four skies (`?sky=`). Snow rebuilt: drifts, 2.6 cm corduroy, pass edges, ruts, round glints, rock with real grain. New chairs and passengers, lodges, car park, 3D rocks, trail signs, ropes and nets.
 - **2027-01-01, overhaul, lift towers and stations (on the branch, not live).** All 12 stations and the towers rebuilt from photos; columns, huts and walls are solid; Cascade stands in its two buildings. Checked: tests, screenshots beside the photos, all six lifts ridden bottom to top.
@@ -232,7 +233,7 @@ The other lifts in the map data are not built.
 - Candidate every 6.4 m; density clumped but never below 0.7; glades keep about 30%.
 - Treeline thins out around 7,000 ft (2,134 m).
 - Kept clear: 190 m around the lodge, non-double runs (22 m each side), ski areas, lift lines (9 m) and stations (19 m), the fall line below each spawn. Ground steeper than 45° has none.
-- **Snow by real elevation** (`snowline.js`, asked for 2026-12-31): none below 6,200 ft, full from 6,600 ft, a smooth ramp between. JS and GLSL share the two heights; anything that paints trees must use them, the distant canopy included.
+- **Snow by real elevation** (`snowline.js`; owner moved it down on 2027-01-01, it was 6,200 to 6,600 ft): none below 5,800 ft, full from 6,100 ft, a smooth ramp between. JS and GLSL share the two heights; anything that paints trees must use them, the distant canopy included.
 - Each tree: `x, y, z, height, width, rank, turn, kind` (`STRIDE = 8`). `rank` lets coarse squares hold a fixed subset, so trees never move between detail levels.
 
 Trunks are solid.
@@ -293,7 +294,7 @@ Do not bring these back unless asked.
 | Procedural "baggy pants" clothing | Meshy model with swaying cloth |
 | Thin, very bendy skis; tall pointed tips | thick, stiff, rounded ends (length now 2.1 m, set by the owner) |
 | Rock as a separate 3D model | rock is part of the terrain |
-| Snow-loaded trees everywhere | snow only by elevation, 6,200 to 6,600 ft (asked for 2026-12-31) |
+| Snow-loaded trees everywhere | snow only by elevation, 5,800 to 6,100 ft (owner, 2027-01-01) |
 | Endless procedural forest beyond the resort (was wanted earlier) | OSM woodland only |
 | Far-tree billboards that pixelate or turn flat | 3D far trees (v63) |
 | Volumetric clouds and weather (built in v49, removed in v50) | deferred; "forget for now" |

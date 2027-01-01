@@ -51,7 +51,7 @@ export const VIEWS = {
   vista: slope(-1400, -2100, 3, 0, 0.12), across: slope(-1200, -1500, 3, 0.9, 0.05), summit: slope(-1200, -1500, 3, 3.14, -0.25),
   'woods-above': `(g) => { const r = g.runs.filter(r => r.level === 'black' && !r.groomed).sort((a, b) => b.line.length - a.line.length)[0], [x, z] = r.line[(r.line.length >> 1) - 1]; return { eye: [x, g.world.height(x, z) + 170, z + 60], to: [x, g.world.height(x, z), z] }; }`,
   groomed: run('r.groomed && r.level === "blue"', 1.8), ungroomed: run('r.level === "black" && !r.groomed', 1.8), powder: run('r.level === "double"', 1.8),
-  'trees-5800': grove(5800, 14, 1.8), 'trees-6200': grove(6200, 14, 1.8), 'trees-6400': grove(6400, 14, 1.8), 'trees-6600': grove(6600, 14, 1.8), 'trees-6800': grove(6800, 14, 1.8),
+  'trees-5600': grove(5600, 14, 1.8), 'trees-5950': grove(5950, 14, 1.8), 'trees-5800': grove(5800, 14, 1.8), 'trees-6200': grove(6200, 14, 1.8), 'trees-6400': grove(6400, 14, 1.8), 'trees-6600': grove(6600, 14, 1.8), 'trees-6800': grove(6800, 14, 1.8),
   'tree-close': grove(5900, 5, 1.7), 'forest-mid': grove(6400, 150, 45), 'forest-far': grove(6400, 900, 260), 'forest-wide': grove(6200, 3000, 700),
   'mthood-bottom': lift('Mount Hood Express', 0, 17, 24, -2), 'mthood-top': lift('Mount Hood Express', 1, 17, 24, 2), 'star-bottom': lift('Shooting Star Express', 0, 17, 24, -2), 'star-top': lift('Shooting Star Express', 1, 17, 24, 2),
   'cascade-bottom': lift('Cascade Express', 0, 20, 28, 1), 'cascade-top': lift('Cascade Express', 1, 20, 28, 1), 'hoodriver-bottom': lift('Hood River Express', 0, 17, 24, -2), 'hoodriver-top': lift('Hood River Express', 1, 17, 24, 2),
