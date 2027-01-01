@@ -1,7 +1,7 @@
 // Keyboard and gamepad. read() returns what the legs and arms are being asked to do, smoothed like a real movement.
 export function createInput(onPress) {
   const keys = new Set();
-  addEventListener('keydown', e => { if (!e.repeat) onPress(e.code); keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat) onPress(e.code); });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   const axis = (a, b) => (keys.has(b) ? 1 : 0) - (keys.has(a) ? 1 : 0);
   const smooth = { lean: 0, fore: 0, twist: 0, flipIn: 0 };

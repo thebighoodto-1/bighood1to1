@@ -54,13 +54,15 @@ export const TEXTURES = {
   machine: () => { const r = dice(61), n = length(6.1), a = mix(filter(pink(n, r), 'band', 150, 0.8), filter(white(n, r), 'band', 720, 3), 0.1); for (let i = 0; i < n; i++) a[i] *= 0.7 + 0.3 * Math.sin(2 * Math.PI * 26 * i / RATE); return finish(crystals(a, 60, 500, 1900, 9, 0.16, r), 6.1); },
 };
 export const makeTextures = () => Object.fromEntries(Object.entries(TEXTURES).map(([k, make]) => [k, make()]));
-/** The space around you: a few far slaps off trees and slopes, then a short soft tail. Two ears. */
-export function echo(seconds = 1.5) {
+/** The space around you: a few far slaps off trees and slopes, then a short soft tail. Two ears.
+ *  Browsers refuse an echo that is not at the computer's own rate, so it is stretched to fit. */
+export function echo(rate = RATE, seconds = 1.5) {
   const n = Math.floor(seconds * RATE);
   return [71, 72].map(seed => {
     const r = dice(seed), a = new Float32Array(n);
     for (let i = Math.floor(0.03 * RATE); i < n; i++) a[i] = (r() * 2 - 1) * 0.05 * Math.exp(-i / RATE * 4.2);
     for (let k = 0; k < 9; k++) { const at = Math.floor((0.06 + r() * 0.7) * RATE), v = 0.5 * Math.exp(-at / RATE * 3.2); for (let i = 0; i < 400; i++) a[at + i] += (r() * 2 - 1) * v * Math.exp(-i / 110); }
-    return filter(a, 'low', 2600, 0.6);
+    filter(a, 'low', 2600, 0.6); if (rate === RATE) return a;
+    return Float32Array.from({ length: Math.floor(seconds * rate) }, (_, i) => { const x = i * RATE / rate, j = Math.min(n - 2, x | 0), f = Math.min(1, x - j); return (a[j] + (a[j + 1] - a[j]) * f) * RATE / rate; });
   });
 }
