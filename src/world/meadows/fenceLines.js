@@ -1,6 +1,11 @@
 // Where ropes and queue nets stand, from the lifts and runs alone: no DOM, so the tests can check that they block nothing.
 // They give way: a skier passes through a rope or a net, as nothing here is meant to trap you.
+import { solidsOf } from './lift/sites.js';
+import { BUILDINGS, into } from './base/site.js';
+
 const nearest = (runs, x, z, but) => { let best = Infinity; for (const r of runs) if (r !== but) for (let i = 1; i < r.line.length; i++) { const [ax, az] = r.line[i - 1], [bx, bz] = r.line[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t) - r.half); } return best; };
+/** Metres from the middle of the closest run. */
+const centre = (runs, x, z) => nearest(runs.map(r => ({ line: r.line, half: 0 })), x, z);
 /** Keep the stretches of a line that are allowed and at least `least` points long. */
 function pieces(pts, ok, least = 3) { const out = []; let now = []; for (const q of pts) { if (ok(q)) now.push(q); else { if (now.length >= least) out.push(now); now = []; } } if (now.length >= least) out.push(now); return out; }
 const march = (a, b, step) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
@@ -11,11 +16,13 @@ export function fenceLines(world, lines, runs) {
   for (const l of lines) for (const top of [false, true]) {
     const u = top ? l.length : 0, c = l.centre(u), d = top ? -1 : 1, fx = c.fx * d, fz = c.fz * d, at = ([x, z]) => [c.x + fz * x + fx * z, c.z - fx * x + fz * z], hall = !!l.spec.house, loop = l.spec.site === 'vista' && !top;
     const other = top ? -1 : 1, side = hall ? (top ? 11 : 12) : l.spec.site === 'hood' && !top ? 17 : 13.5; // the side nobody boards or gets off on
-    for (const p of pieces(march([other * side, -8], [other * (side + 1), 24], 4).map(at), ([x, z]) => nearest(runs, x, z) > (top ? -6 : -99))) list.push({ kind: 'rope', pts: p });
+    for (const p of pieces(march([other * side, -8], [other * (side + 1), 24], 4).map(at), ([x, z]) => centre(runs, x, z) > 8 && nearest(runs, x, z) > (top ? -6 : -99))) list.push({ kind: 'rope', pts: p });
     if (top) continue;
-    const z0 = hall ? -34 : loop ? -46 : -24, x0 = hall ? -3 : -7.5; // the queue: four lanes behind the station, open at both ends
-    for (let i = 0; i < 5; i++) list.push({ kind: 'net', pts: march([x0 + i * 2.6, z0], [x0 + i * 2.6, z0 + 12 - (i % 2) * 2], 2).map(at) });
-    list.push({ kind: 'bins', pts: [[hall ? 10 : -11.5, z0 + 16], [hall ? 11 : -12.3, z0 + 16.3]].map(at) });
+    // the queue: lanes behind the station, open at both ends, wherever a whole set of them stands clear of the middle of every run
+    const back = hall ? -34 : loop ? -46 : -24, blocks = solidsOf(l.spec, false), good = ([x, z]) => { const [u, w] = at([x, z]); return centre(runs, u, w) >= 9 && !blocks.some(o => Math.abs(x - o.x) < o.w / 2 + 1.5 && Math.abs(z - o.z) < o.d / 2 + 1.5) && !Object.values(BUILDINGS).some(b => { const [p, q] = into(b, u, w); return p > b.x0 - 3 && p < b.x1 + 3 && q > b.z0 - 3 && q < b.z1 + 3; }); };
+    const lanes = (x0, z0, n) => Array.from({ length: n }, (_, i) => march([x0 + i * 2.6, z0], [x0 + i * 2.6, z0 + 12 - (i % 2) * 2], 2)), spots = [5, 4, 3].flatMap(n => [0, 5, -5, 10, -10].flatMap(dz => [-7.5, -3, -12, 1, -16, 5].map(x0 => [hall ? x0 + 4.5 : x0, back + dz, n]))).filter(([, z]) => z + 12 < -7);
+    const spot = spots.find(s => lanes(...s).flat().every(good)); if (spot) for (const pts of lanes(...spot)) list.push({ kind: 'net', pts: pts.map(at) });
+    const bin = [[-11.5, 12], [11.5, 12], [-11.5, -8], [11.5, -8], [-15, 2], [15, 2], [-15, 20], [19, 20]].map(([x, z]) => hall ? [x > 0 ? x + 1 : x - 14, z] : [x, z]).map(([x, z]) => [[x, z], [x - 0.8, z + 0.3]]).find(p => p.every(good)); if (bin) list.push({ kind: 'bins', pts: bin.map(at) });
   }
   // along the top edge of a run, on its outer side, where no other run comes in
   runs.forEach((r, n) => {

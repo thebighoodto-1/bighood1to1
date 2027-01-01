@@ -140,7 +140,7 @@ function column(k, c, floor, lod, tint) {
     if (c.kind === 'sleeve') { const y0 = floor + 0.1, y1 = floor + 2.2; k.skin(P, [row(y0, 1.5), row(y1, 1.42)], { sharp: true, two: true }); for (let y = y0 + 0.5; y < y1 + 0.1; y += lod ? 1 : 0.26) k.box(STEEL, c.w * 1.56, 0.05, c.d * 1.56, 0, y, z(y)); } // the sliding box that raises the station
   }
   k.box(CONCRETE, c.w + 1.1, 1.6, c.d + 1.5, 0, floor - 0.52, z(floor), lod ? 0 : 0.04);
-  if (!lod && c.kind !== 'sleeve') for (const x of [-1, 1]) for (const q of [-1, 0, 1]) k.bolt(BOLT, x * (c.w / 2 + 0.16), floor + 0.32, z(floor) + q * c.d * 0.5, 0.03, 0.12, 'y');
+  if (!lod && c.kind !== 'sleeve') for (const x of [-1, 1]) for (const q of [-1, 0, 1]) k.bolt(BOLT, x * (c.w / 2 + 0.16), floor + 0.265, z(floor) + q * c.d * 0.5, 0.03, 0.06, 'y');
 }
 
 /** The operator's hut. kinds: box (grey ribbed, raked parapet), white, gable (grey, pitched), timber. */
