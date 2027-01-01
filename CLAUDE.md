@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **In progress:** the overhaul the owner asked for on 2026-12-31 (light, snow, lifts, buildings, trees, sound), on branch `claude/determined-mendel-k0lo7l`. Ask the owner before putting it on `main`. **Next up:** merge light and lift work, compare with v64, then the older lifts (owner: "add the older lifts later").
 
+- **2027-01-01, overhaul, lift towers and stations (on the branch, not live).** All 12 stations and the towers rebuilt from photos; columns, huts and walls are solid; Cascade stands in its two buildings. Checked: tests, screenshots beside the photos, all six lifts ridden bottom to top. *Left:* chairs, passengers, lodges, rocks, signs; metal looks black until the new light is merged.
 - **2027-01-01, overhaul, trees and sound (on the branch, not live).** New conifers in six shapes, with snow by real elevation: green below 6,200 ft, white from 6,600 ft, the same at every detail level. Sound rebuilt in layers and placed in 3D. Checked: tests, screenshots, and a live run with drawing off (skiing and riding Shooting Star, no errors, about 0.1 ms a frame for sound). *Left:* far snowy trees are a little brighter than near ones, to be matched under the new light. *Unconfirmed:* how it sounds (only measured), and real frame rate.
 
 - **2026-12-31, v64, performance.** Owner on v63: 23-30 fps, sometimes dropping to about 10 in bursts; asked for optimizing with little to no visual difference, especially far out. Measured first: game code about 6 ms a frame with no long frames, so the graphics card is the limit. Added ridge culling, nearest-first drawing, solid far trees, trimming of vanished trees, and skips in the snow shader. Drawing time down 41-51% in software rendering; far view matches, mid-range woods slightly fuller. *Unconfirmed:* real frame rate, and whether anything pops in when coming over a ridge (only still views were checked).
@@ -198,13 +199,13 @@ The other lifts in the map data are not built.
 - Riding is physical: caught from behind, settle on a spring, swing as a damped pendulum, W/S pumps. Space hops off after 1 s. At the top you stand and peel right.
 - L works only within 25 m of the loading spot; being within 5 m loads you automatically.
 - Speed slider (0.25x to 4x) is visible **only while riding**.
-- **Each express lift's chairs and terminals look different and match the real one.** **Towers use one design on all lifts** (the "old good-looking" one), with sheaves and sides lined up with the rope.
+- **Each express lift's chairs and terminals look different and match the real one.** **Towers follow each real lift** (2026-12-31 request; this replaces "one design on all"): the quads share the head the owner liked, Mt. Hood Express has its truss frame, Shooting Star and Hood River have black masts. Sheaves and sides line up with the rope.
 - **No terrain smoothing under towers.** Only level pads at stations, just big enough to fit them. The rope and towers adapt to the ground (`settle()`), not the reverse. Nothing clips.
 - Reference for Cascade: https://liftblog.com/cascade-express-mt-hood-meadows-or/
 
 **Drawing** (`lift/view.js`): frustum, distance and terrain-occlusion culling, instanced chairs, towers and riders, simple far versions, terminals merged by material, rope built on its own support points (an evenly spaced curve cuts corners over towers), sheave trains sheared to the rope slope.
 
-**Known:** Hood River, Stadium and Vista terminal colours and shapes are guesses; offer to match photos. Lifts have not been test-ridden end to end since the last model changes.
+**Known:** all stations and towers are modelled on LIFTblog photos (for reference only, never in the repo). `tools/rides.mjs` rides any lift end to end; all six passed on 2027-01-01. At the top of Vista the ground rises on the side you peel off to, so steer left.
 
 ## 8. Runs and snow
 
@@ -285,7 +286,6 @@ Do not bring these back unless asked.
 | Far-tree billboards that pixelate or turn flat | 3D far trees (v63) |
 | Volumetric clouds and weather (built in v49, removed in v50) | deferred; "forget for now" |
 | Flattening or smoothing terrain under towers; big station pads | natural ground; minimal pads |
-| A unique tower design per lift | the one old design on all |
 | 2D texture clouds | if clouds return: real volumetric ones |
 | Optimizing by lowering visual quality | culling, instancing, caching, background work |
 
