@@ -80,7 +80,7 @@ async function start() {
   // after a fall, R stands you up where you ended up (stepping clear of whatever tree or tower you hit)
   const getUp = () => {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p), help = s.assist;
-    let [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z];
+    let [x, z] = base ? base.away(at.x, at.z) : [at.x, at.z];
     const blocked = () => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
     for (let i = 1; i <= 24 && blocked(); i++) { const r = 0.6 + i * 0.25; x = at.x + Math.cos(i * 2.4) * r; z = at.z + Math.sin(i * 2.4) * r; }
     reset(s, { x, z, heading: world.downhill?.(x, z) ?? spawn.heading, speed: 1.5 }); s.assist = help;

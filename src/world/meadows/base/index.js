@@ -11,7 +11,7 @@ import { car, cap, furniture, skiBox, tops, PAINTS, SHAPES } from './props.js';
 const NEAR = 190, FAR = 2600, CAR = 55, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0);
 
 export function buildBase(scene, world) {
-  const root = new THREE.Group(), ground = (x, z) => world.height(x, z), { hit, free } = solid(ground); scene.add(root);
+  const root = new THREE.Group(), ground = (x, z) => world.height(x, z), { hit, free, away } = solid(ground, world.downhill); scene.add(root);
   const houses = Object.entries(BUILDINGS).map(([name, b]) => {
     const site = new THREE.Group(); site.position.set(b.at[0], 0, b.at[1]); site.rotation.y = b.turn; root.add(site); const near = lodge(name, ground, true), levels = [near.body, lodge(name, ground, false).body].map(q => { const m = q.mesh(); site.add(m); return m; });
     if (near.signs.length) { const s = new THREE.Mesh(mergeGeometries(near.signs), signMaterial()); s.receiveShadow = true; site.add(s); }
@@ -29,7 +29,7 @@ export function buildBase(scene, world) {
   });
   const snow = pool(root, cap(), cars.reduce((n, c) => n + c.caps.length, 1), { shadow: false }), boxes = pool(root, skiBox(), cars.filter(c => c.box).length + 1), pools = [0, 1, 2, 3, 4, 5].map(kind => [pool(root, car(kind, true).geometry(), 60, { colour: true }), pool(root, car(kind, false).geometry(), cars.length, { colour: true })]), eye = new THREE.Vector3(Infinity);
   return {
-    hit, free,
+    hit, free, away,
     update(camera) {
       const c = camera.position, d = Math.hypot(c.x, c.z); root.visible = d < FAR; if (!root.visible) return;
       for (const h of houses) { const near = Math.hypot(c.x - h.x, c.z - h.z) < NEAR; h.levels[0].visible = near; h.levels[1].visible = !near; } things.visible = d < 420;

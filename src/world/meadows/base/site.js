@@ -52,7 +52,7 @@ export function stalls() {
 }
 
 /** What you can run into: fn(p) for a point in world metres. */
-export function solid(ground) {
+export function solid(ground, downhill) {
   const cars = stalls(), blocks = Object.values(BUILDINGS).map(b => ({ b, r: Math.hypot(Math.max(-b.x0, b.x1), Math.max(-b.z0, b.z1)) + 1 }));
   const wall = (x, z, m) => { for (const { b, r } of blocks) { if ((x - b.at[0]) ** 2 + (z - b.at[1]) ** 2 > r * r) continue; const [u, w] = into(b, x, z); if (u > b.x0 - m && u < b.x1 + m && w > b.z0 - m && w < b.z1 + m) return b; } return null; };
   const hit = p => {
@@ -63,5 +63,8 @@ export function solid(ground) {
   };
   /** The nearest free spot to x, z: for landing or getting up where a building stands. */
   const free = (x, z) => { const b = wall(x, z, 1.5); if (!b) return [x, z]; const [u, w] = into(b, x, z), d = [[u - b.x0, [b.x0 - 2.5, w]], [b.x1 - u, [b.x1 + 2.5, w]], [w - b.z0, [u, b.z0 - 2.5]], [b.z1 - w, [u, b.z1 + 2.5]]].sort((p, q) => p[0] - q[0]); const n = d.map(q => out(b, ...q[1])).find(q => !wall(...q, 1)); return n || [x, z]; };
-  return { hit, free, wall };
+  /** The nearest spot to stand up in: not in a wall, and with nothing in the way for the first 30 m down the hill. */
+  const open = (x, z) => { for (let i = 0; i < 16; i++) { if (wall(x, z, 1) || hit([x, ground(x, z) + 1, z])) return false; const d = downhill?.(x, z); if (!d) return true; x += d[0] * 2; z += d[1] * 2; } return true; };
+  const away = (x, z) => { if (x < -75 || x > 190 || z < -65 || z > 150 || open(x, z)) return [x, z]; for (let r = 2; r < 130; r += 2) for (let i = 0; i < 20; i++) { const u = x + Math.cos(i * 0.314) * r, w = z + Math.sin(i * 0.314) * r; if (open(u, w)) return [u, w]; } return free(x, z); };
+  return { hit, free, away, wall };
 }
