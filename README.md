@@ -29,4 +29,4 @@ Terrain: Oregon DOGAMI lidar and USGS 3D Elevation Program. Lift and run data: O
 - `src/world/meadows/trees/`: where trees stand (`forest.js`), their shapes (`models.js`) and drawing (`view.js`).
 - `src/world/meadows/build/`: a background thread that builds terrain and forest so the game does not stall.
 - `src/world/meadows/powder.js` and `snowMaterial.js`: the snow the skis cut into.
-- Run `/bake/osm.html` and put `meadows-osm.json` in `public/data` for mapped woodland, runs and lift lines. Without it, woodland and runs are generated.
+- Run `/bake/osm.html` and put `meadows-osm.json` in `public/data` for mapped woodland, runs and lift lines. Without it there are no trees, runs or lifts.

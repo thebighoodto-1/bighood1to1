@@ -23,10 +23,12 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Standing rule from the owner (2026-12-31): keep this log up to date.** In the same push as any change, add an entry at the top: what was done, what was checked, what is left or unconfirmed. Also record the owner's feedback when they play. Correct section 1 and any other part of this file the change makes untrue. Keep entries short; when there are more than about 15, fold the oldest into section 13.
 
-**In progress:** the overhaul the owner asked for on 2026-12-31 (light, snow, lifts, buildings, trees, sound), on branch `claude/determined-mendel-k0lo7l`. Ask the owner before putting it on `main`. **Next up:** merge light and lift work, compare with v64, then the older lifts (owner: "add the older lifts later").
+**In progress:** v65, the overhaul the owner asked for on 2026-12-31 (light, snow, lifts, buildings, trees, sound), on branch `claude/determined-mendel-k0lo7l`. **Ask the owner before putting it on `main`.** **Next up:** the older lifts (owner: "add the older lifts later").
 
-- **2027-01-01, overhaul, lift towers and stations (on the branch, not live).** All 12 stations and the towers rebuilt from photos; columns, huts and walls are solid; Cascade stands in its two buildings. Checked: tests, screenshots beside the photos, all six lifts ridden bottom to top. *Left:* chairs, passengers, lodges, rocks, signs; metal looks black until the new light is merged.
-- **2027-01-01, overhaul, trees and sound (on the branch, not live).** New conifers in six shapes, with snow by real elevation: green below 6,200 ft, white from 6,600 ft, the same at every detail level. Sound rebuilt in layers and placed in 3D. Checked: tests, screenshots, and a live run with drawing off (skiing and riding Shooting Star, no errors, about 0.1 ms a frame for sound). *Left:* far snowy trees are a little brighter than near ones, to be matched under the new light. *Unconfirmed:* how it sounds (only measured), and real frame rate.
+- **2027-01-01, v65, independent check and fixes (on the branch, not live).** A separate pass played the built game. Fixed: R after a fall now faces a clear way down (v64 put you back in front of the tree or tower: 51 of 53 towers and 36 of 42 trees crashed again with no steering; now 0 of 36 and 0 of 24); map drop-ins land clear of trees (37 of 48 crashed, now 0 of 37); on a chair in first person your neighbours' heads are whole; far snowy trees keep the near ones' patches; distant ropes fade instead of merging into a dark band; shadows follow the free camera; groomer, piers, poles and stairs are solid; queue gear stays 8 m off run centres. The help panel now has sky links. Load time equal to v64 (18 to 20 s here) after the woodland lookup was made quicker. *Unconfirmed:* real frame rate, how it sounds.
+- **2027-01-01, v65, light, snow, base area (on the branch, not live).** One film response and a physical sky; three sun shadow maps; mountain shadow and sky in view baked at load; four skies (`?sky=`). Snow rebuilt: drifts, 2.6 cm corduroy, pass edges, ruts, round glints, rock with real grain. New chairs and passengers, lodges, car park, 3D rocks, trail signs, ropes and nets.
+- **2027-01-01, overhaul, lift towers and stations (on the branch, not live).** All 12 stations and the towers rebuilt from photos; columns, huts and walls are solid; Cascade stands in its two buildings. Checked: tests, screenshots beside the photos, all six lifts ridden bottom to top.
+- **2027-01-01, overhaul, trees and sound (on the branch, not live).** New conifers in six shapes, with snow by real elevation: green below 6,200 ft, white from 6,600 ft, the same at every detail level. Sound rebuilt in layers and placed in 3D. Checked: tests, screenshots, and a live run with drawing off (skiing and riding Shooting Star, no errors, about 0.1 ms a frame for sound). *Unconfirmed:* how it sounds (only measured), and real frame rate.
 
 - **2026-12-31, v64, performance.** Owner on v63: 23-30 fps, sometimes dropping to about 10 in bursts; asked for optimizing with little to no visual difference, especially far out. Measured first: game code about 6 ms a frame with no long frames, so the graphics card is the limit. Added ridge culling, nearest-first drawing, solid far trees, trimming of vanished trees, and skips in the snow shader. Drawing time down 41-51% in software rendering; far view matches, mid-range woods slightly fuller. *Unconfirmed:* real frame rate, and whether anything pops in when coming over a ridge (only still views were checked).
 - **2026-12-31, v63, trees.** New conifer model (feathery boughs, natural green, thin tops), 3D trees to the edge of the terrain, billboards removed, denser distant forest. Owner saw it and said it looks good. They had also re-baked the map data, which brought in the clearings.
@@ -41,7 +43,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 - They often change direction mid-task. Finish or park the current change cleanly and take the new one. "Do that first and push" means a separate commit for it.
 - **No cheap optimizing.** Frame rate work must not visibly lower quality. This was asked more than once.
 - They judge by playing. Look at the running game (screenshots) before calling visual work done.
-- Reference photos: you cannot see the photos on liftblog.com (only captions and text). Say so and ask them to attach photos.
+- Reference photos: the owner opened network access to liftblog.com and Wikimedia for the v65 work. Photos are for looking at only, never in the repo. If access is missing, say so and ask for photos.
 - Keep the Jibbers credit. The original zip came with project notes written by ChatGPT; the owner said not to treat those as limits on what is possible.
 
 ## 3. Commands, release and verification
@@ -58,16 +60,17 @@ npm run preview    # serves dist/, so build first or you will test stale code
 
 **Release habit:** bump the version string at the start of the HUD line in `src/ui/hud.js` (for example `v64`), and start the commit subject with it (`v64: ...`). The owner uses the on-screen number to know which build they are playing.
 
-**Testing in a headless container:** there is no GPU. Playwright with Chromium flags `--use-gl=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` against `vite preview` renders about 1 frame per second. Good for screenshots, errors, draw calls and triangle counts (`window.game.renderer.info`); useless for judging frame rate or lag spikes. Loading takes a long time, so wait for `window.game` with a generous timeout. To aim the camera for a screenshot, press `F` (free camera) and wrap `renderer.render` to set the camera pose. The helper scripts used so far were not committed.
+**Testing in a headless container:** there is no GPU. Playwright with Chromium flags `--use-gl=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` against `vite preview` renders about 1 frame per second. Good for screenshots, errors, draw calls and triangle counts (`window.game.renderer.info`); useless for judging frame rate or lag spikes. Loading takes a long time, so wait for `window.game` with a generous timeout. To aim the camera for a screenshot, press `F` (free camera) and wrap `renderer.render` to set the camera pose. `tools/shots.mjs` does all of this; `game.look(eye, to)` and `game.tick(ms)` are there for it.
 
-`window.game` = `{ renderer, skier, lifts, runs, world, dropIn, camera, sound }`.
+`window.game` = `{ renderer, scene, shadows, skier, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }`.
 
 ## 4. Architecture
 
 ```
 index.html                 HUD, help text, balance slider (#assist, default 0.8), #fps, credits
 src/main.js                load a world, build everything, frame loop, key actions
-src/scene.js               renderer, camera, lights, ACES tone mapping, aerial-perspective fog patch
+src/scene.js               renderer, lights, film response, air, and the ground light every surface reads (global shader patches)
+src/shadows.js             three sun shadow maps: moving things each frame, still ones near (90 m) and far (420 m) now and then
 src/input.js               keyboard and gamepad, smoothed
 src/core/                  config.js (origin), math.js (arrays as vectors/quaternions), warmup.js
 src/ski/                   physics.js, body.js  (no three.js; runs in Node tests)
@@ -78,16 +81,21 @@ src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, l
 src/ui/                    hud.js, map.js, meter.js, liftSpeed.js
 src/world/current.js       the loaded world; physics, camera and effects read ground through it
 src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.js, snowMaterial.js, powder.js,
-                           sky.js, atmosphere.js, runs.js, runMap.js, runSigns.js, osm.js
+                           sky.js, atmosphere.js, conditions.js (sky, sun, wind), groundLight.js (mountain shadow, sky in view),
+                           runs.js, runMap.js, runSigns.js, osm.js, rocks.js + rockView.js, fenceLines.js + fences.js, occlusion.js
+  kit/                     build.js (geometry), material.js, surfaces.js (painted textures), signs.js: shared by lifts and buildings
+  base/                    lodges.js, props.js (cars, groomer, racks), site.js (what is solid, plus away()), index.js
   build/                   builder.js, worker.js, chunk.js  (background thread)
   trees/                   forest.js (where), snowline.js, shapes.js, levels.js, models.js (texture, materials), view.js (drawing), shade.js
-  lift/                    lifts.js (specs), line.js, ride.js, swing.js, earthworks.js, view.js, chair.js, tower.js, terminal.js, parts.js
+  lift/                    lifts.js (specs), sites.js (station layouts), line.js, ride.js, swing.js, earthworks.js, view.js, chair.js, passenger.js,
+                           tower.js, towers.js, terminal.js, halls.js (Cascade's buildings)
 src/world/park/            course.js, view.js
 public/data/               terrain packs, terrain-manifest.json, meadows-osm.json
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics.test.js, camera.test.js, meter.test.js, trees.test.js, occlusion.test.js
+test/                      physics, camera, meter, trees, occlusion, lifts, base, light, sound
+tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (viewpoints), rides.mjs, tree-bench.mjs, listen.mjs, pace.mjs (cost on the move)
 ```
 
 **Start-up order (order matters):** load terrain packs → scene → OSM → build lift lines → `gradeLifts` (level station pads, edits the height grids) → `line.settle()` → classify runs, run map → builder worker (**takes a copy of the grids**, so all grading must be done first) → forest, terrain view, sky, forest view, lift views → rider → `await model.ready` → `restart()` → `warmUp()` → loop.
@@ -253,7 +261,11 @@ Everything is real 3D. **No billboards**: the owner disliked how the old tree pi
 
 ## 11. Look, sound, performance
 
-**Lighting and sky:** low winter sun `(-0.55, 0.52, 0.66)`, hemisphere sky light plus snow bounce, ACES tone mapping, PCF soft shadows (2048 map, ±45 m around the skier). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky texture, sun colour and aerial haze.
+**Lighting and sky:** `conditions.js` holds everything that changes with the weather: `?sky=clear|golden|overcast|storm` (links in the help panel, remembered between visits). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky, sun colour and the air between you and far ridges. `film` in `scene.js` is the only tone curve. Every lit material reads `groundLight` (mountain shadow and how much sky a spot sees, baked at load by `bakeLight` once the ground is final).
+
+**Shadows:** `shadows.js`, three maps. Anything that casts and moves needs `userData.moving = true`, or its shadow lags. `shadows.update(at, true)` redraws all of them, used after a drop-in.
+
+**Snow:** albedo about 0.78 so there is headroom for shape and sheen. Snow on roofs, rocks and trees is matched to it. `rocks.js` and `snowMaterial.js` share one test for where the ground is bare rock: change both or neither.
 
 **Sound** (`src/audio/`): all synthesized, nothing downloaded. `textures.js` makes seamless loops as plain numbers, `graph.js` mixes and places them (3D panners, distance, valley echo), then `skiing.js`, `lifts.js` and `mountain.js` decide what is heard each frame. Skiing follows speed, edge, skid, load and how firm the snow is; powder stays soft. **Keep** the lift's low 80 Hz drive hum and sheave tick-tock every 0.136 s: they match a recording the owner sent. `tools/listen.mjs OUT` records nine scripted moments as WAV files.
 
@@ -312,6 +324,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v62 | trees only in OSM woodland |
 | v63 | new tree model, 3D trees to the horizon, no billboards |
 | v64 | drawing about half the cost: ridge culling, nearest first, solid far trees, lighter snow shader |
+| v65 (not live yet) | the overhaul: light, skies, shadows, snow, trees with a snow line, lifts from photos, base area, rocks, signs, sound |
 
 ## 14. Outstanding goals
 
@@ -322,13 +335,12 @@ In rough priority. Confirm with the owner before starting a large one.
 3. **Lag spikes:** confirm with the readout on real hardware.
 4. **Steady 30 fps** while doing all of the above.
 5. **Photorealism** of terrain, snow and lighting.
-6. **Lifts:** match Hood River, Stadium and Vista to photos; ride all six end to end.
+6. **Lifts:** all six express lifts are modelled from photos and ridden end to end (v65); get the owner's view.
 7. **Older lifts** (Buttercup, Daisy, Easy Rider, Heather Canyon): wanted, after the six express lifts are right.
 8. **Deferred:** real volumetric clouds you can move through, at different heights and sizes, with localized real-time weather and fog. Do not start until asked.
 
 **Known gaps**
 - Nothing has been performance-tested on a real GPU by Claude.
-- `README.md` is out of date where it says woodland and runs are generated without `meadows-osm.json`. Since v62 there are simply no trees, and there are no runs.
 - The ski topsheet says "PLAYFUL 200" while the ski is 2.1 m.
 
 ## 15. Before you push
