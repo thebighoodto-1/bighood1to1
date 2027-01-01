@@ -7,9 +7,9 @@ export function gradeLifts(world, lines) {
   const pads = lines.flatMap(line => {
     const L = line.length, house = line.spec.house, low = line.ground(line.load), high = line.ground(line.unload);
     // [from, to] along the line, [left, right] across it: the hood and the operator's hut (on the right), or Cascade's
-    // buildings, whose parking rails reach out to the left at the bottom
+    // buildings; the lower one holds the parked chairs, far out to the right of the line
     return (house
-      ? [[-7, 19, -16, 10.5, low], [L - 25, L + 7, -8, 10.5, high]]
+      ? [[-13, 19, -8.5, 25, low], [L - 25, L + 10.5, -8, 10.5, high]]
       : [[-7, 20, -5.5, 10.5, low], [L - 20, L + 7, -5.5, 10.5, high]]
     ).map(pad => ({ line, pad })); // levels are all read from the untouched ground, before any pad is cut
   });

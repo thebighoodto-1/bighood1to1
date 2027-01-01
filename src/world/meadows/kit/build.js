@@ -78,8 +78,13 @@ export class Build {
     const make = turn => { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(turn ? idx.map((_, j) => idx[j % 3 === 1 ? j + 1 : j % 3 === 2 ? j - 1 : j]) : idx); if (sharp) g = g.toNonIndexed(); g.computeVertexNormals(); return g; };
     this.add(lk, make(false), [1, 1]); if (two || inside) this.add(inside || lk, make(true), [1, 1]); return this;
   }
-  /** Add everything of another build. */
-  join(b) { const base = this.p.length / 3; for (const k of ['p', 'n', 't', 'w', 'u']) for (let i = 0; i < b[k].length; i++) this[k].push(b[k][i]); for (const i of b.i) this.i.push(base + i); return this; }
+  /** Add everything of another build, moved by the current matrix. */
+  join(b) {
+    const base = this.p.length / 3, flip = this.m.determinant() < 0, nm = new THREE.Matrix3().getNormalMatrix(this.m);
+    for (let i = 0; i < b.p.length; i += 3) { tmp.set(b.p[i], b.p[i + 1], b.p[i + 2]).applyMatrix4(this.m); this.p.push(tmp.x, tmp.y, tmp.z); const j = i / 3 * 4; nor.set(b.n[j], b.n[j + 1], b.n[j + 2]).applyMatrix3(nm).normalize(); this.n.push(nor.x * 127, nor.y * 127, nor.z * 127, 0); }
+    for (const k of ['t', 'w', 'u']) for (let i = 0; i < b[k].length; i++) this[k].push(b[k][i]);
+    for (let i = 0; i < b.i.length; i += 3) this.i.push(base + b.i[i], base + b.i[i + (flip ? 2 : 1)], base + b.i[i + (flip ? 1 : 2)]); return this;
+  }
   bolt(lk, x, y, z, r = 0.018, h = 0.02, axis = 'x') { const g = new THREE.CylinderGeometry(r, r, h, 6); if (axis === 'x') g.rotateZ(Math.PI / 2); if (axis === 'z') g.rotateX(Math.PI / 2); return this.add(lk, g.translate(x, y, z)); }
   get triangles() { return this.i.length / 3; }
   geometry() {
