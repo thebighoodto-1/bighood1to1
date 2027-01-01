@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { hash } from './forest.js';
 import { KINDS, conifer, farTree } from './shapes.js';
-import { LEVELS, FULL_IN, FULL_OUT, NEAR_IN, NEAR_OUT } from './levels.js';
+import { THINNING, goneGlsl, FULL_IN, FULL_OUT, NEAR_IN, NEAR_OUT } from './levels.js';
 
 /** One bough seen from above: a stem, side twigs angled forward, and thousands of short needles. */
 function boughTexture() {
@@ -52,18 +52,13 @@ const swap = (a, b) => `smoothstep(-2.5, 2.5, d - mix(${n1(a + 2.5)}, ${n1(b - 2
 // light both faces like the outside of the crown
 const OUTSIDE = ['#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'];
 
-/** Far squares: how each tree thins out and the rest widen to cover, before the next coarser square takes over. Written from
- *  LEVELS, and the same for every square, so a tree looks alike whichever square is drawing it. */
-function thinning() {
-  return Object.values(LEVELS).filter(L => L.child).map(L => {
-    const fine = LEVELS[L.child];
-    return `{ float s = smoothstep(${n1(L.split * 0.65)}, ${n1(L.split)}, d); if (iB.y >= ${n1(L.keep)}) gone = max(gone, s); wide *= 1.0 + ${n1((fine.keep / L.keep) ** 0.34 - 1)} * s; }`;
-  }).join('\n');
-}
+/** Far trees vanish one by one with distance, and the rest widen a little to cover. The same for every square, so a tree
+ *  looks alike whichever square is drawing it. */
+const thinning = () => THINNING.map(t => `gone = max(gone, ${goneGlsl(t, 'iB.y')}); wide *= 1.0 + ${n1((t.fine / t.keep) ** 0.34 - 1)} * smoothstep(${n1(t.from)}, ${n1(t.to)}, d);`).join('\n');
 
 export function createTreeModels() {
   const { tex, average } = boughTexture();
-  const shapes = KINDS.map((_, i) => conifer(i)), simple = KINDS.map((_, i) => conifer(i, true)), far = [0, 1, 2].map(farTree);
+  const shapes = KINDS.map((_, i) => conifer(i)), simple = KINDS.map((_, i) => conifer(i, true)), far = [0, 1, 2, 3].map(farTree);
 
   const nearMaterial = (fadeIn, fadeOut) => {
     const near = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: true });
@@ -94,7 +89,10 @@ export function createTreeModels() {
   const mid = nearMaterial(swap(FULL_IN, FULL_OUT), swap(NEAR_IN, NEAR_OUT));
   const nearDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.4 });
 
-  const distant = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: true });
+  // plain shapes have no holes and never cross-fade, so they get a solid material the graphics card can rush through
+  const distantMaterial = plain => {
+  const distant = new THREE.MeshLambertMaterial(plain ? {} : { map: tex, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: true });
+  distant.customProgramCacheKey = () => `far${plain}`;
   distant.onBeforeCompile = sh => {
     sh.vertexShader = 'attribute vec4 iA; attribute vec4 iB; attribute float aShade; varying float vShade; varying vec3 vTint; varying vec2 vFade;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `float cs = cos(iB.z), sn = sin(iB.z);
@@ -107,7 +105,9 @@ export function createTreeModels() {
         float shown = (1.0 - gone) * step(${n1(NEAR_IN)}, d);
         vec3 transformed = iA.xyz + vec3((cs * position.x + sn * position.z) * across, position.y * iA.w, (cs * position.z - sn * position.x) * across) * shown;
         vShade = aShade; vFade = vec2(${swap(NEAR_IN, NEAR_OUT)}, 0.0);`);
-    sh.fragmentShader = 'varying float vShade; varying vec3 vTint; varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
+    if (plain) sh.fragmentShader = 'varying float vShade; varying vec3 vTint;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 1.15;`).replace(...OUTSIDE);
+    else sh.fragmentShader = 'varying float vShade; varying vec3 vTint; varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `${DITHER}
         treeEdge = 1.0;
         if (vMapUv.x < -0.5) diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 1.15;
@@ -115,5 +115,7 @@ export function createTreeModels() {
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge;')
       .replace(...OUTSIDE);
   };
-  return { shapes, simple, far, near, mid, nearDepth, distant };
+  return distant;
+  };
+  return { shapes, simple, far, near, mid, nearDepth, distant: distantMaterial(false), solid: distantMaterial(true) };
 }

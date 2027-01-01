@@ -2,9 +2,10 @@
 // are drawn at once in simpler 3D shapes, out to the edge of the terrain.
 import * as THREE from 'three';
 import { createTreeModels } from './models.js';
-import { LEVELS, ROOT, REACH, FULL_IN, FULL_OUT, NEAR_OUT } from './levels.js';
+import { LEVELS, LIGHTER, rankLimit, ROOT, REACH, FULL_IN, FULL_OUT, NEAR_OUT } from './levels.js';
 import { createTreeShade } from './shade.js';
 import { STRIDE, packTrees } from './forest.js';
+import { outOfSight, band } from '../occlusion.js';
 
 const SHADOW = 45;
 
@@ -19,6 +20,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
     return mesh;
   };
   const full = models.shapes.map(s => pool(s, 500, models.near)), light = models.simple.map(s => pool(s, 1600, models.mid));
+  for (const m of light) m.castShadow = false; // they start beyond the reach of the shadow map
   function add(mesh, t, i) {
     const n = mesh.count; if (n >= mesh.instanceMatrix.count) return;
     const w = t[i + 4], c = Math.cos(t[i + 6]) * w, s = Math.sin(t[i + 6]) * w, m = mesh.instanceMatrix.array;
@@ -35,8 +37,8 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
     geo.instanceCount = list.length / STRIDE;
     const box = new THREE.Box3(), at = new THREE.Vector3();
     for (let i = 0; i < list.length; i += STRIDE) box.expandByPoint(at.set(list[i], list[i + 1], list[i + 2]));
-    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 40; // trees stand above their feet
-    const mesh = new THREE.Mesh(geo, models.distant); mesh.matrixAutoUpdate = false; mesh.visible = false; scene.add(mesh); return mesh;
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 40; geo.top = box.max.y + 24; // trees stand above their feet
+    const mesh = new THREE.Mesh(geo, shape ? models.solid : models.distant); mesh.matrixAutoUpdate = false; mesh.visible = false; scene.add(mesh); return mesh;
   }
   const drop = mesh => { // the shape's own buffers are shared, so only this square's data is freed
     if (!mesh) return; scene.remove(mesh);
@@ -63,8 +65,13 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
       }
       if (n.size === 128 && d < NEAR_OUT) close.push(n.list);
       if (n.size === 128 && d < shade.reach) around.push(n.list);
-      if (n.mesh === undefined) n.mesh = n.list.length ? square(n.list, L.shape) : null;
-      if (n.mesh) show.push(n.mesh);
+      if (!n.list.length) return;
+      const less = LIGHTER[L.shape], far = less && d > less.beyond, mesh = far ? n.less ||= square(n.list, less.shape) : n.mesh ||= square(n.list, L.shape);
+      if (outOfSight(forest.height, cam, n, mesh.geometry.top, frame)) return;
+      const limit = rankLimit(d); let lo = 0, hi = n.list.length / STRIDE;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (n.list[m * STRIDE + 5] < limit) lo = m + 1; else hi = m; }
+      if (!lo) return;
+      mesh.geometry.instanceCount = lo; mesh.renderOrder = band(cam, n) + 1; show.push(mesh);
     };
     const roots = [];
     for (let x = -REACH; x < REACH; x += ROOT) for (let z = -REACH; z < REACH; z += ROOT) roots.push([x, z, Math.hypot(x + ROOT / 2 - cam.x, z + ROOT / 2 - cam.z)]);
@@ -86,7 +93,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
       if (d > FULL_IN) add(light[t[i + 7]], t, i); // in the overlap both are drawn, sharing the pixels between them
     }
     for (const m of [...full, ...light]) { upload(m.instanceMatrix, m.count); m.visible = m.count > 0; }
-    if (cache.size > 900) for (const [k, n] of cache) if (frame - n.used > 200) { drop(n.mesh); cache.delete(k); }
+    if (cache.size > 900) for (const [k, n] of cache) if (frame - n.used > 200) { drop(n.mesh); drop(n.less); cache.delete(k); }
   }
 
   /** The trunk the skier has run into, if any. */

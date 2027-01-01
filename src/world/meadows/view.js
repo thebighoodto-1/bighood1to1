@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createSnowMaterial } from './snowMaterial.js';
 import { SEG, buildChunk } from './build/chunk.js';
+import { outOfSight, band } from './occlusion.js';
 import { createPowder, createPowderState } from './powder.js';
 
 const ROOT = 32768, KEEP = 700;
@@ -22,7 +23,8 @@ export function buildMeadowsView(scene, world, sunDir, builder, cover) {
     g.setAttribute('aWood', new THREE.BufferAttribute(data.wood, 1));
     g.setIndex(indexAttr);
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; scene.add(m);
-    return { m, used: frame, x, z, size, error: data.error };
+    let top = -Infinity; for (let i = 1; i < data.pos.length; i += 3) if (data.pos[i] > top) top = data.pos[i];
+    return { m, used: frame, x, z, size, top, error: data.error };
   }
 
   /** now = build on the spot (when dropping in); otherwise ask the builder and draw it when it arrives. */
@@ -38,7 +40,7 @@ export function buildMeadowsView(scene, world, sunDir, builder, cover) {
       const dx = Math.max(x - cam.x, 0, cam.x - x - size), dz = Math.max(z - cam.z, 0, cam.z - z - size);
       const dy = Math.max(0, cam.y - h(cam.x, cam.z) - 100), dist = Math.hypot(dx, dy, dz);
       // split only while close enough for the difference to be seen (about one pixel)
-      if (dist < size * 1.4 && size > finest(x, z, size) && (dist < 220 || me.error > dist * 0.0011)) {
+      if (dist < size * 1.4 && size > finest(x, z, size) && (dist < 220 || me.error > dist * 0.0013)) {
         const s = size / 2, kids = [[x, z], [x + s, z], [x, z + s], [x + s, z + s]].map(([a, b]) => [a, b, get(a, b, s, false)]);
         if (kids.every(k => k[2])) { for (const [a, b, t] of kids) visit(a, b, s, t); return; } // else keep the parent until all four are ready
       }
@@ -47,7 +49,9 @@ export function buildMeadowsView(scene, world, sunDir, builder, cover) {
     visit(-ROOT / 2, -ROOT / 2, ROOT, get(-ROOT / 2, -ROOT / 2, ROOT, true));
     for (const t of cache.values()) t.m.visible = false;
     const hole = state.uniforms.hole.value;
-    for (const t of show) { t.m.visible = true; t.m.material = t.x < hole.z && t.x + t.size > hole.x && t.z < hole.w && t.z + t.size > hole.y ? cut : material; }
+    for (const t of show) {
+      if (outOfSight(h, cam, t, t.top, frame)) continue;
+      t.m.visible = true; t.m.renderOrder = band(cam, t); t.m.material = t.x < hole.z && t.x + t.size > hole.x && t.z < hole.w && t.z + t.size > hole.y ? cut : material; }
     if (cache.size > KEEP) for (const [k, t] of cache) if (frame - t.used > 120) { scene.remove(t.m); t.m.geometry.dispose(); cache.delete(k); }
   }
   return { update, powder, prime: cam => { for (let i = 0; i < 12; i++) update(cam, true); } };

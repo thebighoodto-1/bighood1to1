@@ -50,7 +50,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         if (far < 25.0) h += noise(p * 9.0) * 0.008 * (1.0 - smoothstep(5.0, 25.0, far));
         return h;
       }
-      float rockAmount() { float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
+      float rockAmount() { if (vUpN.y >= 0.87) return 0.0; float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
     ` + shader.fragmentShader
       .replace('#include <color_fragment>', `
         ${!cut ? '' : 'if (vAt.x > hole.x && vAt.x < hole.z && vAt.z > hole.y && vAt.z < hole.w) discard;'}
@@ -59,14 +59,17 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         vec4 run = runAt(vAt.xz);
         float groom = max(run.g, 0.0) * (1.0 - rock), tracked = max(-run.g, 0.0) * (1.0 - rock);
         vec3 snow = mix(vec3(0.76, 0.82, 0.92), vec3(0.88, 0.91, 0.96), noise(vAt.xz * 0.018) * 0.7 + noise(vAt.xz * 0.11) * 0.3);
+        vec3 stone = snow;
+        if (rock > 0.0) { // (every block below is skipped where it would change nothing)
         float grain = 1.0 - smoothstep(60.0, 350.0, far);
         float strata = noise(vec2(vAt.y * 0.35 + noise(vAt.xz * 0.02) * 6.0, 1.0)) * 0.6 + mix(0.5, noise(vAt.xz * 0.6 + vAt.y * 0.4), grain) * 0.4;
-        vec3 stone = mix(vec3(0.045, 0.04, 0.04), vec3(0.23, 0.19, 0.16), strata);
+        stone = mix(vec3(0.045, 0.04, 0.04), vec3(0.23, 0.19, 0.16), strata);
         stone = mix(stone, snow, mix(0.3, smoothstep(0.62, 0.85, noise(vAt.xz * 1.3 + vAt.y * 2.1)), grain) * 0.8); // snow caught on ledges
+        }
         // hollows hold blue sky light, crests are whiter, and close up the surface is a grain of clumped crystals
-        float lump = noise(vAt.xz * 0.55 + noise(vAt.xz * 0.17) * 3.0);
+        float lump = far > 260.0 ? 0.6 : noise(vAt.xz * 0.55 + noise(vAt.xz * 0.17) * 3.0);
         snow *= mix(vec3(0.92, 0.945, 0.99), vec3(1.035), mix(lump, 0.6, max(groom, smoothstep(60.0, 260.0, far))));
-        snow *= 1.0 + (noise(vAt.xz * 17.0) + noise(vAt.xz * 41.0) - 1.0) * 0.09 * (1.0 - smoothstep(4.0, 22.0, far));
+        if (far < 22.0) snow *= 1.0 + (noise(vAt.xz * 17.0) + noise(vAt.xz * 41.0) - 1.0) * 0.09 * (1.0 - smoothstep(4.0, 22.0, far));
         // groomed: corduroy from the tiller, with a seam where one pass of the machine meets the next
         float across = run.r, blur = fwidth(across), ground = length(fwidth(vAt.xz)) + 1e-5;
         float clean = step(blur, ground * 1.6); // no stripes where the picture jumps from one run to another
@@ -102,20 +105,20 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
       .replace('#include <normal_fragment_maps>', `
         {
           float e = 0.04 + far * 0.002, h0 = relief(vAt.xz, far);
-          vec3 bump = vec3(h0 - relief(vAt.xz + vec2(e, 0.0), far), 0.0, h0 - relief(vAt.xz + vec2(0.0, e), far)) / e * (1.0 - rock) * 1.35 * (1.0 - groom * 0.88);
+          vec3 bump = vec3(0.0); if (far < 400.0) bump = vec3(h0 - relief(vAt.xz + vec2(e, 0.0), far), 0.0, h0 - relief(vAt.xz + vec2(0.0, e), far)) / e * (1.0 - rock) * 1.35 * (1.0 - groom * 0.88);
           if (ridges > 0.01) { // tilt the light across each ridge
             vec2 px = dFdx(vAt.xz), py = dFdy(vAt.xz); float det = px.x * py.y - px.y * py.x;
             if (abs(det) > 1e-9) { vec2 way = vec2(dFdx(across) * py.y - dFdy(across) * px.y, dFdy(across) * px.x - dFdx(across) * py.x) / det; way /= max(length(way), 1.0);
               bump += vec3(way.x, 0.0, way.y) * cos(across * 28.5) * 0.16 * ridges; }
           }
           bump *= 1.0 + tracked * 0.5;
-          bump += vec3(noise(vAt.xz * 0.9 + vAt.y) - 0.5, noise(vAt.xz * 1.4) - 0.5, noise(vAt.zx * 1.1 - vAt.y) - 0.5) * rock * 1.6;
+          if (rock > 0.0) bump += vec3(noise(vAt.xz * 0.9 + vAt.y) - 0.5, noise(vAt.xz * 1.4) - 0.5, noise(vAt.zx * 1.1 - vAt.y) - 0.5) * rock * 1.6;
           ${patch ? `vec2 dx = vec2(0.1, 0.0), dz = vec2(0.0, 0.1);
           bump += vec3(dent(vAt.xz - dx) - dent(vAt.xz + dx), 0.0, dent(vAt.xz - dz) - dent(vAt.xz + dz)) / 0.2 * 1.3 * fade(vAt.xz);` : ''}
           normal = normalize(normal + (viewMatrix * vec4(bump, 0.0)).xyz);
         }`)
       .replace('#include <emissivemap_fragment>', `
-        { // single flakes catching the sun
+        if (far < 60.0 && rock < 1.0) { // single flakes catching the sun
           vec2 cell = floor(vAt.xz * 38.0);
           vec3 flake = normalize(vec3(hash(cell) - 0.5, 0.45, hash(cell + 17.0) - 0.5));
           vec3 toEye = normalize(cameraPosition - vAt);

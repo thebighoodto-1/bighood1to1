@@ -14,9 +14,9 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v63.** 3D trees at every distance, out to the edge of the terrain. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v64.** 3D trees at every distance, out to the edge of the terrain. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
-- **Not measured:** v63 frame rate on a real GPU. It draws about 3 to 4 million triangles in forest views.
+- **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. Ask how it runs on their machine.
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
 
 ## 2. Working with the owner
@@ -223,15 +223,15 @@ Everything is real 3D. **No billboards**: the owner disliked how the old tree pi
 
 | Square | Share of trees | Splits inside | Far shape |
 |---|---|---|---|
-| 4096 | 0.035 | 7000 m | 2: pyramid |
-| 1024 | 0.12 | 2600 m | 2: pyramid |
-| 256 | 0.4 | 600 m | 1: four ragged skirts |
+| 4096 | 0.018 | 7000 m | 3: pyramid |
+| 1024 | 0.12 | 2600 m | 3: pyramid |
+| 256 | 0.65 | 650 m | 1: four ragged skirts; 2: two cones beyond 1300 m |
 | 128 | 1 | never | 0: dark core plus 14 tiers of needle boughs, one triangle each |
 
 - Nearer than that, single trees: full model to 55-70 m, lighter one to 170-200 m. Each tree changes over at its own distance in the band, and quickly (`swap` in `models.js`), so few are ever mid-change.
 - `shapes.js`: all shapes share one outline. Texture u = -1 marks bark, -2 plain colour.
-- `models.js`: painted needle bough (`LEAF` does the lookup) and one instanced material for all far trees. It thins by `rank`, widens the ones left, and never draws a tree thinner than about a pixel.
-- `view.js`: a far square uses its packed tree list directly as instance data.
+- `models.js`: painted needle bough (`LEAF` does the lookup) and one instanced material for all far trees. Shapes 1 to 3 use a solid version with no holes or cross-fade, which is far cheaper. It thins by `rank`, widens the ones left, and never draws a tree thinner than about a pixel.
+- `view.js`: a far square uses its packed tree list directly as instance data. Lists are sorted by rank, so trees that have already vanished are simply left off the end (`rankLimit` must agree with the shader text in `goneGlsl`; a test checks it).
 - Beyond about 1.5 km the ground itself is painted as canopy (`snowMaterial.js`), which closes the gaps.
 - Headless screenshots: detail streams in very slowly at 1 fps. Call `game.dropIn` at the spot first, which loads everything at once, then press F and aim.
 
@@ -242,6 +242,9 @@ Everything is real 3D. **No billboards**: the owner disliked how the old tree pi
 **Sound** (`sound.js`): all synthesized. Wind, powder (soft, not hard-snow scraping), carving, rails, landings, crashes, grabs, birds, and the chairlift: low 80 Hz drive hum and a low-pitched sheave tick-tock every 0.136 s, matched to a recording the owner sent.
 
 **Performance target: steady 30 fps without visible quality loss.**
+- The game is limited by the graphics card, not game code (about 6 ms a frame). Snow shading is the largest cost, then far trees.
+- `occlusion.js`: ground and tree squares wholly behind a ridge are skipped, and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
+- `snowMaterial.js` skips rock, grain and sparkle where they would change nothing. Keep those guards.
 - Terrain and forest are built in a worker (at most 6 jobs in flight).
 - `meter.js` lowers pixel ratio (not below 1.1) under 32 fps and restores it above 50.
 - **Lag spikes:** v61 loads the skier model before warm-up and renders two warm-up frames (three.js only has lights ready for the shadow pass on the second). The top-right readout records each 80–3000 ms frame and what caused it, for example `300 ms: drawing 250 ms, 1 new shader` or `mostly outside the game`. **If spikes are reported, ask for that line before changing anything.**
@@ -293,6 +296,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v61 | shaders built at load, spike readout |
 | v62 | trees only in OSM woodland |
 | v63 | new tree model, 3D trees to the horizon, no billboards |
+| v64 | drawing about half the cost: ridge culling, nearest first, solid far trees, lighter snow shader |
 
 ## 14. Outstanding goals
 

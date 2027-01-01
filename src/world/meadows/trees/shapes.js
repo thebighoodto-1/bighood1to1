@@ -62,7 +62,7 @@ export function conifer(seed, simple = false) {
 }
 
 /** The same outline in ever fewer triangles: 0 = a dark heart in tiers of real needle boughs, one triangle each,
- *  1 = four ragged skirts, 2 = a pyramid. Only 0 uses the needle texture; the others are marked plain (u = -2). */
+ *  1 = four ragged skirts, 2 = two cones, 3 = a pyramid. Only 0 uses the needle texture; the others are marked plain (u = -2). */
 export function farTree(level) {
   const { vert, idx, done } = builder(), girth = KINDS[0].girth; let k = 0; const rnd = () => hash(k++, 7, 5);
   const cone = (bottom, top, r, points, ragged, low = 0.75, high = 1) => {
@@ -84,6 +84,7 @@ export function farTree(level) {
       }
     }
   } else if (level === 1) for (let i = 0; i < 4; i++) { const f = i / 4; cone(0.07 + 0.84 * f, [0.5, 0.68, 0.86, 1][i], reach(girth, f) * 1.14, 6, true, 0.6, 0.9 + 0.1 * f); }
+  else if (level === 2) { cone(0.07, 0.72, 0.225, 5, false, 1, 0.9); cone(0.45, 0.99, 0.14, 5, false); }
   else cone(0.07, 0.99, 0.225, 4, false);
   return done();
 }

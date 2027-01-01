@@ -115,7 +115,7 @@ export function createForest(world, osm) {
       const stunted = 0.3 + 0.7 * line, tall = (7 + 15 * hash(i, j, 4) ** 1.3) * stunted;
       out.push({ x, y: y - 0.3, z, h: tall, w: tall * (0.85 + 0.3 * hash(i, j, 5)), rank, turn: hash(i, j, 6) * 6.283, kind: Math.floor(hash(i, j, 8) * 3) });
     }
-    return out;
+    return out.sort((a, b) => a.rank - b.rank); // so the thinned-out ones are at the end and can be left off
   }
   /** How thick the canopy is at a spot (0..1), by the same rules that place the trees. Paints distant forest onto the ground. */
   function cover(x, z, y) {
@@ -124,5 +124,5 @@ export function createForest(world, osm) {
     if (Math.hypot(x, z) < 190 || clear.blocked(x, z, 0) || within(open, x, z)) return 0;
     return thickness(x, z) * line * (glades.blocked(x, z, 0) ? 0.3 : 1);
   }
-  return { trees, cover };
+  return { trees, cover, height: world.height };
 }
