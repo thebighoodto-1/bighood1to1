@@ -147,7 +147,6 @@ async function start() {
       l.chairs = l.swing.update(now / 1000, seat && { k: seat.k, amount: Math.abs(inp.fore) }, l.goal);
       if (l.ride.update(s, l.chairs, inp, dt)) ridden = l;
     }
-    if (free.active) s.hint = 'Free camera: the skier is waiting. Press F to ski again, or Enter to start from here.';
     const riding = !!ridden, sitting = riding && !ridden.ride.state.waiting; if (riding) acc = 0;
     while (acc >= STEP) { step(s, inp, STEP); impact = Math.max(impact, s.impact); acc -= STEP; }
     if (world.outOfBounds(s.p)) { reset(s, spawn); restart(); }
