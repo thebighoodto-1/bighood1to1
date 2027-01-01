@@ -10,7 +10,7 @@ export function createGraph(ctx, textures, loud) {
   const filter = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n; };
   const buffers = Object.fromEntries(Object.entries(textures).map(([k, a]) => { const b = ctx.createBuffer(1, a.length, RATE); b.copyToChannel(a, 0); return [k, b]; }));
   // the valley answering back
-  const hall = ctx.createConvolver(), [l, r] = echo(), room = ctx.createBuffer(2, l.length, RATE); room.copyToChannel(l, 0); room.copyToChannel(r, 1); hall.normalize = false; hall.buffer = room; hall.connect(gain(0.55, master));
+  const hall = ctx.createConvolver(), [l, r] = echo(ctx.sampleRate), room = ctx.createBuffer(2, l.length, ctx.sampleRate); room.copyToChannel(l, 0); room.copyToChannel(r, 1); hall.normalize = false; hall.buffer = room; hall.connect(gain(0.55, master));
 
   const last = new Map();
   /** Glide a setting to v. Skipped when it is already there, so a quiet scene costs nothing. */
