@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v66**: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed. v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v67**: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed. v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 costs more again (see the log). Ask how it runs on their machine.
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,7 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
-- **2027-01-01, v66, dead controls fixed.** Owner on v65: 7 8 9, M, L and jump did nothing, WASD and wind-ups only sometimes. Cause: the new echo was fixed at 44,100 Hz; browsers refuse that on a 48,000 Hz sound device, the error came back on every key press and threw the press away. Now the echo follows the device, and sound that fails is switched off without touching the controls. Checked: `tools/keys.mjs` at 44,100, 48,000, 96,000 Hz and with no sound device (v65 failed it at 48,000), plus two new tests. *Unconfirmed:* the owner's own computer.
+- **2027-01-01, v67, dead controls fixed.** Owner on v65: 7 8 9, M, L and jump did nothing, WASD and wind-ups only sometimes. Cause: the new echo was fixed at 44,100 Hz; browsers refuse that on a 48,000 Hz sound device, the error came back on every key press and threw the press away. Now the echo follows the device, and sound that fails is switched off without touching the controls. Checked: `tools/keys.mjs` at 44,100, 48,000, 96,000 Hz and with no sound device (v65 failed it at 48,000), plus two new tests. *Unconfirmed:* the owner's own computer. Another session had pushed its own v66 (`a1cf6d9`: ignore odd game controllers, a "free camera" message, input tests); the owner asked for it to be reverted in favour of this.
 - **2027-01-01, v65, owner's changes.** Trees turn white from 5,800 to 6,100 ft (was 6,200 to 6,600), and the readout shows elevation in feet.
 - **2027-01-01, v65, independent check and fixes.** A separate pass played the built game. Fixed: R after a fall now faces a clear way down (v64 put you back in front of the tree or tower: 51 of 53 towers and 36 of 42 trees crashed again with no steering; now 0 of 36 and 0 of 24); map drop-ins land clear of trees (37 of 48 crashed, now 0 of 37); on a chair in first person your neighbours' heads are whole; far snowy trees keep the near ones' patches; distant ropes fade instead of merging into a dark band; shadows follow the free camera; groomer, piers, poles and stairs are solid; queue gear stays 8 m off run centres. The help panel now has sky links. Load time equal to v64 (18 to 20 s here) after the woodland lookup was made quicker. **Cost against v64 (software drawing, short runs):** skiing through woods about 15% more (931 against 808 ms), still views 7 to 32% more (skiing 864/786, chair 1355/1265, lodge 990/795, snowy woods 1051/794). In the woods the extra is the trees. If the owner's frame rate drops, start with the far trees. *Unconfirmed:* real frame rate, how it sounds, flicker of glints and shadow edges in motion.
 - **2027-01-01, v65, light, snow, base area.** One film response and a physical sky; three sun shadow maps; mountain shadow and sky in view baked at load; four skies (`?sky=`). Snow rebuilt: drifts, 2.6 cm corduroy, pass edges, ruts, round glints, rock with real grain. New chairs and passengers, lodges, car park, 3D rocks, trail signs, ropes and nets.
@@ -328,7 +328,8 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v63 | new tree model, 3D trees to the horizon, no billboards |
 | v64 | drawing about half the cost: ridge culling, nearest first, solid far trees, lighter snow shader |
 | v65 | the overhaul: light, skies, shadows, snow, trees with a snow line, lifts from photos, base area, rocks, signs, sound |
-| v66 | controls no longer die when sound cannot start |
+| v66 | another session's controls fix, reverted |
+| v67 | controls no longer die when sound cannot start |
 
 ## 14. Outstanding goals
 
