@@ -66,17 +66,18 @@ const vec3 = c => `vec3(${c.map(v => v.toFixed(4)).join(', ')})`;
 const n1 = v => v.toFixed(3);
 /** Each tree's own colour, and how snowed-in this part of it is: by its real height, a little more or less from tree to tree. */
 const tint = (at, y) => `float one = fract(sin(dot(${at}, vec2(12.9898, 78.233))) * 43758.5453);
-  vTint = mix(vec3(0.82, 0.96, 1.02), vec3(1.10, 1.03, 0.90), one) * (0.80 + 0.40 * fract(one * 7.13));
+  vTint = mix(vec3(0.82, 0.96, 1.02), vec3(1.06, 1.03, 0.92), one) * (0.80 + 0.40 * fract(one * 7.13));
   vSnow = pow(snowLine(${y}), mix(0.75, 1.3, fract(one * 3.7)));`;
 const PARS = 'varying float vShade; varying vec3 vTint; varying float vSnow;\n';
 const VERTEX = `attribute float aShade; varying vec2 vFade; ${SNOWLINE}\n` + PARS;
 /** Share of a surface the snow covers: `up` = 1 facing the sky, 0 underneath. */
 const COVER = `float coverOf(float up) { return vSnow * (0.42 + 0.58 * up) * (0.72 + 0.28 * min(vShade * 1.2, 1.0)); }
   float meanCover(float c) { float x = c * 1.25; return x < 0.25 ? 2.0 * x * x : x < 1.0 ? x - 0.125 : 1.0 - 2.0 * (1.25 - x) * (1.25 - x); } // what the blotches average to, for trees too far to show them
-  vec3 frosted(vec3 needles) { return mix(needles, vec3(0.30, 0.34, 0.37) * vShade, vSnow * 0.35); } // rime on the needles themselves
+  vec3 frosted(vec3 needles) { needles = mix(vec3(dot(needles, vec3(0.3, 0.6, 0.1))), needles, 0.9) * vec3(0.93, 1.02, 0.98); // real conifers are a dark, greyish olive
+    return mix(needles, vec3(0.30, 0.34, 0.37) * vShade, vSnow * 0.35); } // rime on the needles themselves
   const vec3 SNOW = ${SNOW_ON_TREES};
 `;
-const GAIN = '1.9';
+const GAIN = '1.25';
 /** A needle spray with soft edges at any distance. Snow fills in its gaps. */
 const leaf = (snow) => `vec4 leaf = texture2D(map, vMapUv);
             vec2 dx = dFdx(vMapUv) * ${SIZE}.0, dy = dFdy(vMapUv) * ${SIZE}.0;
@@ -94,14 +95,15 @@ const OUTSIDE = ['#include <normal_fragment_begin>', '#include <normal_fragment_
 const THROUGH = ['#include <lights_fragment_begin>', `#include <lights_fragment_begin>
   { float facing = dot(normal, directLight.direction), soft = max(0.0, (facing + 0.45) / 1.45) - max(0.0, facing);
     float glow = pow(max(0.0, -dot(geometryViewDir, directLight.direction)), 4.0) * max(0.0, 0.6 - facing) * 0.9 * (1.0 - treeSnow);
-    reflectedLight.directDiffuse = (reflectedLight.directDiffuse + directLight.color * BRDF_Lambert(diffuseColor.rgb) * (soft * mix(0.55, 0.8, treeSnow) + glow)) * TREE_SUN; }`];
+    reflectedLight.directDiffuse = (reflectedLight.directDiffuse + directLight.color * BRDF_Lambert(diffuseColor.rgb) * (soft * mix(0.55, 0.8, treeSnow) + glow)) * TREE_SUN;
+    irradiance *= mix(TREE_SKY * (0.25 + 0.75 * vShade), 0.55 + 0.35 * vShade, treeSnow); } // little sky gets in between the boughs`];
 /** Snow up close lies in lumps, rounded off at the edge of each patch. */
 const LUMPS = `\nif (treeSnow > 0.05 && vClose < 30.0) {
   float high = treeSnow * (0.035 + 0.05 * texture2D(clumps, vSpot.xy * 0.43 + vSpot.z).r) * (1.0 - smoothstep(14.0, 30.0, vClose));
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), rx = cross(sy, normal), ry = cross(normal, sx); float det = dot(sx, rx);
   vec3 tipped = normalize(abs(det) * normal - sign(det) * (dFdx(high) * rx + dFdy(high) * ry)); normal = normalize(mix(normal, tipped, 0.75)); }`;
 /** Share of the sun that gets past a tree's own boughs, where no shadow map is there to work it out. */
-const OPEN = { full: 1, mid: 0.72, tiers: 0.58, plain: 0.52 };
+const OPEN = { full: 0.78, mid: 0.74, tiers: 0.62, plain: 0.6 }, SKY = { full: 0.8, mid: 0.75, tiers: 0.7, plain: 0.6 }; // (and of the sky)
 
 /** Far trees vanish one by one with distance, and the rest widen a little to cover. The same for every square, so a tree
  *  looks alike whichever square is drawing it. */
@@ -128,7 +130,7 @@ export function createTreeModels() {
           transformed.xz += vec2(sin(phase), cos(phase * 0.83)) * gust * (0.006 * position.y * position.y);
           transformed.y += sin(phase * 2.3 + position.x * 30.0 + position.y * 20.0) * gust * out2 * 0.15 * (1.0 - 0.7 * vSnow);` : ''}`)
         .replace('#include <project_vertex>', '#include <project_vertex>\nvClose = -mvPosition.z;');
-      sh.fragmentShader = `#define TREE_SUN ${n1(full ? OPEN.full : OPEN.mid)}\n` + PARS + 'varying vec2 vFade; varying float vClose; varying vec3 vSpot; uniform sampler2D clumps; float treeEdge; float treeSnow;\n' + COVER + sh.fragmentShader
+      sh.fragmentShader = `#define TREE_SUN ${n1(full ? OPEN.full : OPEN.mid)}\n#define TREE_SKY ${n1(full ? SKY.full : SKY.mid)}\n` + PARS + 'varying vec2 vFade; varying float vClose; varying vec3 vSpot; uniform sampler2D clumps; float treeEdge; float treeSnow;\n' + COVER + sh.fragmentShader
         .replace('#include <map_fragment>', `
           ${DITHER}
           float melt = smoothstep(1.0, 3.2, vClose); if (melt < 0.02) discard; // boughs melt away instead of filling the lens
@@ -173,8 +175,8 @@ export function createTreeModels() {
         vec3 transformed = iA.xyz + vec3((cs * position.x + sn * position.z) * across, position.y * iA.w, (cs * position.z - sn * position.x) * across) * shown;
         vShade = aShade; vFade = vec2(${swap(NEAR_IN, NEAR_OUT)}, 0.0);`);
     const white = 'diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.72 + 0.28 * min(1.0, vShade)) * 0.96, treeSnow);';
-    sh.fragmentShader = `#define TREE_SUN ${n1(plain ? OPEN.plain : OPEN.tiers)}\n` + PARS + 'float treeSnow;\n' + COVER + (plain ? sh.fragmentShader
-      .replace('#include <map_fragment>', `treeSnow = meanCover(coverOf(0.62)); diffuseColor.rgb = frosted(${vec3(average)} * vShade * vTint * 1.05); ${white}`)
+    sh.fragmentShader = `#define TREE_SUN ${n1(plain ? OPEN.plain : OPEN.tiers)}\n#define TREE_SKY ${n1(plain ? SKY.plain : SKY.tiers)}\n` + PARS + 'float treeSnow;\n' + COVER + (plain ? sh.fragmentShader
+      .replace('#include <map_fragment>', `treeSnow = meanCover(coverOf(0.62)); diffuseColor.rgb = frosted(${vec3(average)} * vShade * vTint * 0.8); ${white}`)
       : 'varying vec2 vFade; float treeEdge;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `${DITHER}
         treeEdge = 1.0;
