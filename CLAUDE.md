@@ -23,7 +23,9 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Standing rule from the owner (2026-12-31): keep this log up to date.** In the same push as any change, add an entry at the top: what was done, what was checked, what is left or unconfirmed. Also record the owner's feedback when they play. Correct section 1 and any other part of this file the change makes untrue. Keep entries short; when there are more than about 15, fold the oldest into section 13.
 
-**In progress:** nothing. **Next up:** hear how v64 runs on the owner's machine, then pick from section 14.
+**In progress:** the overhaul the owner asked for on 2026-12-31 (light, snow, lifts, buildings, trees, sound), on branch `claude/determined-mendel-k0lo7l`. Ask the owner before putting it on `main`. **Next up:** merge light and lift work, compare with v64, then the older lifts (owner: "add the older lifts later").
+
+- **2027-01-01, overhaul, trees and sound (on the branch, not live).** New conifers in six shapes, with snow by real elevation: green below 6,200 ft, white from 6,600 ft, the same at every detail level. Sound rebuilt in layers and placed in 3D. Checked: tests, screenshots, and a live run with drawing off (skiing and riding Shooting Star, no errors, about 0.1 ms a frame for sound). *Left:* far snowy trees are a little brighter than near ones, to be matched under the new light. *Unconfirmed:* how it sounds (only measured), and real frame rate.
 
 - **2026-12-31, v64, performance.** Owner on v63: 23-30 fps, sometimes dropping to about 10 in bursts; asked for optimizing with little to no visual difference, especially far out. Measured first: game code about 6 ms a frame with no long frames, so the graphics card is the limit. Added ridge culling, nearest-first drawing, solid far trees, trimming of vanished trees, and skips in the snow shader. Drawing time down 41-51% in software rendering; far view matches, mid-range woods slightly fuller. *Unconfirmed:* real frame rate, and whether anything pops in when coming over a ridge (only still views were checked).
 - **2026-12-31, v63, trees.** New conifer model (feathery boughs, natural green, thin tops), 3D trees to the edge of the terrain, billboards removed, denser distant forest. Owner saw it and said it looks good. They had also re-baked the map data, which brought in the clearings.
@@ -71,13 +73,13 @@ src/ski/                   physics.js, body.js  (no three.js; runs in Node tests
 src/rider/                 character.js (skinned model), model.js (skis, poles), pose.js, ragdoll.js, wind.js, materials.js
 src/camera/                follow.js (chase and first person), free.js
 src/fx/snow.js             spray; line tracks only in the park
-src/audio/sound.js         all sound, synthesized
+src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, lifts.js, mountain.js; all synthesized
 src/ui/                    hud.js, map.js, meter.js, liftSpeed.js
 src/world/current.js       the loaded world; physics, camera and effects read ground through it
 src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.js, snowMaterial.js, powder.js,
                            sky.js, atmosphere.js, runs.js, runMap.js, runSigns.js, osm.js
   build/                   builder.js, worker.js, chunk.js  (background thread)
-  trees/                   forest.js (where), shapes.js, levels.js, models.js (texture, materials), view.js (drawing), shade.js
+  trees/                   forest.js (where), snowline.js, shapes.js, levels.js, models.js (texture, materials), view.js (drawing), shade.js
   lift/                    lifts.js (specs), line.js, ride.js, swing.js, earthworks.js, view.js, chair.js, tower.js, terminal.js, parts.js
 src/world/park/            course.js, view.js
 public/data/               terrain packs, terrain-manifest.json, meadows-osm.json
@@ -221,12 +223,12 @@ The other lifts in the map data are not built.
 - Candidate every 6.4 m; density clumped but never below 0.7; glades keep about 30%.
 - Treeline thins out around 7,000 ft (2,134 m).
 - Kept clear: 190 m around the lodge, non-double runs (22 m each side), ski areas, lift lines (9 m) and stations (19 m), the fall line below each spawn. Ground steeper than 45° has none.
-- Plain green, **no snow on them** (`snowLoad` returns 0).
+- **Snow by real elevation** (`snowline.js`, asked for 2026-12-31): none below 6,200 ft, full from 6,600 ft, a smooth ramp between. JS and GLSL share the two heights; anything that paints trees must use them, the distant canopy included.
 - Each tree: `x, y, z, height, width, rank, turn, kind` (`STRIDE = 8`). `rank` lets coarse squares hold a fixed subset, so trees never move between detail levels.
 
 Trunks are solid.
 
-## 10. Trees: how they are drawn (v63)
+## 10. Trees: how they are drawn
 
 Everything is real 3D. **No billboards**: the owner disliked how the old tree pictures pixelated and went flat. They want 3D trees as far as the eye can see and changes of detail you cannot notice.
 
@@ -240,7 +242,9 @@ Everything is real 3D. **No billboards**: the owner disliked how the old tree pi
 | 128 | 1 | never | 0: dark core plus 14 tiers of needle boughs, one triangle each |
 
 - Nearer than that, single trees: full model to 55-70 m, lighter one to 170-200 m. Each tree changes over at its own distance in the band, and quickly (`swap` in `models.js`), so few are ever mid-change.
-- `shapes.js`: all shapes share one outline. Texture u = -1 marks bark, -2 plain colour.
+- `shapes.js`: three kinds (fir, spire, hemlock), two individuals of each up close; all levels share one outline. Texture u = -1 marks bark, -2 the dark heart or plain colour; v above 0.5 is the spray, below it the curtain of twigs.
+- Snow (`COVER` in `models.js`) lies on bough tops in patches and leaves dark gaps beneath; far levels use the same cover averaged (`meanCover`), so colours match. `treeWind` (set in `main.js`) sways the nearest trees.
+- `tools/tree-bench.mjs OUT near:6400:-0.1 levels:6400:-0.1` draws the models alone and prints each level's average colour. Use it after any change here.
 - `models.js`: painted needle bough (`LEAF` does the lookup) and one instanced material for all far trees. Shapes 1 to 3 use a solid version with no holes or cross-fade, which is far cheaper. It thins by `rank`, widens the ones left, and never draws a tree thinner than about a pixel.
 - `view.js`: a far square uses its packed tree list directly as instance data. Lists are sorted by rank, so trees that have already vanished are simply left off the end (`rankLimit` must agree with the shader text in `goneGlsl`; a test checks it).
 - Beyond about 1.5 km the ground itself is painted as canopy (`snowMaterial.js`), which closes the gaps.
@@ -250,7 +254,7 @@ Everything is real 3D. **No billboards**: the owner disliked how the old tree pi
 
 **Lighting and sky:** low winter sun `(-0.55, 0.52, 0.66)`, hemisphere sky light plus snow bounce, ACES tone mapping, PCF soft shadows (2048 map, ±45 m around the skier). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky texture, sun colour and aerial haze.
 
-**Sound** (`sound.js`): all synthesized. Wind, powder (soft, not hard-snow scraping), carving, rails, landings, crashes, grabs, birds, and the chairlift: low 80 Hz drive hum and a low-pitched sheave tick-tock every 0.136 s, matched to a recording the owner sent.
+**Sound** (`src/audio/`): all synthesized, nothing downloaded. `textures.js` makes seamless loops as plain numbers, `graph.js` mixes and places them (3D panners, distance, valley echo), then `skiing.js`, `lifts.js` and `mountain.js` decide what is heard each frame. Skiing follows speed, edge, skid, load and how firm the snow is; powder stays soft. **Keep** the lift's low 80 Hz drive hum and sheave tick-tock every 0.136 s: they match a recording the owner sent. `tools/listen.mjs OUT` records nine scripted moments as WAV files.
 
 **Performance target: steady 30 fps without visible quality loss.**
 - The game is limited by the graphics card, not game code (about 6 ms a frame). Snow shading is the largest cost, then far trees.
@@ -276,7 +280,7 @@ Do not bring these back unless asked.
 | Procedural "baggy pants" clothing | Meshy model with swaying cloth |
 | Thin, very bendy skis; tall pointed tips | thick, stiff, rounded ends (length now 2.1 m, set by the owner) |
 | Rock as a separate 3D model | rock is part of the terrain |
-| Snow-loaded trees | plain green |
+| Snow-loaded trees everywhere | snow only by elevation, 6,200 to 6,600 ft (asked for 2026-12-31) |
 | Endless procedural forest beyond the resort (was wanted earlier) | OSM woodland only |
 | Far-tree billboards that pixelate or turn flat | 3D far trees (v63) |
 | Volumetric clouds and weather (built in v49, removed in v50) | deferred; "forget for now" |
@@ -319,7 +323,8 @@ In rough priority. Confirm with the owner before starting a large one.
 4. **Steady 30 fps** while doing all of the above.
 5. **Photorealism** of terrain, snow and lighting.
 6. **Lifts:** match Hood River, Stadium and Vista to photos; ride all six end to end.
-7. **Deferred:** real volumetric clouds you can move through, at different heights and sizes, with localized real-time weather and fog. Do not start until asked.
+7. **Older lifts** (Buttercup, Daisy, Easy Rider, Heather Canyon): wanted, after the six express lifts are right.
+8. **Deferred:** real volumetric clouds you can move through, at different heights and sizes, with localized real-time weather and fog. Do not start until asked.
 
 **Known gaps**
 - Nothing has been performance-tested on a real GPU by Claude.
