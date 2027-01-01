@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { airColour, airThickness, sunColour, BRIGHT } from './world/meadows/atmosphere.js';
 import { conditions } from './world/meadows/conditions.js';
 import { patchShadows, createShadows } from './shadows.js';
+import { world } from './world/current.js';
+import { bakeGroundLight } from './world/meadows/groundLight.js';
 
 /** Direction to the sun. */
 export const SUN = new THREE.Vector3(...conditions.sun);
@@ -34,6 +36,28 @@ function patchAir() {
   C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `${FILM}\nvec3 CustomToneMapping(vec3 color) { return film(color * toneMappingExposure); }`);
 }
 
+// the mountain's own shadow and the sky in view: fine where the lifts are, coarse out to the edge (see groundLight.js)
+const WIDE = 30720, pictures = [1536, 768].map(n => { const t = new THREE.DataTexture(new Uint16Array(n * n * 4), n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; return t; });
+/** Work them out. Call once the ground is final and before anything is drawn. */
+export function bakeLight(cover) {
+  const g = world.core, half = THREE.DataUtils.toHalfFloat;
+  for (const [t, x, z, size] of [[pictures[0], g.x0, g.z0, g.x1 - g.x0], [pictures[1], -WIDE / 2, -WIDE / 2, WIDE]]) {
+    const a = bakeGroundLight(world.height, conditions.sun, x, z, size, t.image.width, cover), d = t.image.data; for (let i = 0; i < a.length; i++) d[i] = half(a[i]); t.needsUpdate = true;
+  }
+}
+function patchGround() {
+  const C = THREE.ShaderChunk, g = world.core;
+  for (const name of ['standard', 'physical', 'lambert', 'phong']) THREE.ShaderLib[name].uniforms.groundLight = { value: pictures };
+  const look = `uniform highp sampler2D groundLight[2];
+    vec4 groundAt(vec2 p) { vec2 a = (p - vec2(${num(g.x0)}, ${num(g.z0)})) / ${num(g.x1 - g.x0)}, e = abs(a - 0.5); return max(e.x, e.y) < 0.498 ? textureLod(groundLight[0], a, 0.0) : textureLod(groundLight[1], p / ${num(WIDE)} + 0.5, 0.0); }`, lit = '#if defined(USE_FOG) && (defined(STANDARD) || defined(LAMBERT) || defined(PHONG))\n';
+  // things ask once per corner; the snow defines OWN_GROUND and asks once per pixel
+  C.fog_pars_vertex += `\n${lit}#ifndef OWN_GROUND\n varying vec2 vGround; ${look}\n#endif\n#endif`;
+  C.fog_vertex += `\n${lit}#ifndef OWN_GROUND
+    { vec3 at = vFogRay + cameraPosition; vec4 g = groundAt(at.xz); float up = max(at.y - g.g, 0.0); vGround = vec2(smoothstep(-g.b, g.b, up - g.r), mix(g.a, 1.0, clamp(up / 25.0, 0.0, 1.0))); }
+  #endif\n#endif`;
+  C.fog_pars_fragment += `\n${lit}#ifdef OWN_GROUND\n ${look}\n#else\n varying vec2 vGround;\n#define SUNLIT vGround.x\n#define SKYSEEN vGround.y\n#endif\n#endif`;
+}
+
 /** Sun (with every shadow picture applied), then light from the whole sky and from the snow all round. */
 function patchLight() {
   const C = THREE.ShaderChunk;
@@ -54,12 +78,13 @@ function patchLight() {
         * (1.0 + 0.22 * dot(geometryNormal, directionalLights[ 0 ].direction))
       #endif
       ;`);
+  C.lights_fragment_begin += `\n#if defined(SKYSEEN) && defined(RE_IndirectDiffuse)\n irradiance *= SKYSEEN * (0.85 + 0.15 * SUNLIT);\n#endif`; // (less comes back up from snow that is in shade)
   // reflections come from the sky picture, but soft light only from the hemisphere above, or it would be counted twice
-  C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '');
+  C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '') + `\n#if defined(SKYSEEN) && defined(RE_IndirectSpecular)\n radiance *= SKYSEEN;\n#endif`;
 }
 
 export function createScene(inPark) {
-  if (!inPark) { patchAir(); patchShadows(); patchLight(); }
+  if (!inPark) { patchAir(); patchGround(); patchShadows(); patchLight(); }
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
   scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(0xb8cbe4, 0.0001);
   const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);

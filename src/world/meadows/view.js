@@ -3,16 +3,17 @@ import * as THREE from 'three';
 import { createSnowMaterial } from './snowMaterial.js';
 import { SEG, buildChunk } from './build/chunk.js';
 import { outOfSight, band } from './occlusion.js';
+import { bakeLight } from '../../scene.js';
 import { createPowder, createPowderState } from './powder.js';
 
 const ROOT = 32768, KEEP = 700;
 export function buildMeadowsView(scene, world, sunDir, builder, cover) {
+  bakeLight(cover);
   const state = createPowderState(), material = createSnowMaterial(sunDir, state), cut = createSnowMaterial(sunDir, state, false, true);
   const powder = createPowder(scene, world, createSnowMaterial(sunDir, state, true), state);
   const [core, mid] = world.grids, h = world.height, cache = new Map(), pending = new Set(); let frame = 0;
   const overlaps = (g, x, z, s) => x < g.x1 && x + s > g.x0 && z < g.z1 && z + s > g.z0;
   const finest = (x, z, s) => overlaps(core, x, z, s) ? 64 : overlaps(mid, x, z, s) ? 256 : 1024; // no finer than the data
-  const sun = [sunDir.x, sunDir.y, sunDir.z];
   const index = [], N = SEG + 3; // every square has the same triangles
   for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) { const a = r * N + c, b = a + N; index.push(a, b, a + 1, a + 1, b, b + 1); }
   const indexAttr = new THREE.BufferAttribute(new Uint16Array(index), 1);
@@ -32,7 +33,7 @@ export function buildMeadowsView(scene, world, sunDir, builder, cover) {
     frame++; const show = [];
     const get = (x, z, size, must) => {
       const key = `${x},${z},${size}`; let t = cache.get(key);
-      if (!t && (now || must)) cache.set(key, t = mesh(buildChunk(h, sun, x, z, size, cover), x, z, size));
+      if (!t && (now || must)) cache.set(key, t = mesh(buildChunk(h, x, z, size, cover), x, z, size));
       else if (!t && !pending.has(key) && builder.ask({ type: 'terrain', x, z, size }, data => { pending.delete(key); if (!cache.has(key)) cache.set(key, mesh(data, x, z, size)); })) pending.add(key);
       if (t) t.used = frame; return t;
     };

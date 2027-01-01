@@ -8,7 +8,7 @@ import { join, extname } from 'node:path';
 import { VIEWS } from './views.mjs';
 
 const args = process.argv.slice(2), flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; };
-const dist = flag('dist', 'dist'), port = +flag('port', 0), [w, h] = flag('size', '960x540').split('x').map(Number), query = flag('query', '');
+const dist = flag('dist', 'dist'), port = +flag('port', 0), [w, h] = flag('size', '960x540').split('x').map(Number), query = flag('query', ''), timed = +flag('frames', 3); // --frames 13: the median of that many frames, for comparing builds
 const [out = 'shots', pick] = args, names = pick ? pick.split(',') : Object.keys(VIEWS);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png' };
 const server = createServer(async (q, r) => {
@@ -32,16 +32,16 @@ const stats = {};
 for (const name of names) {
   const t = Date.now();
   try {
-    const info = await page.evaluate(([src, label]) => {
+    const info = await page.evaluate(([src, label, timed]) => {
       const pose = (0, eval)(`(${src})`)(game); if (!pose) return { skipped: label };
       if (pose.eye) game.look(pose.eye, pose.to, pose.stand);
       const px = new Uint8Array(4), gl = game.renderer.getContext(), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const n = pose.ticks || 3, render = game.renderer.render;
       for (let i = 0; i < n; i++) { game.renderer.render = i < n - 3 ? () => {} : render; pose.each?.(i); game.tick(pose.step || 16); } done(); // only the last frames need drawing
-      const ms = []; for (let i = 0; i < 3; i++) { const a = performance.now(); game.tick(1); done(); ms.push(performance.now() - a); }
+      const ms = []; for (let i = 0; i < timed; i++) { const a = performance.now(); game.tick(1); done(); ms.push(performance.now() - a); }
       const r = game.renderer.info.render;
-      return { ms: Math.round(Math.min(...ms)), calls: r.calls, triangles: r.triangles, url: game.renderer.domElement.toDataURL('image/png') };
-    }, [VIEWS[name].toString(), name]);
+      return { ms: Math.round(ms.sort((a, b) => a - b)[ms.length >> 1]), calls: r.calls, triangles: r.triangles, url: game.renderer.domElement.toDataURL('image/png') };
+    }, [VIEWS[name].toString(), name, timed]);
     if (info.url) { await writeFile(join(out, name + '.png'), Buffer.from(info.url.split(',')[1], 'base64')); delete info.url; }
     stats[name] = info; console.log(name.padEnd(18), JSON.stringify(info), `(${((Date.now() - t) / 1000).toFixed(0)} s)`);
   } catch (e) { console.log(name, 'FAILED', e.message.slice(0, 600)); }

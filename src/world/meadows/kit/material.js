@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { paintLayers, layerIndex } from './surfaces.js';
 
 let kit = null, stack = null;
-function textures() {
+export function textures() {
   if (stack) return stack;
   const { A, B, size, depth } = paintLayers();
   const make = (data, space) => { const t = new THREE.DataArrayTexture(data, size, size, depth); Object.assign(t, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, colorSpace: space, needsUpdate: true }); return t; };

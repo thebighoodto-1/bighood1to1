@@ -54,9 +54,10 @@ export function createShadows(renderer, scene, camera, colour, strength, sunDir)
     if (o.castShadow && !o.isLight && !o.customDepthMaterial) { o.userData.moving = moving; if (moving) o.layers.enable(MOVING); else { o.layers.enable(NEAR_LAYER); o.layers.enable(FAR_LAYER); } } // (trees have stand-ins)
     for (const c of o.children) sort(c, moving);
   };
-  const p = new THREE.Vector3(), q = new THREE.Vector3(), ahead = new THREE.Vector3(), stats = { redrawn: '' };
-  /** now = redraw all of it at once (only behind the loading screen). Otherwise at most one of the big pictures per frame. */
-  function update(focus, now = false) {
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), ahead = new THREE.Vector3(), stats = { redrawn: '' }; let all = true;
+  /** At most one of the big pictures is redrawn per frame, except after a jump (see refresh), when all of it is. */
+  function update(focus, now = all) {
+    all = false;
     camera.getWorldDirection(ahead).setY(0).normalize(); stats.redrawn = '';
     for (const m of maps) {
       m.age++; p.copy(focus).addScaledVector(ahead, m.ahead);
@@ -70,5 +71,6 @@ export function createShadows(renderer, scene, camera, colour, strength, sunDir)
       m.light.target.position.copy(q); m.light.position.copy(q).addScaledVector(toSun, m.back);
     }
   }
-  return { update, stats, refresh() { for (const m of maps) m.age = 1e9; } };
+  return { update, stats, maps, /** You have jumped somewhere else: redraw everything in the next frame. A drop-in loads for a moment anyway. */
+    refresh() { all = true; } };
 }
