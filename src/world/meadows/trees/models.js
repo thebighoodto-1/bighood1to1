@@ -94,7 +94,7 @@ const OUTSIDE = ['#include <normal_fragment_begin>', '#include <normal_fragment_
 /** Needles let light through: a soft edge to the shade, and a glow when the sun is behind them. Snow scatters it round further. */
 const THROUGH = ['#include <lights_fragment_begin>', `#include <lights_fragment_begin>
   { float facing = dot(normal, directLight.direction), soft = max(0.0, (facing + 0.45) / 1.45) - max(0.0, facing);
-    float glow = pow(max(0.0, -dot(geometryViewDir, directLight.direction)), 4.0) * max(0.0, 0.6 - facing) * 0.9 * (1.0 - treeSnow);
+    float back = max(0.0, -dot(geometryViewDir, directLight.direction)), glow = back * back * back * back * max(0.0, 0.6 - facing) * 0.9 * (1.0 - treeSnow);
     reflectedLight.directDiffuse = (reflectedLight.directDiffuse + directLight.color * BRDF_Lambert(diffuseColor.rgb) * (soft * mix(0.55, 0.8, treeSnow) + glow)) * TREE_SUN;
     irradiance *= mix(TREE_SKY * (0.25 + 0.75 * vShade), 0.55 + 0.35 * vShade, treeSnow); } // little sky gets in between the boughs`];
 /** Snow up close lies in lumps, rounded off at the edge of each patch. */
@@ -182,7 +182,7 @@ export function createTreeModels() {
       .replace('#include <map_fragment>', `${DITHER}
         treeEdge = 1.0;
         if (vMapUv.x < -0.5) { treeSnow = meanCover(coverOf(0.1)) * 0.3; diffuseColor.rgb = ${vec3(average)} * vShade * vTint * 0.75; }
-        else { ${leaf('float clump = vSnow > 0.0 ? texture2D(clumps, vSpot.xy * 0.16 + vSpot.z, -1.5).r : 1.0; treeSnow = smoothstep(clump, clump + 0.3, coverOf(gl_FrontFacing ? 0.9 : 0.3) * 1.3); a = max(a, treeSnow * smoothstep(0.1, 0.45, textureLod(map, vMapUv, fine + 3.0).a));')} }
+        else { ${leaf('treeSnow = 0.0; if (vSnow > 0.0) { float clump = texture2D(clumps, vSpot.xy * 0.16 + vSpot.z, -1.5).r; treeSnow = smoothstep(clump, clump + 0.3, coverOf(gl_FrontFacing ? 0.9 : 0.3) * 1.3); a = max(a, treeSnow * smoothstep(0.1, 0.45, textureLod(map, vMapUv, fine + 3.0).a)); }')} }
         ${white}`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = treeEdge;'));
     sh.fragmentShader = sh.fragmentShader.replace(...OUTSIDE).replace(...THROUGH);
