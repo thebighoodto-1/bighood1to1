@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v65** (owner said to push, 2027-01-01): the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v66** (owner said to push, 2027-01-01): the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 costs more again (see the log). Ask how it runs on their machine.
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
+- **2027-01-01, v66, controls.** Owner: all controls feel broken in v65; find the cause, do not revert. Pressing real keys in the built game, v64 and v65 behave alike, and `input.js` and `physics.js` had not changed. Two real ways to lose every control were found. (1) Browsers list pedals, wheels, adapters and some keyboards and mice as game controllers; the code read sticks and buttons they lack, which froze the game or made the position NaN, and a stuck start button respawned non-stop. Now only a controller with the standard gamepad layout is used, and start counts once per press. (2) F (free camera) silently stops the skier; the readout now says so. The tests had missed it because none ran `input.js`; `test/input.test.js` now drives the real key handling and physics. *Unconfirmed:* whether either was the owner's case. If not, ask for the top-left line and what is plugged in.
 - **2027-01-01, v65, owner's changes.** Trees turn white from 5,800 to 6,100 ft (was 6,200 to 6,600), and the readout shows elevation in feet.
 - **2027-01-01, v65, independent check and fixes.** A separate pass played the built game. Fixed: R after a fall now faces a clear way down (v64 put you back in front of the tree or tower: 51 of 53 towers and 36 of 42 trees crashed again with no steering; now 0 of 36 and 0 of 24); map drop-ins land clear of trees (37 of 48 crashed, now 0 of 37); on a chair in first person your neighbours' heads are whole; far snowy trees keep the near ones' patches; distant ropes fade instead of merging into a dark band; shadows follow the free camera; groomer, piers, poles and stairs are solid; queue gear stays 8 m off run centres. The help panel now has sky links. Load time equal to v64 (18 to 20 s here) after the woodland lookup was made quicker. **Cost against v64 (software drawing, short runs):** skiing through woods about 15% more (931 against 808 ms), still views 7 to 32% more (skiing 864/786, chair 1355/1265, lodge 990/795, snowy woods 1051/794). In the woods the extra is the trees. If the owner's frame rate drops, start with the far trees. *Unconfirmed:* real frame rate, how it sounds, flicker of glints and shadow edges in motion.
 - **2027-01-01, v65, light, snow, base area.** One film response and a physical sky; three sun shadow maps; mountain shadow and sky in view baked at load; four skies (`?sky=`). Snow rebuilt: drifts, 2.6 cm corduroy, pass edges, ruts, round glints, rock with real grain. New chairs and passengers, lodges, car park, 3D rocks, trail signs, ropes and nets.
@@ -175,7 +176,7 @@ These values were tuned through many rounds of "too slow", "too aggressive", "to
 | F | free camera: WASD, E/Q, Shift, drag, wheel; Enter spawns there |
 | N | mute (remembered) |
 
-Gamepad: left stick steer and weight, right stick wind-up, triggers crouch (7) and tuck (6), bumpers grab, button 9 = R.
+Gamepad: left stick steer and weight, right stick wind-up, triggers crouch (7) and tuck (6), bumpers grab, button 9 = R. Only devices reporting the `standard` mapping are used.
 
 Key 6 uses `lifts[1]`, so the order of `LIFTS` matters.
 
