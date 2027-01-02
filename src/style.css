@@ -88,6 +88,6 @@ button.main:hover { background: #ffc994; }
 .pick-card { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; max-width: calc(100% - 40px); box-sizing: border-box; padding: 13px 14px 13px 18px; border-radius: 14px; background: var(--deep); box-shadow: 0 8px 30px #0c1a2a66; } .pick-card b { display: flex; align-items: center; gap: 9px; font-size: 17px; } .pick-card small { color: var(--soft); font-size: 13px; }
 .zoom { position: absolute; left: 16px; top: 16px; display: grid; gap: 5px; } .zoom button { min-width: 44px; height: 38px; border-radius: 9px; background: var(--deep); font-weight: 700; } .zoom button:hover { background: #24405f; }
 .key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--soft); font-size: 12.5px; } .key span { display: flex; align-items: center; gap: 7px; }
-.key i { width: 24px; height: 0; border-top: 3px solid #fff; } .key .dash { border-top-style: dashed; } .key .dot { border-top-style: dotted; }
+.key i { width: 24px; height: 0; border-top: 3px solid #fff; } .key .dash { border-top-style: dashed; } .key .dot { border-top-style: dotted; } .key .glow { height: 9px; border: 0; border-radius: 5px; background: #ffd24a; } .row small .lit { color: #ffd24a; font-weight: 600; }
 @media (max-width: 760px) { #mini, #loading .keys, .key { display: none; } }
 @media (prefers-reduced-motion: reduce) { #loading img { animation: none; } }

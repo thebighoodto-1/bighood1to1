@@ -60,6 +60,15 @@ const LOADING = {
 };
 
 export const VIEWS = {
+  // night skiing: use with --query sky=night
+  'night-top': `(g) => { const l = g.lifts[0].line, c = l.centre(l.length - 60), x = c.x + c.fz * 45, z = c.z - c.fx * 45; return { eye: [x, g.world.height(x, z) + 9, z], to: [x - c.fx * 200, g.world.height(x, z) - 52, z - c.fz * 200], stand: [x - c.fx * 16 + c.fz * 6, 0, z - c.fz * 16 - c.fx * 6] }; }`,
+  'night-run': `(g) => { const f = g.floods.map(f => ({ f, n: g.floods.filter(o => Math.hypot(o.x - f.x, o.z - f.z) < 200).length })).sort((a, b) => b.n - a.n)[6].f, h = g.world.height, a = f.face, x = f.x + Math.sin(a) * 30, z = f.z + Math.cos(a) * 30, d = g.world.downhill(x, z), e = [x - d[0] * 40, z - d[1] * 40]; return { eye: [e[0], h(...e) + 3, e[1]], to: [x + d[0] * 30, h(x + d[0] * 30, z + d[1] * 30), z + d[1] * 30], stand: [x - d[0] * 26, 0, z - d[1] * 26] }; }`,
+  'night-mast': `(g) => { const f = g.floods[3], h = g.world.height, x = f.x + Math.sin(f.face) * 17 + Math.cos(f.face) * 9, z = f.z + Math.cos(f.face) * 17 - Math.sin(f.face) * 9; return { eye: [x, h(x, z) + 1.8, z], to: [f.x, f.y + f.high * 0.62, f.z], stand: [x + 5, 0, z + 9] }; }`,
+  'night-far': `(g) => { const x = -1250, z = -1750, y = g.world.height(x, z); return { eye: [x, y + 30, z], to: [-150, 120, -350], stand: [x + 20, 0, z + 20] }; }`,
+  'night-lodge': `(g) => ({ eye: [150, g.world.height(150, -170) + 22, -170], to: [0, 2, 10], stand: [90, 0, -110] })`,
+  'night-dark': ski(1, 3, []), 'night-ski': `(g) => { const r = g.runs.find(r => r.id === 'w100704920'), i = r.line.length >> 2, [x, z] = r.line[i], d = g.world.downhill(x, z); g.dropIn({ x, z, heading: d, speed: 12 }); return { ticks: 70, step: 33 }; }`,
+  'night-head': `(g) => { const s = g.floods[5], x = s.x + Math.sin(s.face) * 22, z = s.z + Math.cos(s.face) * 22, d = g.world.downhill(x, z), y = g.world.height(x, z); return { eye: [x + d[0] * 0.5 - d[1] * 1.1, y + 1.75, z + d[1] * 0.5 + d[0] * 1.1], to: [x + 0.1, y + 1.45, z], stand: [x, 0, z] }; }`,
+  'night-helmet': `(g) => { const s = g.floods[5], x = s.x + Math.sin(s.face) * 22, z = s.z + Math.cos(s.face) * 22, d = g.world.downhill(x, z), y = g.world.height(x, z); return { eye: [x + d[0] * 2.3 + 0.9, y + 1.55, z + d[1] * 2.3 - 0.5], to: [x, y + 1.35, z], stand: [x, 0, z] }; }`,
   // must come first: the others leave the free camera on
   skiing: ski(1, 3, ['KeyD']),
   vista: slope(-1400, -2100, 3, 0, 0.12), across: slope(-1200, -1500, 3, 0.9, 0.05), summit: slope(-1200, -1500, 3, 3.14, -0.25),

@@ -2,7 +2,7 @@
 import { look, built } from '../kit/build.js';
 import { pillow } from '../lift/terminal.js';
 
-const BLACK = look('rubber', 0x18191b), STEEL = look('galv', 0xb5bbbe, { snow: 0.3 }), WOOD = look('wood', 0x9c8463, { snow: 0.55 }), POLE = look('log', 0x8f7556), SNOW = look('snow'), GLASS = look('glass', 0x2a3236), DARK = look('paint', 0x1d1f21), RED = look('paint', 0x8e2a22, { snow: 0.3 }), LAMP = look('paint', 0xd8d8cf);
+const BLACK = look('rubber', 0x18191b), STEEL = look('galv', 0xb5bbbe, { snow: 0.3 }), WOOD = look('wood', 0x9c8463, { snow: 0.55 }), POLE = look('log', 0x8f7556), SNOW = look('snow'), GLASS = look('glass', 0x2a3236), DARK = look('paint', 0x1d1f21), RED = look('paint', 0x8e2a22, { snow: 0.3 }), LAMP = look('paint', 0xd8d8cf), BULB = look('glass', 0xe3e7ea);
 export const PAINTS = [0xd9dbda, 0x24272a, 0x7d8387, 0xaeb4b7, 0x1f4470, 0x8c1f22, 0x2f5a3f, 0xe6e6e1, 0x3f464c, 0x4f7ea6, 0xa39a82, 0x191b1e, 0xb5541f, 0x2a3c55, 0x9aa06a, 0x5c3a2a, 0xc2c6c8, 0x6b1a22].map(c => { const q = [c >> 16, (c >> 8) & 255, c & 255], g = q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11, [r, v, b] = q.map(x => Math.round(x + (g - x) * 0.25)); return (r << 16) | (v << 8) | b; }); // a little greyed: cars here are dull with road salt
 
 // Side profiles from tail to nose, each row [z, sill, belt line, roof], with the half width and wheel size.
@@ -45,7 +45,7 @@ export function rack(k, n = 0) {
   for (let i = 0; i < 9; i++) { const r = Math.abs(Math.sin((i + n * 9) * 78.233) * 43758.5) % 1; if (r < 0.25) continue; const s = r > 0.6 ? 1 : -1, x = -1.35 + i * 0.335, lk = PAIRS[Math.floor(r * 997) % 6], board = r > 0.9;
     k.at(x, -0.06, s * 0.42, () => { if (board) { k.box(lk, 0.28, 1.5, 0.014, 0, 0.75, 0, 0.006); k.rod(lk, [0, 1.5, -0.007], [0, 1.5, 0.007], 0.14, 14); } else for (const o of [-0.05, 0.05]) k.skin(lk, [[0, 0.04, 0.02], [0.3, 0.05, 0], [0.9, 0.042, 0], [1.5, 0.05, 0], [1.68, 0.04, 0.05], [1.74, 0.015, 0.09]].map(([y, w, b]) => [[o - w, y, b], [o + w, y, b]]), { two: true }); }, 0, -s * 0.34); }
 }
-export function lightPole(k, h = 9) { k.rod(POLE, [0, -1.5, 0], [0, h, 0], 0.17, 10, 0.12); k.box(POLE, 2, 0.12, 0.12, 0, h - 0.4, 0); for (const x of [-0.85, 0, 0.85]) k.at(x, h - 0.1, 0.1, () => { k.box(DARK, 0.4, 0.3, 0.22, 0, 0, 0, 0.03); k.box(LAMP, 0.34, 0.24, 0.02, 0, 0, 0.115); }, 0, 0.5); }
+export function lightPole(k, h = 9) { k.rod(POLE, [0, -1.5, 0], [0, h, 0], 0.17, 10, 0.12); k.box(POLE, 2, 0.12, 0.12, 0, h - 0.4, 0); for (const x of [-0.85, 0, 0.85]) k.at(x, h - 0.1, 0.1, () => { k.box(DARK, 0.4, 0.3, 0.22, 0, 0, 0, 0.03); k.box(BULB, 0.34, 0.24, 0.02, 0, 0, 0.115); }, 0, 0.5); }
 /** The groomer: cab on wide tracks, blade in front, tiller behind, facing +z. */
 export function groomer(k) {
   k.both(() => { const path = [[1.5, 0.15, -1.9], [1.5, 0.05, -1.5], [1.5, 0.05, 1.6], [1.5, 0.3, 2.1], [1.5, 0.75, 2.2], [1.5, 0.95, 1.8], [1.5, 1.0, -1.7], [1.5, 0.8, -2.15], [1.5, 0.15, -1.9]]; k.skin(BLACK, path.map(([, y, z]) => [[0.95, y, z], [2.1, y, z]]), { two: true }); for (let z = -1.5; z <= 1.6; z += 0.62) k.drum(DARK, 0.36, 0.3, 1.5, 0.45, z, 14); for (let z = -1.6; z < 1.8; z += 0.32) { k.box(STEEL, 1.2, 0.06, 0.05, 1.52, 1.02, z); k.box(STEEL, 1.2, 0.06, 0.05, 1.52, 0.03, z); } });

@@ -8,14 +8,14 @@ const SIZE = 1760, ORDER = ['green', 'blue', 'black', 'double', 'park'], LIFT = 
 const DASH = t => (t.gladed ? [1, 2] : t.groomed ? [] : [3.2, 1.9]); // in line widths
 
 /** lifts = [{ name, line, at? }] (no `at`: not running), places = [{ key, name, at }]. Each at() says where to put the skier. */
-export function createMap(world, onPick, runs, { cover = null, lifts = [], places = [], onToggle = () => {} } = {}) {
+export function createMap(world, onPick, runs, { cover = null, lifts = [], places = [], night = false, onToggle = () => {} } = {}) {
   const g = world.core, span = g.x1 - g.x0, sheet = paintSheet(world, cover, SIZE);
   const list = trails(runs, world).sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level) || a.name.localeCompare(b.name));
-  const things = [...list.map(t => ({ kind: 'run', name: t.name || 'Unnamed run', t, level: t.level, lines: t.lines, at: () => trailHead(t), pin: t.start[0], text: `${LEVELS[t.level].word} · ${kept(t)} · ${miles(t.long)} · drops ${feet(t.top - t.foot)}`, go: 'Drop in at the top' })),
+  const things = [...list.map(t => ({ kind: 'run', name: t.name || 'Unnamed run', t, level: t.level, lines: t.lines, at: () => trailHead(t), pin: t.start[0], text: `${night ? (t.lit ? 'Lit · ' : 'Dark · ') : ''}${LEVELS[t.level].word} · ${kept(t)} · ${miles(t.long)} · drops ${feet(t.top - t.foot)}`, go: 'Drop in at the top' })),
     ...lifts.map(l => ({ kind: 'lift', name: l.name, level: 'lift', lines: [l.line], at: l.at, pin: l.line[0], text: l.at ? `Chairlift · climbs ${feet(Math.abs(world.height(...l.line.at(-1)) - world.height(...l.line[0])))}` : l.note || 'Not running yet', go: 'Go to the bottom' })),
     ...places.map(p => { const a = p.at(); return { kind: 'place', name: p.name, level: 'off', lines: [], at: p.at, key: p.key, pin: [a.x, a.z], text: `${elevation(world.height(a.x, a.z))} ft · key ${p.key}`, go: 'Drop in here' }; })];
   const el = document.createElement('div'); el.id = 'map'; el.className = 'sheet'; el.hidden = true;
-  const row = (o, i) => `<button type="button" class="row ${o.at ? '' : 'shut'}" data-i="${i}" data-level="${o.level}">${o.key ? `<kbd>${o.key}</kbd>` : mark(o.level)}<span>${safe(o.name)}</span><small>${o.kind === 'run' ? kept(o.t) : o.kind === 'lift' ? (o.at ? 'Open' : 'Closed') : elevation(world.height(...o.pin)) + ' ft'}</small></button>`;
+  const row = (o, i) => `<button type="button" class="row ${o.at ? '' : 'shut'}" data-i="${i}" data-level="${o.level}">${o.key ? `<kbd>${o.key}</kbd>` : mark(o.level)}<span>${safe(o.name)}</span><small>${o.kind === 'run' ? (night && o.t.lit ? '<b class="lit">Lit</b>' : kept(o.t)) : o.kind === 'lift' ? (o.at ? 'Open' : 'Closed') : elevation(world.height(...o.pin)) + ' ft'}</small></button>`;
   const rows = kind => things.map((o, i) => (o.kind === kind ? row(o, i) : '')).join('');
   el.innerHTML = `<div class="land"><canvas></canvas>
       <div class="zoom"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="you" title="Show me where I am">You</button><button type="button" data-do="all" title="Show the whole resort">All</button></div>
@@ -24,7 +24,7 @@ export function createMap(world, onPick, runs, { cover = null, lifts = [], place
       <p>Click a run, a lift or any spot on the map, then drop in. Double-click to go straight there.</p>
       <input type="search" placeholder="Find a run or lift" aria-label="Find a run or lift" autocomplete="off" spellcheck="false">
       <div class="grades">${ORDER.filter(l => list.some(t => t.level === l)).map(l => `<button type="button" data-grade="${l}" title="${LEVELS[l].word}" aria-label="${LEVELS[l].word}">${mark(l)}</button>`).join('')}</div>
-      <div class="key"><span><i></i>Groomed</span><span><i class="dash"></i>Ungroomed</span><span><i class="dot"></i>Glade</span></div>
+      <div class="key"><span><i></i>Groomed</span><span><i class="dash"></i>Ungroomed</span><span><i class="dot"></i>Glade</span>${night ? '<span><i class="glow"></i>Lit at night</span>' : ''}</div>
       <div class="list"><h3>Quick drop-ins</h3>${rows('place')}<h3>Lifts</h3>${rows('lift')}<h3>Runs</h3>${rows('run')}<p class="none" hidden>Nothing by that name.</p></div></aside>`;
   document.body.append(el);
   const q = s => el.querySelector(s), cv = q('canvas'), ctx = cv.getContext('2d'), land = q('.land'), card = q('.pick-card'), find = q('input'), buttons = [...el.querySelectorAll('.list button')];
@@ -43,6 +43,7 @@ export function createMap(world, onPick, runs, { cover = null, lifts = [], place
   /** All runs and lifts, `w` thick, on any canvas. */
   const lines = (c, put, w, show = () => true) => {
     c.lineJoin = c.lineCap = 'round';
+    if (night) for (const o of things) if (o.kind === 'run' && o.t.lit && show(o)) for (const line of o.lines) { trace(c, line, put); c.setLineDash([]); c.strokeStyle = '#ffd24a90'; c.lineWidth = w * 3.2 + 6; c.stroke(); } // floodlit
     for (const o of things) if (o.kind === 'run' && show(o)) for (const line of o.lines) { trace(c, line, put); c.setLineDash([]); c.strokeStyle = '#ffffffd0'; c.lineWidth = w + 2.4; c.stroke(); }
     for (const o of things) if (o.kind === 'run' && show(o)) for (const line of o.lines) { trace(c, line, put); c.lineCap = o.t.gladed ? 'round' : 'butt'; c.setLineDash(DASH(o.t).map(v => v * w)); c.strokeStyle = LEVELS[o.level].ink; c.lineWidth = w; c.stroke(); }
     c.setLineDash([]); c.lineCap = 'round';

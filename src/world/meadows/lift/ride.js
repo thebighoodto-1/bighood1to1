@@ -7,7 +7,8 @@ const NEAR = 25;
 const TURN = new THREE.Quaternion(0, 1, 0, 0); // the rider model faces -z, the chair +z
 const facing = (fx, fz) => { const a = Math.atan2(-fx, -fz) / 2; return [0, Math.sin(a), 0, Math.cos(a)]; };
 
-export function createRide(world, line) {
+/** shut = why nobody can get on now, or nothing. */
+export function createRide(world, line, shut = '') {
   let state = null, rest = 0;
   const seats = line.spec.seats, SEAT = Math.floor((seats - 1) / 2), across = -(seats - 1) * 0.265 + SEAT * 0.53; // your seat
   const off = new THREE.Vector3(), vel = new THREE.Vector3(), seat = new THREE.Vector3(), Q = new THREE.Quaternion();
@@ -29,10 +30,10 @@ export function createRide(world, line) {
     get state() { return state; },
     cancel() { state = null; },
     /** L: get in line, but only from close by. You glide over to the loading spot. */
-    call(s) { if (line.count && !state && near(s)) state = { waiting: true }; },
+    call(s) { if (line.count && !shut && !state && near(s)) state = { waiting: true }; },
     /** Returns true while the lift, not the skis, is moving you. */
     update(s, chairs, inp, dt) {
-      if (!line.count) { if (near(s)) s.hint = `${line.spec.sign} is retired`; return false; }
+      if (shut) { if (near(s)) s.hint = `${line.spec.sign} is ${shut}`; return false; }
       const at = spot();
       if (!state && !s.crashed && Math.hypot(s.p[0] - at.x, s.p[2] - at.z) < 5 && Math.abs(s.p[1] - at.y) < 3 && !(rest > 0)) state = { waiting: true };
       rest = Math.max(0, rest - dt);

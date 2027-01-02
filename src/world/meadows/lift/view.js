@@ -42,7 +42,8 @@ function buildStations(root, line, world) {
   });
 }
 
-export function buildLiftView(scene, line, world) {
+/** empty = the chairs hang there with nobody on them. */
+export function buildLiftView(scene, line, world, empty = false) {
   const root = new THREE.Group(); scene.add(root);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), ONE = V(1, 1, 1);
 
@@ -72,7 +73,7 @@ export function buildLiftView(scene, line, world) {
         if (hid[k] && d > 90) continue;
         Q.copy(c.q);
         (d < CLOSE ? near : d < DETAIL ? mid : far).add(k, M.compose(P.set(c.x, c.y, c.z), Q, ONE));
-        if (d > RIDERS || !(c.up && c.u > line.load && c.u < line.unload)) continue;
+        if (empty || d > RIDERS || !(c.up && c.u > line.load && c.u < line.unload)) continue;
         const full = [6, 4, 6, 5, 2, 6, 3, 6][((k * 5 + c.trip * 3) % 8 + 8) % 8];
         for (let j = 0; j < seats; j++) {
           if (!(mine?.k === k ? j !== mine.seat : j < Math.ceil(full * seats / 6))) continue;

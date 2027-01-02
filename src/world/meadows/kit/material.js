@@ -5,7 +5,7 @@ import { conditions } from '../conditions.js';
 import { paintLayers, layerIndex } from './surfaces.js';
 
 let kit = null, stack = null;
-const GLOW = { clear: 0.09, sunset: 0.3, overcast: 0.5, storm: 0.62 }[conditions.name]; // lit windows barely show beside sunlit snow
+const GLOW = { clear: 0.09, sunset: 0.3, night: 1.1, overcast: 0.5, storm: 0.62 }[conditions.name]; // lit windows barely show beside sunlit snow
 export function textures() {
   if (stack) return stack;
   const { A, B, size, depth } = paintLayers();
@@ -45,6 +45,7 @@ export function builtMaterial(fat = false) {
       float snowy = vWear.g * smoothstep(0.52, 0.7, vUp + (patchy - 0.5) * 0.7 + (vWear.g - 1.0) * 0.35);
       vec3 made = kA.rgb * kA.rgb * pow(vTint, vec3(2.2)) / 0.81; // the layers are painted around 0.9
       vec3 lamps = vec3(0.0); if (vLayer == ${layerIndex.room}.0) { lamps = made * ${GLOW.toFixed(3)}; made *= 0.07; } // rooms with the lights on
+      ${conditions.night ? `if (vLayer == ${layerIndex.glass}.0 && vTint.r > 0.83) lamps = vec3(9.0, 8.3, 7.0); // the glass of a floodlight` : ''}
       ${fat ? 'diffuseColor.a = vRope;' : ''}
       diffuseColor.rgb = mix(made, vec3(0.775, 0.79, 0.805), snowy); kitLight = vWear.r;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(kA.a, 0.9, snowy);' + (fat ? ' float away = smoothstep(3.0, 14.0, length(vViewPosition)); roughnessFactor = mix(roughnessFactor, 1.0, away); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.052), away);' : ''))

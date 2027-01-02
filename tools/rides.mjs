@@ -1,4 +1,4 @@
-// npm run build && node tools/rides.mjs 0,1 : rides those lifts (numbers in LIFTS; 10 is Blue, which does not run) from bottom to top in the built game at four
+// npm run build && node tools/rides.mjs 0,1 [sky=night] : rides those lifts (numbers in LIFTS; 10 is Blue, which does not run) from bottom to top in the built game at four
 // times speed with drawing off, then pushes off with W for 14 s. Each lift takes about 20 s; run a few at once.
 import { preview } from 'vite'; import { createRequire } from 'node:module';
 const need = createRequire(import.meta.url); let pw; try { pw = need('playwright'); } catch { pw = need('/opt/node22/lib/node_modules/playwright'); }
@@ -6,7 +6,7 @@ const sv = await preview({ preview:{port:0,host:'127.0.0.1'}, logLevel:'error' }
 const b = await pw.chromium.launch({ args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport:{width:480,height:270} }); const errs=new Set();
 p.on('pageerror',e=>errs.add('PAGE '+e.message)); p.on('console',m=>{ if(m.type()==='error') errs.add(m.text().slice(0,300)); });
-await p.goto(sv.resolvedUrls.local[0]); await p.waitForFunction(()=>window.game,null,{timeout:90000,polling:300});
+await p.goto(sv.resolvedUrls.local[0] + '?' + (process.argv[3] || '')); await p.waitForFunction(()=>window.game,null,{timeout:90000,polling:300});
 
 await p.evaluate(()=>{ game.renderer.setAnimationLoop(null); game.renderer.render=()=>{}; game.sound.update=()=>{}; });
 for (const n of (process.argv[2] || '0,1,2,3,4,5,6,7,8,9').split(',').map(Number)) console.log(JSON.stringify(await p.evaluate(async n=>{

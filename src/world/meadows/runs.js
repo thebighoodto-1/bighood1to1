@@ -19,11 +19,15 @@ function wooded(line, woods) {
   return n ? hits / n : 0;
 }
 
+/** Runs OpenStreetMap tags as lit (lit=yes or piste:lit=yes, read 2027-01-02). All of them hang off the lifts that run at night. */
+const LIT = new Set(['w100704920', 'w114310855', 'w1228346639', 'w1378188214', 'w1378188217', 'w1378188218', 'w1378188221', 'w51653996', 'w51654088', 'w51654089', 'w51654095', 'w51654098', 'w51654102',
+  'w51654103', 'w52559599', 'w52559601', 'w88162263', 'w92637481', 'w91521613', 'w92637482', 'w151320139', 'w151320144', 'w152946193', 'w94499129', 'w153517499']);
+
 export function classifyRuns(osm) {
   return (osm?.runs || []).map(r => {
     const level = LEVEL[r.difficulty] || 'blue';
     const groomed = level !== 'double' && (r.grooming === 'classic' || (!r.grooming && level !== 'black'));
     const gladed = level === 'black' && !groomed && (/wood|glade|stump/i.test(r.name) || wooded(r.line, osm.woods || []) >= 0.45);
-    return { name: r.name, level, groomed, gladed, line: r.line, half: gladed ? 22 : level === 'blue' ? 18 : 14 };
+    return { id: r.id, lit: LIT.has(r.id), name: r.name, level, groomed, gladed, line: r.line, half: gladed ? 22 : level === 'blue' ? 18 : 14 };
   });
 }

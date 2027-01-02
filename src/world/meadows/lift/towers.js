@@ -58,7 +58,7 @@ export function buildTowers(root, line) {
   const post = lod => square ? shape('square post', squareMast) : shape('mast' + lod, () => mast(lod)), base = lod => square ? shape('block', block) : shape('foot' + lod, () => foot(lod));
   const mastN = pool(root, post(0), 12, { colour: true }), mastM = pool(root, post(1), n, { colour: true }), mastF = pool(root, post(2), n, { colour: true, shadow: false });
   const footN = pool(root, base(0), 12, { colour: true }), footM = pool(root, base(1), n, { colour: true, shadow: false });
-  const steps = pool(root, style === 'yan' || spec.site === 'blue' ? shape('rungs ' + slim, () => rungs(0.34 * slim)) : shape('ladder', ladder), 72), splices = pool(root, shape('collar', collar), 12, { colour: true }), lights = spec.lamps ? pool(root, old ? shape('pole lamps', poleLamps) : shape('lamps', lamps), n) : null;
+  const steps = pool(root, style === 'yan' || spec.site === 'blue' ? shape('rungs ' + slim, () => rungs(0.34 * slim)) : shape('ladder', ladder), 72), splices = pool(root, shape('collar', collar), 12, { colour: true }), lights = spec.lamps ? pool(root, old ? shape('pole lamps' + !!spec.retired, () => poleLamps(!!spec.retired)) : shape('lamps', lamps), n) : null;
   const all = [...kinds.flatMap(k => k ? [...k.near.map(q => q[0]), k.mid, k.far] : []), mastN, mastM, mastF, footN, footM, steps, splices, ...(lights ? [lights] : [])];
 
   // number plates on both sides of the lifting frame, yellow notices on the masts by the stations

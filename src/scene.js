@@ -5,6 +5,7 @@ import { conditions } from './world/meadows/conditions.js';
 import { patchShadows, createShadows } from './shadows.js';
 import { world } from './world/current.js';
 import { bakeGroundLight } from './world/meadows/groundLight.js';
+import { NIGHT, nightFragment, nightLights, nightUniforms, nightVertex } from './world/meadows/night/light.js';
 
 /** Direction to the sun. */
 export const SUN = new THREE.Vector3(...conditions.sun);
@@ -43,15 +44,16 @@ export function bakeLight(cover) {
 function patchGround() {
   const C = THREE.ShaderChunk, g = world.core;
   for (const name of ['standard', 'physical', 'lambert', 'phong']) THREE.ShaderLib[name].uniforms.groundLight = { value: pictures };
+  if (NIGHT) for (const name of ['standard', 'physical', 'lambert', 'phong']) Object.assign(THREE.ShaderLib[name].uniforms, nightUniforms());
   const look = `uniform highp sampler2D groundLight[2];
     vec4 groundAt(vec2 p) { vec2 a = (p - vec2(${num(g.x0)}, ${num(g.z0)})) / ${num(g.x1 - g.x0)}, e = abs(a - 0.5); vec2 o = abs(p); if (max(o.x, o.y) > ${num(WIDE / 2)}) return vec4(-500.0, -5000.0, 1.0, 0.94); // past the pictures: open ground
       return max(e.x, e.y) < 0.498 ? textureLod(groundLight[0], a, 0.0) : textureLod(groundLight[1], p / ${num(WIDE)} + 0.5, 0.0); }`, lit = '#if defined(USE_FOG) && (defined(STANDARD) || defined(LAMBERT) || defined(PHONG))\n';
   // things ask once per corner; the snow defines OWN_GROUND and asks once per pixel
-  C.fog_pars_vertex += `\n${lit}#ifndef OWN_GROUND\n varying vec2 vGround; ${look}\n#endif\n#endif`;
+  C.fog_pars_vertex += `\n${lit}#ifndef OWN_GROUND\n varying vec2 vGround; ${look}\n${NIGHT ? nightVertex.pars : ''}\n#endif\n#endif`;
   C.fog_vertex += `\n${lit}#ifndef OWN_GROUND
-    { vec3 at = vFogRay + cameraPosition; vec4 g = groundAt(at.xz); float up = max(at.y - g.g, 0.0); vGround = vec2(smoothstep(-g.b, g.b, up - g.r), mix(g.a, 1.0, clamp(up / 25.0, 0.0, 1.0))); }
+    { vec3 at = vFogRay + cameraPosition; vec4 g = groundAt(at.xz); float up = max(at.y - g.g, 0.0); vGround = vec2(smoothstep(-g.b, g.b, up - g.r), mix(g.a, 1.0, clamp(up / 25.0, 0.0, 1.0))); ${NIGHT ? nightVertex.main : ''} }
   #endif\n#endif`;
-  C.fog_pars_fragment += `\n${lit}#ifdef OWN_GROUND\n ${look}\n#else\n varying vec2 vGround;\n#define SUNLIT vGround.x\n#define SKYSEEN vGround.y\n#endif\n#endif`;
+  C.fog_pars_fragment += `\n${lit}#ifdef OWN_GROUND\n ${look}\n#else\n varying vec2 vGround;\n#define SUNLIT vGround.x\n#define SKYSEEN vGround.y\n#endif\n${NIGHT ? nightFragment : ''}\n#endif`;
 }
 
 /** Sun (with every shadow picture applied), then light from the whole sky and from the snow all round. */
@@ -66,6 +68,7 @@ function patchLight() {
       #ifdef SUNLIT
         directLight.color *= SUNLIT;
       #endif
+      ${NIGHT ? nightLights : ''}
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     #endif`);
   // the sky is brighter round the sun, so even the shade has a light side and a dark side
@@ -74,7 +77,7 @@ function patchLight() {
         * (1.0 + 0.22 * dot(geometryNormal, directionalLights[ 0 ].direction))
       #endif
       ;`);
-  C.lights_fragment_begin += `\n#if defined(SKYSEEN) && defined(RE_IndirectDiffuse)\n irradiance *= SKYSEEN * (0.85 + 0.15 * SUNLIT);\n#endif`; // (less comes back up from snow that is in shade)
+  C.lights_fragment_begin += `\n#if defined(SKYSEEN) && defined(RE_IndirectDiffuse)\n irradiance *= SKYSEEN * (0.85 + 0.15 * SUNLIT);\n${NIGHT ? 'irradiance += spill;' : ''}\n#endif`; // (less comes back up from snow that is in shade)
   // reflections come from the sky picture, but soft light only from the hemisphere above, or it would be counted twice
   C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '') + `\n#if defined(SKYSEEN) && defined(RE_IndirectSpecular)\n radiance *= SKYSEEN;\n#endif`;
 }

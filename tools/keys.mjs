@@ -1,10 +1,11 @@
-// Presses real keys in the built game (drawing off) and says which ones worked, on any kind of sound device: node tools/keys.mjs DIST [48000|96000|none]
+// Presses real keys in the built game (drawing off) and says which ones worked, on any kind of sound device: node tools/keys.mjs DIST [48000|96000|none] [night]
 import { preview } from 'vite'; import { createRequire } from 'node:module';
-const pw=createRequire(import.meta.url)('/opt/node22/lib/node_modules/playwright'), [,,dist=process.cwd()+'/dist',rate]=process.argv, sv=await preview({preview:{port:0,host:'127.0.0.1'},build:{outDir:dist},logLevel:'error'}), b=await pw.chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}), p=await b.newPage({viewport:{width:640,height:360}});
+const pw=createRequire(import.meta.url)('/opt/node22/lib/node_modules/playwright'), [,,dist=process.cwd()+'/dist',rate,sky='clear']=process.argv, sv=await preview({preview:{port:0,host:'127.0.0.1'},build:{outDir:dist},logLevel:'error'}), b=await pw.chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}), p=await b.newPage({viewport:{width:640,height:360}});
 const errs={}; p.on('pageerror',e=>{const m=e.message.slice(0,200);errs[m]=(errs[m]||0)+1;});
 await p.addInitScript(rate=>{ const A=window.AudioContext; window.made=0; window.AudioContext=class extends A{constructor(){ if(rate==='none')throw new Error('no sound device'); super(rate?{sampleRate:+rate}:{}); window.made++; window.rate=this.sampleRate; }}; },rate);
-await p.goto(sv.resolvedUrls.local[0]); await p.waitForFunction(()=>window.game,null,{timeout:60000,polling:300}); await p.evaluate(()=>{game.renderer.render=()=>{};});
+await p.goto(sv.resolvedUrls.local[0]+'?sky='+sky); await p.waitForFunction(()=>window.game,null,{timeout:60000,polling:300}); await p.evaluate(()=>{game.renderer.render=()=>{};});
 const s=()=>p.evaluate(()=>({x:game.skier.p[0],z:game.skier.p[2],dir:Math.atan2(game.skier.v[0],game.skier.v[2])*57.3,vy:game.skier.v[1],g:game.skier.grounded})), wait=ms=>p.waitForTimeout(ms), out={};
+if(sky==='night'){ await wait(300); let a=await s(); out['starts on a lit run']=Math.hypot(a.x+520,a.z+1290)<160; out['T helmet light']=await p.evaluate(()=>game.torch.on); await p.keyboard.press('t'); await wait(200); out['T helmet light']&&=!(await p.evaluate(()=>game.torch.on)); await p.keyboard.press('t'); }
 await p.keyboard.press('9'); await wait(700); let a=await s(); out['9 drop-in']=Math.hypot(a.x,a.z+1100)<40;
 await p.keyboard.press('8'); await wait(700); a=await s(); out['8 drop-in']=Math.hypot(a.x+1200,a.z+1500)<40;
 await p.keyboard.press('7'); await wait(700); let h=await s(); out['7 drop-in']=Math.hypot(h.x+1400,h.z+2100)<40;

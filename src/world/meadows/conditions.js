@@ -1,5 +1,5 @@
 // The day you get: where the sun stands, how strong the light is, how thick the air, how the wind blows. Chosen once, at load
-// (?sky=clear|sunset|overcast|storm, remembered). Pure numbers, so the light, the sky, the snow, the trees and the sound all agree.
+// (?sky=clear|sunset|night|overcast|storm, remembered). Pure numbers, so the light, the sky, the snow, the trees and the sound all agree.
 // The two clear-weather skies are graded to photographs from the mountain (the owner's, 2027-01-02: webcams at sunset, a winter day looking
 // south to Mt. Jefferson). Their colours are written as they look on screen, 0..255, and atmosphere.js turns them back into light:
 //   away, near = the sky by degrees above the horizon, on the far side from the sun and under it
@@ -15,10 +15,17 @@ const DUSK = {
   near: [[0, 176, 118, 92], [1.5, 218, 139, 91], [3.5, 242, 166, 106], [7, 228, 172, 127], [12, 192, 165, 146], [20, 148, 151, 155], [45, 80, 113, 140], [90, 52, 86, 118]],
   air: [[142, 114, 108], [84, 106, 125], [90, 102, 122]], thick: [3.2e-5, 3.5e-5, 4e-5], bank: [112, 113, 127, 0.75],
 };
+// A clear night with the moon up. Everything else you see by comes from lamps (night/).
+const MOONLIT = {
+  away: [[0, 27, 32, 50], [2, 25, 30, 48], [6, 21, 26, 43], [14, 16, 20, 35], [30, 11, 14, 27], [60, 8, 10, 20], [90, 6, 8, 17]],
+  near: [[0, 34, 40, 60], [2, 32, 38, 58], [6, 28, 34, 54], [14, 23, 28, 47], [30, 18, 22, 39], [60, 11, 14, 26], [90, 6, 8, 17]],
+  air: [[30, 36, 55], [25, 30, 47], [23, 28, 45]], thick: [3e-5, 3.3e-5, 3.9e-5], bank: [22, 26, 40, 0.5],
+};
 // direct and sky are light falling on a surface that faces it; bounce is what sunlit snow throws back up. haze = grey air per metre.
 const SKIES = {
   clear: { sun: [-0.55, 0.52, 0.66], direct: 3.5, sky: [0.57, 0.69, 0.87], bounce: [1.1, 1.13, 1.18], haze: 0.00002, veil: 0, snow: 0, wind: 3.5, look: DAY },
   sunset: { sun: [-0.84, 0.15, 0.53], direct: 4.3, light: [1, 0.6, 0.37], sky: [0.5, 0.63, 0.76], bounce: [0.68, 0.62, 0.6], haze: 0.00005, veil: 0, snow: 0, wind: 2, look: DUSK },
+  night: { night: true, sun: [-0.42, 0.6, 0.68], direct: 0.085, light: [0.56, 0.74, 1], sky: [0.01, 0.0165, 0.036], bounce: [0.011, 0.017, 0.031], haze: 0.00002, veil: 0, snow: 0, wind: 2, look: MOONLIT },
   overcast: { sun: [-0.55, 0.52, 0.66], direct: 0.5, sky: [1.62, 1.7, 1.82], bounce: [1.3, 1.34, 1.42], haze: 0.00014, veil: 0.94, snow: 0, wind: 5 },
   storm: { sun: [-0.55, 0.52, 0.66], direct: 0.1, sky: [1.5, 1.58, 1.7], bounce: [1.2, 1.25, 1.33], haze: 0.0032, veil: 1, snow: 1, wind: 12 },
 };

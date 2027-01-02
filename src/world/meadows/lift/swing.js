@@ -3,11 +3,12 @@ import * as THREE from 'three';
 
 const G = 9.81, DAMP = 0.35;
 
-export function createSwing(line) {
+/** rate = how fast it is going when you arrive: 0 for a lift that is shut. */
+export function createSwing(line, rate = 1) {
   const LEN = line.hang - 0.3;
   const chairs = Array.from({ length: line.count }, () => ({ pitch: 0, roll: 0, pv: 0, rv: 0, vel: null, u: null, q: new THREE.Quaternion() }));
   const E = new THREE.Euler(0, 0, 0, 'YXZ');
-  let last = null, clock = null, rate = 1; // the lift runs on its own clock, so its speed can change
+  let last = null, clock = null; // the lift runs on its own clock, so its speed can change
   return {
     chairs,
     get rate() { return rate; },

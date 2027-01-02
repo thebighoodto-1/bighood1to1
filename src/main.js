@@ -18,6 +18,7 @@ import { createHud } from './ui/hud.js';
 import { createLoading } from './ui/loading.js';
 import { createMenu } from './ui/menu.js';
 import { createMap } from './ui/map.js';
+import { trails } from './ui/words.js';
 import { warmUp } from './core/warmup.js';
 import { createMeter } from './ui/meter.js';
 import { park } from './world/park/course.js';
@@ -48,6 +49,11 @@ import { createSwing } from './world/meadows/lift/swing.js';
 import { createLiftSpeed } from './ui/liftSpeed.js';
 import { createRide } from './world/meadows/lift/ride.js';
 import { gradeLifts } from './world/meadows/lift/earthworks.js';
+import { fittings, lampsOf, placeFloods } from './world/meadows/night/lit.js';
+import { bakeGlow } from './world/meadows/night/glow.js';
+import { NIGHT, lightAt, showGlow } from './world/meadows/night/light.js';
+import { buildGlare, buildMasts } from './world/meadows/night/masts.js';
+import { createHeadlamp } from './rider/headlamp.js';
 import { createBuilder } from './world/meadows/build/builder.js';
 
 const $ = id => document.getElementById(id);
@@ -71,6 +77,8 @@ async function start() {
   if (!inPark) { gradeLifts(world, lines); for (const l of lines) l.settle(); } // station pads first (the builder copies the ground), then fit the ropes over it
   const runs = classifyRuns(osm), runMap = inPark ? null : createRunMap(world, [...runs, ...lanes()]);
   if (osm) osm.clear = [...(osm.clear || []), ...clearings(lines)]; // no trees where buildings stand (before the builder takes its copy)
+  const floods = inPark ? [] : placeFloods(world, runs, lines, createForest(world, osm).cover); // floodlights stand by the lit runs, day and night
+  if (osm) osm.clear.push(...floods.map(f => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [f.x + a * 2.6, f.z + b * 2.6])));
   const builder = inPark ? null : createBuilder(world, osm, SUN);
   let woodland = null; await loading.step('Laying down the snow', 0.44);
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
@@ -78,14 +86,22 @@ async function start() {
   await loading.step('Growing the forest', 0.58);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
   await loading.step('Opening the lodge', 0.7);
-  const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null, goal: 1 }));
+  const lifts = lines.map(line => { const shut = !line.count ? 'retired' : NIGHT && !line.spec.night ? 'closed at night' : ''; return { line, shut, view: buildLiftView(scene, line, world, !!shut), ride: createRide(world, line, shut), swing: createSwing(line, shut ? 0 : 1), chairs: null, goal: shut ? 0 : 1 }; });
+  const masts = inPark ? null : buildMasts(scene, floods); let glare = null;
+  if (NIGHT && !inPark) { await loading.step('Switching on the lights', 0.74); const lamps = lampsOf(floods, fittings(world, lines)); showGlow(bakeGlow(world.height, lamps, woodland.trees), lamps); glare = buildGlare(scene, floods, lamps); }
   const base = inPark ? null : buildBase(scene, world), rocks = inPark ? [] : placeRocks(world, osm, lines), rocky = inPark ? null : buildRocks(scene, rocks), rockAt = rockHit(rocks);
   const liftSpeed = createLiftSpeed();
-  const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p)) || !!base?.hit(p) || rockAt(p);
+  const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p)) || !!base?.hit(p) || !!masts?.hit(p) || rockAt(p);
   const model = createRiderModel(scene); model.rider.userData.moving = true; // (its shadow is redrawn every frame)
   const poser = createPoser(model), ragdoll = createRagdoll(model, poser);
   const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement);
-  let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
+  const torch = NIGHT && !inPark ? createHeadlamp(model.rider) : null; if (torch) torch.on = settings.torch;
+  // at night you start on a lit run, a little below the top of the lift that serves most of them
+  const nightStart = () => {
+    const top = lines[0].centre(lines[0].length), off = t => Math.hypot(t.start[0][0] - top.x, t.start[0][1] - top.z), line = trails(runs.filter(r => r.lit), world).sort((a, b) => off(a) - off(b))[0].start;
+    for (let i = 1, left = 90; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az) || 1; if (left < l || i === line.length - 1) { const d = Math.min(left, l), h = [(bx - ax) / l, (bz - az) / l]; return { name: 'Night start', x: ax + h[0] * d, z: az + h[1] * d, heading: h, speed: 3 }; } left -= l; }
+  };
+  let spawn = torch && lines.length ? nightStart() : world.spawns[0], s = createSkier(spawn), marker = null;
 
   let hold = 0; // until then the game stands still
   let mini = null; const bearing = () => { const { p, v, q: [x, y, z, w] } = s, going = Math.hypot(v[0], v[2]) > 1.5, fx = going ? v[0] : -2 * (x * z + w * y), fz = going ? v[2] : 2 * (x * x + y * y) - 1; return { x: p[0], z: p[2], turn: Math.atan2(fx, -fz) }; }; // where you are and which way you are going, 0 = north
@@ -108,10 +124,10 @@ async function start() {
   let ready = false; const paused = () => !ready || !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); if (ready && paused()) music.scene(undefined, 0.6); meter.hush(); input?.release(); };
   const sound = createSound(); let menu = null, input = null;
   const chairs = (osm?.lifts || []).filter(l => l.type === 'chair_lift' && l.line.every(([x, z]) => x > world.core.x0 && x < world.core.x1 && z > world.core.z0 && z < world.core.z1))
-    .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours?.line.count ? () => toLift(ours) : undefined, note: ours && `Retired in ${ours.line.spec.retired}` }; });
-  const map = inPark ? null : createMap(world, at => { if (free.active) free.toggle(); dropIn(at); }, runs, { cover: woodland.cover, lifts: chairs, places, onToggle: wait });
+    .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours && !ours.shut ? () => toLift(ours) : undefined, note: ours && (ours.line.count ? 'Closed at night' : `Retired in ${ours.line.spec.retired}`) }; });
+  const map = inPark ? null : createMap(world, at => { if (free.active) free.toggle(); dropIn(at); }, runs, { cover: woodland.cover, lifts: chairs, places, night: NIGHT, onToggle: wait });
   const openMap = () => { menu.close(); map?.toggle(bearing()); };
-  menu = createMenu($('buttons'), { inPark, sound, music, onMap: openMap, onToggle: wait, onAssist: v => { s.assist = v; } });
+  menu = createMenu($('buttons'), { inPark, sound, music, onMap: openMap, onToggle: wait, onAssist: v => { s.assist = v; }, onTorch: on => { if (torch) torch.on = on; } });
   tuned = menu.tune;
   if (map) { mini = map.createMini($('ui')); mini.el.onclick = openMap; }
   addEventListener('resize', () => { if (paused()) renderer.render(scene, camera); }); // (a resized picture is blank until it is drawn again)
@@ -152,15 +168,17 @@ async function start() {
     if (code === 'Digit6' && lifts[1]) dropIn(aboveStar());
     if (code === 'KeyV') follow.next();
     if (code === 'KeyC') follow.center();
+    if (code === 'KeyT' && torch) { sound.blip(); menu.torch(!torch.on); }
     const n = { Digit7: 0, Digit8: 1, Digit9: 2 }[code];
     if (n !== undefined && world.spawns[n]) dropIn(world.spawns[n]);
   });
   await loading.step('Waxing the skis', 0.9); await model.ready; // the skier has to be in the scene to be warmed up with everything else
   await loading.step('Warming up', 0.94);
+  if (torch) lightAt(new THREE.Vector3(...s.p));
   restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera);
   wait(); await loading.done(); ready = true; wait(); // nothing moves, sounds or answers keys until the loading screen goes
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
-  const wind = new THREE.Quaternion();
+  const wind = new THREE.Quaternion(); let first = true;
   const shade = new THREE.Vector3(), head = new THREE.Vector3(), feet = new THREE.Vector3();
   /** Where the skier's head is in the world, matching the resized figure. */
   const eyes = () => {
@@ -197,6 +215,9 @@ async function start() {
     view.powder?.update(s, model.rider, impact, ragdoll.active ? ragdoll.hip.p : null);
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes(), !s.grounded && !s.rail && !riding ? s.q : null);
+    if (torch) { // what there is to see by: the floodlights, the moon, and the lamp on your head
+      torch.update(poser.joints, dt, first); first = false; glare.helmet(torch.at, torch.way, torch.on); const lit = lightAt(at); fx.light(Math.min(1, 0.05 + 0.42 * lit + (torch.on ? 0.12 : 0)));
+    }
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
     shadows.update(free.active && camera.position.distanceTo(at) > 60 ? shade.set(camera.position.x, world.height(camera.position.x, camera.position.z), camera.position.z) : at);
     sky?.follow(camera.position);
@@ -221,6 +242,6 @@ async function start() {
   };
   /** Run one frame by hand, `ms` after the last one (stop the loop first with renderer.setAnimationLoop(null)). */
   const tick = (ms = 16) => frame(last + ms);
-  window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, music, look, tick }; // handy from the browser console
+  window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, floods, torch, world, woodland, dropIn, camera, sound, music, look, tick }; // handy from the browser console
 }
 start().catch(e => { loading.fail(e.message); console.error(e); });

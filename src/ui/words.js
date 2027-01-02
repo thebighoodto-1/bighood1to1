@@ -43,9 +43,9 @@ export function trails(runs, world) {
   for (const r of runs) {
     if (!r.line.some(inside)) continue;
     const high = world.height(...r.line[0]), low = world.height(...r.line.at(-1)), line = high >= low ? r.line : [...r.line].reverse();
-    const key = r.name ? `${r.name}|${r.level}` : r, t = by.get(key) || by.set(key, { name: r.name, level: r.level, groomed: r.groomed, gladed: r.gladed, lines: [], long: 0, top: -Infinity, foot: Infinity }).get(key);
+    const key = r.name ? `${r.name}|${r.level}` : r, t = by.get(key) || by.set(key, { name: r.name, level: r.level, groomed: r.groomed, gladed: r.gladed, lit: false, lines: [], long: 0, top: -Infinity, foot: Infinity }).get(key);
     let long = 0; for (let i = 1; i < line.length; i++) long += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-    t.lines.push(line); t.long += long; t.foot = Math.min(t.foot, high, low);
+    t.lines.push(line); t.lit ||= !!r.lit; t.long += long; t.foot = Math.min(t.foot, high, low);
     if (Math.max(high, low) > t.top && inside(line[0])) { t.top = Math.max(high, low); t.start = line; }
   }
   return [...by.values()].filter(t => t.start);

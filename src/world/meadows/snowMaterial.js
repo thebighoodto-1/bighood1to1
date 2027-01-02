@@ -1,6 +1,7 @@
 // What the ground looks like, painted per pixel: groomed, skied-out, deep or wind-scoured snow, glitter, rock and forest floor.
 import { SINKS } from './heightfield.js';
 import * as THREE from 'three';
+import { conditions } from './conditions.js';
 import { runUniforms, PACKED } from './runMap.js';
 import { textures } from './kit/material.js';
 import { layerIndex } from './kit/surfaces.js';
@@ -189,9 +190,9 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
             float r1 = hash(id), r2 = hash(id + 19.7); vec2 off = (fract(q) - 0.25 - 0.5 * vec2(r1, r2)) * cell, dot2 = vec2(off.x * py.y - off.y * py.x, off.y * px.x - off.x * px.y) / (abs(det) + 1e-12); // in pixels
             float spot = 1.0 - smoothstep(0.3, 1.0, length(dot2));
             if (spot > 0.0) {
-              vec3 flake = normalize(vec3(hash(id + 3.1) - 0.5, 0.42, hash(id + 7.3) - 0.5)), between = normalize(sunDir - normalize(vFogRay));
+              vec3 flake = normalize(vec3(hash(id + 3.1) - 0.5, 0.42, hash(id + 7.3) - 0.5)), between = normalize(${conditions.night ? 'lampWay' : 'sunDir'} - normalize(vFogRay));
               float glint = smoothstep(0.985, 0.9985, dot(flake, between)) * spot * (1.0 - smoothstep(0.06, 0.12, foot)) * (1.0 - 0.5 * groom);
-              reflectedLight.directDiffuse += directLight.color * mix(vec3(1.0), 0.5 + vec3(r1, r2, fract(r1 + r2 * 3.0)), 0.3) * glint * 1.6 * white; // ice splits the light a little
+              reflectedLight.directDiffuse += directLight.color * mix(vec3(1.0), 0.5 + vec3(r1, r2, fract(r1 + r2 * 3.0)), 0.3) * glint * ${conditions.night ? 0.5 : 1.6} * white; // ice splits the light a little
             }
           }
         }`);

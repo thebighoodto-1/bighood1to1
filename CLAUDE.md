@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v78** (music). Before it: v77 (v76 with Blue's rope back; v76: the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty), v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v79** (night skiing). Before it: v78 (music), v77 (v76 with Blue's rope back; v76: the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty), v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** nothing asked for; see section 14.
 
+- **2027-01-02, v79, night skiing.** Owner: floodlights and night skiing "like the real lit up runs", only certain lifts, floodlights not overplaced or in lines (the map's runs have no width), realistic night light, a helmet light; then "no helmet strap, just a light". New sky `night` (menu, or `?sky=night`). Open: Mt. Hood Express, Stadium, Buttercup, Daisy, Easy Rider (resort's operations page, cloudserv.skihood.com, read today); the others stand still, empty and dark and say "closed at night". Lit: the 25 runs tagged as lit in OpenStreetMap (`LIT` in `runs.js`; Whoopee and Gingivitis have conflicting tags there, kept as lit). Width is measured out to the trees on both sides, then 95 masts go where each lights the most dark snow (section 11); they stand there by day too. Moon, stars, lit windows, helmet light (T). Map marks lit runs and closed lifts; you start on Chunky Swirly. Checked: 57 tests, keys by day and night at 48,000 Hz and with no sound device, all five night lifts ridden, a closed one refused, screenshots, day pictures beside v78. Cost in software drawing: day within 3% of v78, night the same as day. *Unconfirmed:* real frame rate, and flicker of distant lamps in motion. *Mine, not surveyed:* where each mast stands, its height and how bright it is.
 - **2027-01-02, v78, music.** Owner: "Add some chill good music for loading, chairlift rides, skiing, etc and source for music if u need". Ten lo-fi songs by HoliznaCC0, public domain (CC0, read on each song's page), from Free Music Archive, 20 MB in `public/music`, streamed one at a time. First Snow opens on the loading screen and carries into the first run; six songs for skiing, four gentler ones for the chair; softer behind the map and menu. Menu: volume, song name, "Next song"; N mutes it too. Browsers that refuse music before a click show "Click or press a key for music". Chosen by measuring (beat, brightness, loudness, no voices found), **not by ear**: ask the owner which to drop. Checked: 53 tests, `tools/music.mjs` on the built game with and without a click first, keys at 48,000 Hz and with no sound device, screenshots. *Unconfirmed:* how it sounds, Safari.
 - **2027-01-02, v77, Blue's rope.** Asked whether Blue's rope should stay off, the owner said "Put the cable back". The rope and the signal cable are up again and hang still; no chairs. Checked: 46 tests, build, keys at 48,000 Hz and with no sound device, pictures of the base, the brow and the ramp.
 - **2027-01-02, v76, the older lifts.** Owner: "all the other lifts, use Liftblog for every single reference photo, NOTHING else", same detail, and Blue "but put no chairs on it", as it is discontinued and not all torn down. Buttercup (2017 quad), Daisy, Easy Rider and Heather Canyon run and can be ridden; ten stations, four tower heads and four chairs, each from its own Liftblog photos; speed, length, tower count and year from Liftblog's table. They never let go of the rope, so their chairs keep one slow speed through the stations. Blue has its motor room on three posts, 28 towers (seven leaning over the brow) and wooden ramp, no chairs, and says "retired" instead of boarding. I left Blue's rope off, as a Liftblog comment says it came off in summer 2025 (the owner had it put back in v77). Blue's route is not in the map data, so it is written in `lifts.js`. Ramps, Daisy's shed and Buttercup's carpet are trodden snow (`world.packed`). Also fixed: the snowmobiles' seats floated; fences keep clear of every lift line. Checked: 46 tests, every station, chair and tower beside the photos, all four ridden end to end, keys at 48,000 Hz and with no sound device, drawing cost the same as v75 (lodge 791 against 805 ms, Shooting Star 810 against 787). *Unconfirmed:* real frame rate.
@@ -74,7 +75,7 @@ npm run preview    # serves dist/, so build first or you will test stale code
 
 **Testing in a headless container:** there is no GPU. Playwright with Chromium flags `--use-gl=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` against `vite preview` renders about 1 frame per second. Good for screenshots, errors, draw calls and triangle counts (`window.game.renderer.info`); useless for judging frame rate or lag spikes. Loading takes a long time, so wait for `window.game` with a generous timeout. To aim the camera for a screenshot, press `F` (free camera) and wrap `renderer.render` to set the camera pose. `tools/shots.mjs` does all of this; `game.look(eye, to)` and `game.tick(ms)` are there for it.
 
-`window.game` = `{ renderer, scene, shadows, skier, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }`.
+`window.game` = `{ renderer, scene, shadows, skier, lifts, runs, floods, torch, world, woodland, dropIn, camera, sound, music, look, tick }`.
 
 ## 4. Architecture
 
@@ -86,7 +87,7 @@ src/shadows.js             three sun shadow maps: moving things each frame, stil
 src/input.js               keyboard and gamepad, smoothed
 src/core/                  config.js (origin), math.js (arrays as vectors/quaternions), warmup.js
 src/ski/                   physics.js, body.js  (no three.js; runs in Node tests)
-src/rider/                 character.js (skinned model), model.js (skis, poles), pose.js, ragdoll.js, wind.js, materials.js
+src/rider/                 headlamp.js (night), character.js (skinned model), model.js (skis, poles), pose.js, ragdoll.js, wind.js, materials.js
 src/camera/                follow.js (chase and first person), free.js
 src/fx/snow.js             spray; line tracks only in the park
 src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, lifts.js, mountain.js; all synthesized. music.js (player), songs.js (which, and where from)
@@ -95,6 +96,7 @@ src/ui/                    hud.js (and VERSION), menu.js (controls, settings, cr
 src/world/current.js       the loaded world; physics, camera and effects read ground through it
 src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.js, snowMaterial.js, powder.js,
                            sky.js, atmosphere.js, conditions.js (sky, sun, wind), groundLight.js (mountain shadow, sky in view),
+                           night/: lit.js (lit area, where masts stand), glow.js (bakes their light), light.js (shader and colours), masts.js (masts, glare)
                            runs.js, runMap.js, runSigns.js, osm.js, rocks.js + rockView.js, fenceLines.js + fences.js, occlusion.js
   kit/                     build.js (geometry), material.js, surfaces.js (painted textures), signs.js: shared by lifts and buildings
   base/                    lodges.js, props.js (cars, groomer, racks), site.js (what is solid, plus away()), index.js
@@ -108,9 +110,9 @@ public/data/               terrain packs, terrain-manifest.json, meadows-osm.jso
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, sound, music, ui
+test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, night, sound, music, ui
 tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (viewpoints), rides.mjs, tree-bench.mjs, listen.mjs, pace.mjs (cost on the move),
-                           keys.mjs (do the keys work, at any sound rate; run it before every release), music.mjs [OUT] (is the right song on), bake-music.sh (readies songs)
+                           keys.mjs (do the keys work, at any sound rate; run it before every release; add `night` for the night sky), music.mjs [OUT] (is the right song on), bake-music.sh (readies songs)
 ```
 
 **Start-up order (order matters):** load terrain packs → scene → OSM → build lift lines → `gradeLifts` (level station pads, edits the height grids) → `line.settle()` → classify runs, run map → builder worker (**takes a copy of the grids**, so all grading must be done first) → forest, terrain view, sky, forest view, lift views → rider → `await model.ready` → `restart()` → `warmUp()` → the rest of the loading screen's 20 s → loop. The pictures change by CSS alone (opacity and transform), because the page's own thread is busy.
@@ -192,6 +194,7 @@ These values were tuned through many rounds of "too slow", "too aggressive", "to
 | Mouse | drag to look, wheel to zoom |
 | F | free camera: WASD, E/Q, Shift, drag, wheel; Enter spawns there |
 | N | mute (remembered) |
+| T | helmet light, at night (remembered) |
 
 Gamepad: left stick steer and weight, right stick wind-up, triggers crouch (7) and tuck (6), bumpers grab, button 9 = R.
 
@@ -231,6 +234,8 @@ The older lifts (v76), fixed to the rope, `fixed: true` in the specs. They come 
 
 Ropeway maths for both kinds is in `line.js`; what is solid and level at the old stations is in `sites.js` (`OLDER`, `PADS`) and must match the posts drawn in `stations.js`. Other lifts in the map data (surface lifts, neighbouring areas) are not built. **Liftblog is the only photo source the owner accepts for lifts.**
 
+**At night** only those with `night: true` in the specs run: Mt. Hood Express, Stadium, Buttercup, Daisy, Easy Rider. The rest are `shut`: no movement, riders, sound or boarding.
+
 **Required behaviour**
 - Real speeds and capacity; 1 m/s through terminals, accelerating out and braking in.
 - Riding is physical: caught from behind, settle on a spring, swing as a damped pendulum, W/S pumps. Space hops off after 1 s. At the top you stand and peel right.
@@ -261,7 +266,7 @@ Ropeway maths for both kinds is in `line.js`; what is solid and level at the old
 - Candidate every 6.4 m; density clumped but never below 0.7; glades keep about 30%.
 - Treeline thins out around 7,000 ft (2,134 m).
 - **Size by elevation** (`growth`): the tallest in a 40 m square is about 89 ft low down, 70 at the lodge, 50 near the top, fitted to a real height map. Crowns are 0.24 to 0.30 of the height across (`slim` in `shapes.js`). None over 38 m (`TALLEST`).
-- Kept clear: 190 m around the lodge, non-double runs (22 m each side), ski areas, lift lines (9 m) and stations (19 m), the fall line below each spawn. Ground steeper than 45° has none.
+- Kept clear: 190 m around the lodge, non-double runs (22 m each side), ski areas, lift lines (9 m) and stations (19 m), floodlight masts (2.6 m), the fall line below each spawn. Ground steeper than 45° has none.
 - **Snow by real elevation** (`snowline.js`; owner moved it down on 2027-01-01, it was 6,200 to 6,600 ft): none below 5,800 ft, full from 6,100 ft, a smooth ramp between. JS and GLSL share the two heights; anything that paints trees must use them, the distant canopy included.
 - Each tree: `x, y, z, height, width, rank, turn, kind` (`STRIDE = 8`). `rank` lets coarse squares hold a fixed subset, so trees never move between detail levels.
 
@@ -294,7 +299,13 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 
 ## 11. Look, sound, performance
 
-**Lighting and sky:** `conditions.js` holds everything that changes with the weather: `?sky=clear|sunset|overcast|storm` (links in the help panel, remembered between visits). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky, sun colour and the air between you and far ridges. The clear day and the sunset do not come from that model: their sky, the colour distance fades to and how fast are written in `conditions.js` (`look`) as screen colours read off the owner's photos, and `seenAs` turns them back into light. To change the grading, change those numbers. `film` in `scene.js` is the only tone curve. Every lit material reads `groundLight` (mountain shadow and how much sky a spot sees, baked at load by `bakeLight` once the ground is final).
+**Lighting and sky:** `conditions.js` holds everything that changes with the weather: `?sky=clear|sunset|night|overcast|storm` (links in the help panel, remembered between visits). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky, sun colour and the air between you and far ridges. The clear day and the sunset do not come from that model: their sky, the colour distance fades to and how fast are written in `conditions.js` (`look`) as screen colours read off the owner's photos, and `seenAs` turns them back into light. To change the grading, change those numbers. `film` in `scene.js` is the only tone curve. Every lit material reads `groundLight` (mountain shadow and how much sky a spot sees, baked at load by `bakeLight` once the ground is final).
+
+**Night** (`night/`, compiled only when `conditions.night`, so the day pays nothing):
+- `lit.js` walks out from each lit run to the trees on both sides (36 m at most), joins that into one lit area, then places masts one at a time where they light the most snow still dark, with random liking, at least 46 m apart, off the run lines and clear of lifts. **Never place them along the run lines:** the owner asked for no rows. Lamps already on lift towers, stations and lodge poles count too.
+- `glow.js` bakes all of it at load into one picture (1.6 m dots: direction and amount), with shadows of hills and trees. So any number of lamps costs one texture read. Moon, floodlights and helmet light are merged into one light per pixel in `light.js`.
+- The near shadow map is drawn from the strongest lamp by the skier instead of the moon.
+- The helmet light is set into the helmet, **with no strap** (owner).
 
 **Shadows:** `shadows.js`, three maps. Anything that casts and moves needs `userData.moving = true`, or its shadow lags. `shadows.update(at, true)` redraws all of them, used after a drop-in.
 
@@ -374,6 +385,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v76 | the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon, and Blue without chairs |
 | v77 | Blue's rope put back |
 | v78 | music: ten lo-fi songs for loading, skiing and the chair |
+| v79 | night skiing: floodlit runs, five night lifts, moon and stars, helmet light |
 
 ## 14. Outstanding goals
 
@@ -385,7 +397,7 @@ In rough priority. Confirm with the owner before starting a large one.
 4. **Steady 30 fps** while doing all of the above.
 5. **Photorealism** of terrain, snow and lighting.
 6. **Lifts:** all six express lifts are modelled from photos and ridden end to end (v65); get the owner's view.
-7. **Older lifts:** built in v76; get the owner's view.
+7. **Older lifts** (v76) and **night skiing** (v79): get the owner's view.
 8. **Deferred:** real volumetric clouds you can move through, at different heights and sizes, with localized real-time weather and fog. Do not start until asked.
 
 **Known gaps**
