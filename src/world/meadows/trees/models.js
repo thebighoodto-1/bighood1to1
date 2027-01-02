@@ -209,7 +209,7 @@ export function createTreeModels(renderer, sun) {
   solid.customProgramCacheKey = () => 'treeSpeck';
   solid.onBeforeCompile = sh => {
     farVertex('', 'vec3 objectNormal = vec3(to.y * normal.x + to.x * normal.z, normal.y, to.y * normal.z - to.x * normal.x);', `
-      float girth = iB.w < 0.5 ? 1.0 : iB.w < 1.5 ? 0.85 : 1.17, across = max(iB.x * girth * wide, d * 0.0028); // never thinner than about a pixel, or it sparkles
+      float girth = iB.w < 0.5 ? 1.0 : iB.w < 1.5 ? 0.81 : 1.0, across = max(iB.x * girth * wide, d * 0.0028); // never thinner than about a pixel, or it sparkles
       vec3 transformed = iA.xyz + vec3((to.y * position.x + to.x * position.z) * across, position.y * iA.w, (to.y * position.z - to.x * position.x) * across) * (1.0 - gone);
       vShade = aShade; vFade = vec2(1.0, 0.0);`)(sh);
     sh.fragmentShader = `#define TREE_SUN ${n1(OPEN.plain)}\n#define TREE_SKY ${n1(SKY.plain)}\n` + PARS + 'float treeSnow;\n' + COVER + sh.fragmentShader

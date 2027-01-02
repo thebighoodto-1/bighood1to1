@@ -4,17 +4,19 @@ import * as THREE from 'three';
 import { hash } from './forest.js';
 
 // girth = widest reach; tiers, boughs = how many whorls and branches in each; lift, droop, curl = how a bough leaves the trunk, sags
-// and turns up at its tip; wild = how uneven the outline is; nod = how far the top hangs over
+// and turns up at its tip; wild = how uneven the outline is; nod = how far the top hangs over; slim = the finished crown is drawn in
+// by this much, which steepens the boughs like a real spire's. Crowns then measure 0.30, 0.24 and 0.30 of the height across, as
+// in Bechtold's crown widths for these species (2004)
 export const KINDS = [
-  { girth: 0.2, tiers: 27, boughs: 7, lift: 0.1, droop: 0.34, curl: 0.16, wild: 0.3, nod: 0.004 },
-  { girth: 0.17, tiers: 33, boughs: 6, lift: 0, droop: 0.42, curl: 0.12, wild: 0.24, nod: 0 },
-  { girth: 0.235, tiers: 27, boughs: 7, lift: 0.14, droop: 0.56, curl: 0.05, wild: 0.48, nod: 0.03 },
+  { girth: 0.2, tiers: 27, boughs: 7, lift: 0.1, droop: 0.34, curl: 0.16, wild: 0.3, nod: 0.004, slim: 0.67 },
+  { girth: 0.17, tiers: 33, boughs: 6, lift: 0, droop: 0.42, curl: 0.12, wild: 0.24, nod: 0, slim: 0.64 },
+  { girth: 0.235, tiers: 27, boughs: 7, lift: 0.14, droop: 0.56, curl: 0.05, wild: 0.48, nod: 0.03, slim: 0.57 },
 ];
 const reach = (girth, f) => girth * (1 - f) ** 0.8 + 0.014; // how far the boughs stick out, f = 0 at the bottom, 1 at the top
 
-function builder() {
+function builder(slim = 1) {
   const pos = [], nor = [], uv = [], shade = [], idx = [];
-  const vert = (p, n, u, v, s) => { const l = Math.hypot(...n) || 1; pos.push(...p); nor.push(n[0] / l, n[1] / l, n[2] / l); uv.push(u, v); shade.push(s); return pos.length / 3 - 1; };
+  const vert = (p, n, u, v, s) => { const y = n[1] * slim, l = Math.hypot(n[0], y, n[2]) || 1; pos.push(p[0] * slim, p[1], p[2] * slim); nor.push(n[0] / l, y / l, n[2] / l); uv.push(u, v); shade.push(s); return pos.length / 3 - 1; };
   const done = () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -29,7 +31,7 @@ function builder() {
  *  Texture: v above 0.5 is the spray, below 0.5 the curtain. u below -0.5 marks bark, below -1.5 the dark heart. */
 export function conifer(kind, variant = 0) {
   let k = 0; const seed = kind * 2 + variant, rnd = () => hash(k++, seed, 9);
-  const { girth, tiers, boughs, lift, droop, curl, wild, nod } = KINDS[kind], { vert, idx, done } = builder();
+  const { girth, tiers, boughs, lift, droop, curl, wild, nod, slim } = KINDS[kind], { vert, idx, done } = builder(slim);
   const bend = f => nod * Math.max(0, f - 0.8) ** 2 * 25, way = seed * 1.7; // the top leans over
   // an uneven crown: whole sides of the tree grow longer or shorter
   const lobes = [0, 1, 2, 3].map(i => ({ a: hash(i, seed, 21) * 6.28, y: hash(i, seed, 22), s: hash(i, seed, 23) - 0.45 }));
@@ -82,6 +84,6 @@ export function conifer(kind, variant = 0) {
 
 /** Kilometres off: one triangle that always faces you (x = to the right, z = toward you), with a tree's outline and both its sides. */
 export function farTree() {
-  const { vert, idx, done } = builder(), a = vert([-0.205, 0.06, 0.09], [-0.9, 0.75, 0.3], -2, 0, 1), b = vert([0.205, 0.06, 0.09], [0.9, 0.75, 0.3], -2, 0, 1), c = vert([0, 1, 0], [0, 1, 0.3], -2, 0, 0.75);
+  const { vert, idx, done } = builder(KINDS[0].slim), a = vert([-0.205, 0.06, 0.09], [-0.9, 0.75, 0.3], -2, 0, 1), b = vert([0.205, 0.06, 0.09], [0.9, 0.75, 0.3], -2, 0, 1), c = vert([0, 1, 0], [0, 1, 0.3], -2, 0, 0.75);
   idx.push(a, b, c); return done();
 }

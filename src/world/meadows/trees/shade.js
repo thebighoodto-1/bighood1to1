@@ -9,7 +9,7 @@ const REACH = 640, lists = { now: [] }, corner = new WeakMap();
 
 /** Whorls of pointed boughs round a trunk, all solid: seen from the sun it has a fir's ragged outline. */
 function caster(tiers, boughs, rough) {
-  const pos = []; let k = 0; const rnd = () => hash(k++, 3, 17), girth = KINDS[0].girth;
+  const pos = []; let k = 0; const rnd = () => hash(k++, 3, 17), { girth, slim } = KINDS[0];
   for (let t = 0; t < tiers; t++) {
     const f = t / tiers, y = 0.08 + 0.9 * f, n = f > 0.7 ? boughs - 2 : boughs;
     for (let b = 0; b < n; b++) {
@@ -19,6 +19,7 @@ function caster(tiers, boughs, rough) {
     }
   }
   for (const [a, b] of [[0, 2.1], [1.57, 3.67]]) { const r = 0.028; pos.push(Math.cos(a) * r, -0.03, Math.sin(a) * r, Math.cos(b + 1) * r, -0.03, Math.sin(b + 1) * r, 0, 0.9, 0); } // trunk
+  for (let i = 0; i < pos.length; i++) if (i % 3 !== 1) pos[i] *= slim;
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
 }
 

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { KINDS } from './shapes.js';
 import { standIn } from './shade.js';
 
-export const SIDES = 12, HEIGHTS = [-4, 16, 45].map(d => d * Math.PI / 180), WIDE = [0.27, 0.235, 0.36]; // half the picture's width, per kind, for a tree 1 tall
+export const SIDES = 12, HEIGHTS = [-4, 16, 45].map(d => d * Math.PI / 180), slimmed = a => a.map((v, i) => v * KINDS[i].slim), WIDE = slimmed([0.27, 0.235, 0.36]); // half the picture's width, per kind, for a tree 1 tall
 const W = 128, H = 256, BLOCKS = 2, SHARP = 2, TOP = 1.02; // one picture in pixels; individuals side by side; taken this much bigger, then shrunk
 /** Lowest point in a picture: seen from above, the near boughs hang below the foot. */
 const floor = (kind, e) => -0.06 - WIDE[kind] * Math.abs(Math.tan(e));
@@ -71,7 +71,7 @@ export function wedge(tip = 1.08, foot = -0.04) {
   const g = new THREE.BufferGeometry(), w = (tip - foot) / tip;
   g.setAttribute('position', new THREE.Float32BufferAttribute([-w, foot, 0, 0, foot, w, w, foot, 0, 0, tip, 0], 3)); g.setIndex([0, 1, 3, 1, 2, 3]); return g;
 }
-export const REACH = [0.345, 0.315, 0.45], ROUND = 0.75, CRISP = 0.8; // how wide the wedge must be at the foot to hold each kind; how round a crown is, front to back
+export const REACH = slimmed([0.345, 0.315, 0.45]), ROUND = 0.75, CRISP = 0.8; // how wide the wedge must be at the foot to hold each kind; how round a crown is, front to back
 
 const list = a => `float[${a.length}](${a.map(v => v.toFixed(4)).join(', ')})`;
 const STEP = (Math.PI * 2 / SIDES).toFixed(6);

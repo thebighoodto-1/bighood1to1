@@ -7,6 +7,15 @@ const ORIGIN_ELEV = 1640;
 /** 1 = full forest, 0 = above the trees. Thins out around 7,000 ft (2,134 m). */
 export const treeline = (elev, wobble) => 1 - smooth(clamp((elev + wobble - 1952) / 240, 0, 1));
 
+/** How big the trees grow at a height above the sea: tall by the river, shorter all the way up. Fitted to real tree heights at Meadows
+ *  (Meta and WRI's canopy height map, 2017-2020): the tallest in a 40 m square is about 89 ft low down, 70 at the lodge, 50 on top. */
+const GROWTH = [[1310, 1.3], [1495, 1.07], [1675, 1], [1800, 0.8], [1900, 0.66], [2010, 0.64]]; // metres, times the usual size
+export function growth(elev) {
+  const i = GROWTH.findIndex(g => elev < g[0]); if (i < 1) return GROWTH[i < 0 ? GROWTH.length - 1 : 0][1];
+  const [a, u] = GROWTH[i - 1], [b, v] = GROWTH[i]; return u + (v - u) * (elev - a) / (b - a);
+}
+export const TALLEST = 38; // metres: no tree stands higher above its foot
+
 export const hash = (x, z, k = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, z, k) {
   const i = Math.floor(x), j = Math.floor(z), u = smooth(x - i), v = smooth(z - j);
@@ -126,7 +135,7 @@ export function createForest(world, osm) {
       if (Math.hypot(x, z) < 190 || clear.blocked(x, z, (noise(x / 23, z / 23, 5) - 0.5) * 14) || within(open, x, z)) continue;
       const gx = world.height(x + 3, z) - world.height(x - 3, z), gz = world.height(x, z + 3) - world.height(x, z - 3);
       if (Math.hypot(gx, gz) > 6) continue; // steeper than 45 degrees: rock and avalanche ground
-      const stunted = 0.3 + 0.7 * line, tall = (7 + 15 * hash(i, j, 4) ** 1.3) * stunted;
+      const stunted = 0.3 + 0.7 * line, old = 0.72 + 0.56 * noise(x / 210, z / 210, 11), tall = Math.min(TALLEST, (7 + 15 * hash(i, j, 4) ** 1.3) * growth(elev) * old * stunted); // old = older and younger stands
       out.push({ x, y: y - 0.3, z, h: tall, w: tall * (0.85 + 0.3 * hash(i, j, 5)), rank, turn: hash(i, j, 6) * 6.283, kind: Math.floor(hash(i, j, 8) * 3) });
     }
     return out.sort((a, b) => a.rank - b.rank); // so the thinned-out ones are at the end and can be left off

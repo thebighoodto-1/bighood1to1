@@ -5,7 +5,7 @@ import { createTreeModels, VARIANTS } from './models.js';
 import { standing, individual } from './pictures.js';
 import { LEVELS, SPECKS, rankLimit, ROOT, REACH, FULL_OUT } from './levels.js';
 import { createTreeShade } from './shade.js';
-import { STRIDE, packTrees } from './forest.js';
+import { STRIDE, TALLEST, packTrees } from './forest.js';
 import { outOfSight, band } from '../occlusion.js';
 
 const SHADOW = 0; // trees off screen need no drawing: shadows have their own casters (shade.js)
@@ -37,7 +37,7 @@ export function buildForestView(scene, renderer, forest, builder, sunDir) {
     geo.instanceCount = list.length / STRIDE;
     const box = new THREE.Box3(), at = new THREE.Vector3();
     for (let i = 0; i < list.length; i += STRIDE) box.expandByPoint(at.set(list[i], list[i + 1], list[i + 2]));
-    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 40; geo.top = box.max.y + 24; // trees stand above their feet
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 40; geo.top = box.max.y + TALLEST; // trees stand above their feet
     const mesh = new THREE.Mesh(geo, card ? models.cards : models.solid); mesh.receiveShadow = card; mesh.matrixAutoUpdate = false; mesh.visible = false; scene.add(mesh); return mesh;
   }
   const drop = mesh => { // the shape's own buffers are shared, so only this square's data is freed
