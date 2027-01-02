@@ -30,3 +30,4 @@ Terrain: Oregon DOGAMI lidar and USGS 3D Elevation Program. Far land: Terrain Ti
 - `src/world/meadows/build/`: a background thread that builds terrain and forest so the game does not stall.
 - `src/world/meadows/powder.js` and `snowMaterial.js`: the snow the skis cut into.
 - Run `/bake/osm.html` and put `meadows-osm.json` in `public/data` for mapped woodland, runs and lift lines. Without it there are no trees, runs or lifts.
+- Music: [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/), public domain (CC0 1.0), from the albums Winter Lofi and Public Domain Lofi on Free Music Archive. Songs are listed in `src/audio/songs.js`.

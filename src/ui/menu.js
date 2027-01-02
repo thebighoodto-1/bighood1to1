@@ -16,7 +16,7 @@ const ICON = {
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
-export function createMenu(bar, { inPark, sound, onMap, onAssist, onToggle = () => {} }) {
+export function createMenu(bar, { inPark, sound, music, onMap, onAssist, onToggle = () => {} }) {
   const el = document.createElement('div'); el.id = 'menu'; el.className = 'sheet'; el.hidden = true;
   const tick = (id, on, text) => `<label class="row"><span>${text}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
   el.innerHTML = `<div class="box" role="dialog" aria-label="Menu">
@@ -26,27 +26,31 @@ export function createMenu(bar, { inPark, sound, onMap, onAssist, onToggle = () 
       <label class="row"><span>Balance help<small>Steadies you in the air. All the way left is off.</small></span><input id="assist" type="range" min="0" max="1" step="0.05" value="0.8"></label>
       <div class="row"><span>Speed in</span><span class="pick"><button type="button" data-mph="1">mph</button><button type="button" data-mph="">km/h</button></span></div>
       ${inPark ? '' : `<div class="row"><span>Sky<small>Loads the mountain again.</small></span><span class="pick">${NAMES.map(n => `<a href="./?sky=${n}" class="${n === conditions.name ? 'on' : ''}">${n}</a>`).join('')}</span></div>${tick('mini-on', settings.mini, 'Small map')}`}
+      <label class="row"><span>Music<small>All the way left is off.</small></span><input id="music" type="range" min="0" max="1" step="0.05" value="${settings.music}"></label>
+      <div class="row"><span>Now playing<small id="song"></small></span><span class="pick"><button type="button" data-do="skip">Next song</button></span></div>
       ${tick('sound-on', !sound.muted, 'Sound')}${tick('perf-on', settings.perf, 'Performance details')}
       <div class="row"><span>${inPark ? 'The mountain' : 'Practice park'}</span><span class="pick"><a href="${inPark ? './' : './?park'}">${inPark ? 'Go to Mt. Hood Meadows' : 'Go to the park'}</a></span></div>
     </div></section>
-    <footer>${VERSION} · Independent project, not affiliated with the resort. Physics inspired by <a href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive, also not affiliated. Terrain: Oregon DOGAMI and USGS lidar. Far land: Terrain Tiles on AWS (USGS 3DEP and others). Distant forest: © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021), CC BY 4.0. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Skier model made with Meshy (CC BY 4.0). A game controller works too.</footer></div>`;
+    <footer>${VERSION} · Independent project, not affiliated with the resort. Physics inspired by <a href="https://store.steampowered.com/app/4314170/Jibbers/">Jibbers</a> by Off-Balance Interactive, also not affiliated. Terrain: Oregon DOGAMI and USGS lidar. Far land: Terrain Tiles on AWS (USGS 3DEP and others). Distant forest: © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021), CC BY 4.0. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Skier model made with Meshy (CC BY 4.0). Music by <a href="https://freemusicarchive.org/music/holiznacc0/">HoliznaCC0</a> (public domain, CC0). A game controller works too.</footer></div>`;
   document.body.append(el);
   bar.innerHTML = `${inPark ? '' : `<button type="button" data-do="map" title="Trail map (M)">${icon('map')}<span>Map</span></button>`}<button type="button" data-do="sound" title="Sound (N)"></button><button type="button" data-do="menu" title="Menu and controls (H)">${icon('menu')}<span>Menu</span></button>`;
   const q = s => el.querySelector(s), ear = bar.querySelector('[data-do=sound]');
-  const show = () => {
+  const tune = () => { const s = music.song; q('#song').textContent = s ? `${s.name} by ${s.by}` : sound.muted ? 'Sound is off' : settings.music ? 'Between songs' : 'Music is off'; };
+  const show = () => { tune();
     ear.innerHTML = icon(sound.muted ? 'off' : 'on'); ear.setAttribute('aria-label', sound.muted ? 'Turn sound on' : 'Turn sound off'); q('#sound-on').checked = !sound.muted;
     for (const b of el.querySelectorAll('[data-mph]')) b.classList.toggle('on', !!b.dataset.mph === settings.mph);
   };
   const set = open => { if (el.hidden !== open) return; el.hidden = !open; if (open) { show(); q('.box').scrollTop = 0; } onToggle(); };
-  const mute = () => { sound.mute(); show(); };
-  const acts = { close: () => set(false), menu: () => set(el.hidden), map: () => onMap(), sound: mute };
+  const mute = () => { sound.mute(); music.mute(sound.muted); show(); };
+  const acts = { close: () => set(false), menu: () => set(el.hidden), map: () => onMap(), sound: mute, skip: () => { music.skip(); tune(); } };
   for (const part of [bar, el]) part.addEventListener('click', e => {
     const b = e.target.closest('button'); if (e.target === el) return set(false); if (!b) return;
     if (b.dataset.mph !== undefined) { choose('mph', !!b.dataset.mph); show(); } else acts[b.dataset.do]?.();
   });
+  q('#music').oninput = e => { choose('music', +e.target.value); music.volume(settings.music); tune(); };
   q('#assist').oninput = e => onAssist(+e.target.value); q('#sound-on').onchange = mute; q('#perf-on').onchange = e => choose('perf', e.target.checked); if (!inPark) q('#mini-on').onchange = e => choose('mini', e.target.checked);
   // the keyboard belongs to the skier: nothing you click keeps hold of it (or Space would press that button again)
   for (const type of ['pointerup', 'change']) addEventListener(type, () => { const a = document.activeElement; if (a && a !== document.body && a.type !== 'search') setTimeout(() => a.blur()); });
   show();
-  return { get open() { return !el.hidden; }, toggle() { set(el.hidden); }, close() { set(false); }, mute };
+  return { get open() { return !el.hidden; }, toggle() { set(el.hidden); }, close() { set(false); }, mute, tune };
 }

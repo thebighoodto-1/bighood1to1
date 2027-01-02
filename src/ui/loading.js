@@ -9,6 +9,8 @@ export function createLoading(el) {
   const show = (what, much) => { text = what; part = much; draw(); }, clock = setInterval(draw, 200);
   return {
     show,
+    /** What is playing, or that the browser wants a click before it plays anything. */
+    tune(song, blocked) { const t = el.querySelector('#tune'); t.textContent = blocked ? 'Click or press a key for music' : song ? `♪ ${song.name} by ${song.by}` : ''; t.classList.toggle('ask', blocked); },
     /** Say what comes next (part = how much is done, 0..1) and wait until it can be seen. */
     step(text, part) { show(text, part); return painted(); },
     /** Everything is loaded: wait out the rest of the 20 s, then give way to the game. */

@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v77** (v76 with Blue's rope back; v76: the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty). Before it: v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v78** (music). Before it: v77 (v76 with Blue's rope back; v76: the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty), v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** nothing asked for; see section 14.
 
+- **2027-01-02, v78, music.** Owner: "Add some chill good music for loading, chairlift rides, skiing, etc and source for music if u need". Ten lo-fi songs by HoliznaCC0, public domain (CC0, read on each song's page), from Free Music Archive, 20 MB in `public/music`, streamed one at a time. First Snow opens on the loading screen and carries into the first run; six songs for skiing, four gentler ones for the chair; softer behind the map and menu. Menu: volume, song name, "Next song"; N mutes it too. Browsers that refuse music before a click show "Click or press a key for music". Chosen by measuring (beat, brightness, loudness, no voices found), **not by ear**: ask the owner which to drop. Checked: 53 tests, `tools/music.mjs` on the built game with and without a click first, keys at 48,000 Hz and with no sound device, screenshots. *Unconfirmed:* how it sounds, Safari.
 - **2027-01-02, v77, Blue's rope.** Asked whether Blue's rope should stay off, the owner said "Put the cable back". The rope and the signal cable are up again and hang still; no chairs. Checked: 46 tests, build, keys at 48,000 Hz and with no sound device, pictures of the base, the brow and the ramp.
 - **2027-01-02, v76, the older lifts.** Owner: "all the other lifts, use Liftblog for every single reference photo, NOTHING else", same detail, and Blue "but put no chairs on it", as it is discontinued and not all torn down. Buttercup (2017 quad), Daisy, Easy Rider and Heather Canyon run and can be ridden; ten stations, four tower heads and four chairs, each from its own Liftblog photos; speed, length, tower count and year from Liftblog's table. They never let go of the rope, so their chairs keep one slow speed through the stations. Blue has its motor room on three posts, 28 towers (seven leaning over the brow) and wooden ramp, no chairs, and says "retired" instead of boarding. I left Blue's rope off, as a Liftblog comment says it came off in summer 2025 (the owner had it put back in v77). Blue's route is not in the map data, so it is written in `lifts.js`. Ramps, Daisy's shed and Buttercup's carpet are trodden snow (`world.packed`). Also fixed: the snowmobiles' seats floated; fences keep clear of every lift line. Checked: 46 tests, every station, chair and tower beside the photos, all four ridden end to end, keys at 48,000 Hz and with no sound device, drawing cost the same as v75 (lodge 791 against 805 ms, Shooting Star 810 against 787). *Unconfirmed:* real frame rate.
 - **2027-01-02, v75, painted loading pictures.** Owner on v74: "I want the cartoon art style" the first picture had. The other four are now painted to match it: blue sky falling to pink and gold, golden snow in the sun, blue in the shade, navy trees, flat dabs of colour, fine dark outlines. Made by `tools/loading-shots.mjs` then `tools/paint-loading.py`; **any new loading picture should go through them.** Checked: 45 tests, build, each picture beside the first one, the loading screen on the built page.
@@ -88,7 +89,7 @@ src/ski/                   physics.js, body.js  (no three.js; runs in Node tests
 src/rider/                 character.js (skinned model), model.js (skis, poles), pose.js, ragdoll.js, wind.js, materials.js
 src/camera/                follow.js (chase and first person), free.js
 src/fx/snow.js             spray; line tracks only in the park
-src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, lifts.js, mountain.js; all synthesized
+src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, lifts.js, mountain.js; all synthesized. music.js (player), songs.js (which, and where from)
 src/ui/                    hud.js (and VERSION), menu.js (controls, settings, credits), map.js + mapSheet.js (trail and small map), loading.js, settings.js (remembered),
                            words.js (units, trail symbols, trick names; pure), meter.js, stall.js (rests a stuck graphics card), liftSpeed.js
 src/world/current.js       the loaded world; physics, camera and effects read ground through it
@@ -107,9 +108,9 @@ public/data/               terrain packs, terrain-manifest.json, meadows-osm.jso
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, sound, ui
+test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, sound, music, ui
 tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (viewpoints), rides.mjs, tree-bench.mjs, listen.mjs, pace.mjs (cost on the move),
-                           keys.mjs (do the keys work, at any sound rate; run it before every release)
+                           keys.mjs (do the keys work, at any sound rate; run it before every release), music.mjs [OUT] (is the right song on), bake-music.sh (readies songs)
 ```
 
 **Start-up order (order matters):** load terrain packs → scene → OSM → build lift lines → `gradeLifts` (level station pads, edits the height grids) → `line.settle()` → classify runs, run map → builder worker (**takes a copy of the grids**, so all grading must be done first) → forest, terrain view, sky, forest view, lift views → rider → `await model.ready` → `restart()` → `warmUp()` → the rest of the loading screen's 20 s → loop. The pictures change by CSS alone (opacity and transform), because the page's own thread is busy.
@@ -299,6 +300,8 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 
 **Snow:** albedo about 0.78 so there is headroom for shape and sheen. Snow on roofs, rocks and trees is matched to it. `rocks.js` and `snowMaterial.js` share one test for where the ground is bare rock: change both or neither.
 
+**Music** (`music.js`, `songs.js`): the browser's own player, apart from the mixing desk, so it runs during loading and cannot break the game's sound. One deck for skiing, one for the chair; each fades fully before the other starts and resumes where it was; a change must last 1.5 s to count. Songs are levelled to -18 LUFS and sit about 7 dB under the skiing. Only music that may be shared freely goes in (CC0 so far); credit it in the menu.
+
 **Sound** (`src/audio/`): all synthesized, nothing downloaded. `textures.js` makes seamless loops as plain numbers, `graph.js` mixes and places them (3D panners, distance, valley echo), then `skiing.js`, `lifts.js` and `mountain.js` decide what is heard each frame. The container's sound device runs at 44,100 Hz but most computers use 48,000, so never assume the rate (`ctx.sampleRate`). Skiing follows speed, edge, skid, load and how firm the snow is; powder stays soft. **Keep** the lift's low 80 Hz drive hum and sheave tick-tock every 0.136 s: they match a recording the owner sent. `tools/listen.mjs OUT` records nine scripted moments as WAV files.
 
 **Performance target: steady 30 fps without visible quality loss.**
@@ -370,6 +373,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v75 | the loading pictures painted in the style of the first |
 | v76 | the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon, and Blue without chairs |
 | v77 | Blue's rope put back |
+| v78 | music: ten lo-fi songs for loading, skiing and the chair |
 
 ## 14. Outstanding goals
 
@@ -398,4 +402,4 @@ In rough priority. Confirm with the owner before starting a large one.
 6. Push, then check the deploy.
 7. Tell the owner what changed and what was not verified.
 
-**Credits to keep:** Jibbers by Off-Balance Interactive (inspiration, independent project); terrain from Oregon DOGAMI, USGS 3DEP and Terrain Tiles on AWS; distant forest © ESA WorldCover 2021, contains modified Copernicus Sentinel data (CC BY 4.0); map data © OpenStreetMap contributors (ODbL); skier model made with Meshy (CC BY 4.0).
+**Credits to keep:** Jibbers by Off-Balance Interactive (inspiration, independent project); terrain from Oregon DOGAMI, USGS 3DEP and Terrain Tiles on AWS; distant forest © ESA WorldCover 2021, contains modified Copernicus Sentinel data (CC BY 4.0); map data © OpenStreetMap contributors (ODbL); skier model made with Meshy (CC BY 4.0); music by HoliznaCC0 (CC0, credit is a courtesy).

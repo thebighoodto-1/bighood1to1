@@ -37,7 +37,9 @@ import { createRunMap } from './world/meadows/runMap.js';
 import { buildFences } from './world/meadows/fences.js';
 import { buildRunSigns } from './world/meadows/runSigns.js';
 import { createFreeCamera } from './camera/free.js';
-import { createSound } from './audio/sound.js';
+import { createSound, wasMuted } from './audio/sound.js';
+import { createMusic } from './audio/music.js';
+import { settings } from './ui/settings.js';
 import { treeWind } from './world/meadows/trees/models.js';
 import { LIFTS, withRetired } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
@@ -52,6 +54,11 @@ const $ = id => document.getElementById(id);
 const inPark = new URLSearchParams(location.search).has('park');
 
 const loading = createLoading($('loading'));
+// music starts with the loading screen if the browser lets it, or else at the first key or click
+let tuned = () => {}; const music = createMusic({ base: `${import.meta.env.BASE_URL}music/`, volume: settings.music, muted: wasMuted(), onSong: (song, blocked) => { loading.tune(song, blocked); tuned(); } });
+let beat = performance.now(); setInterval(() => { const t = performance.now(); music.step(Math.min(0.6, (t - beat) / 1000)); beat = t; }, 50); music.step(0.05); // (by the clock: loading holds these up)
+for (const type of ['keydown', 'pointerdown', 'pointerup']) addEventListener(type, () => music.press());
+document.addEventListener('visibilitychange', () => music.hide(document.hidden));
 
 async function start() {
   await loading.step('Getting ready', 0.02);
@@ -98,13 +105,14 @@ async function start() {
   const places = [...(world.core ? world.spawns : []).map((at, i) => ({ key: `${i + 7}`, name: at.name.replace(/ \(.*/, ''), at: () => at })), ...(lifts[1] ? [{ key: '6', name: 'Above Shooting Star', at: aboveStar }] : [])];
   await loading.step('Drawing the trail map', 0.8);
   // everything stands still behind the loading screen, the map and the menu
-  let ready = false; const paused = () => !ready || !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); meter.hush(); input?.release(); };
+  let ready = false; const paused = () => !ready || !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); if (ready && paused()) music.scene(undefined, 0.6); meter.hush(); input?.release(); };
   const sound = createSound(); let menu = null, input = null;
   const chairs = (osm?.lifts || []).filter(l => l.type === 'chair_lift' && l.line.every(([x, z]) => x > world.core.x0 && x < world.core.x1 && z > world.core.z0 && z < world.core.z1))
     .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours?.line.count ? () => toLift(ours) : undefined, note: ours && `Retired in ${ours.line.spec.retired}` }; });
   const map = inPark ? null : createMap(world, at => { if (free.active) free.toggle(); dropIn(at); }, runs, { cover: woodland.cover, lifts: chairs, places, onToggle: wait });
   const openMap = () => { menu.close(); map?.toggle(bearing()); };
-  menu = createMenu($('buttons'), { inPark, sound, onMap: openMap, onToggle: wait, onAssist: v => { s.assist = v; } });
+  menu = createMenu($('buttons'), { inPark, sound, music, onMap: openMap, onToggle: wait, onAssist: v => { s.assist = v; } });
+  tuned = menu.tune;
   if (map) { mini = map.createMini($('ui')); mini.el.onclick = openMap; }
   addEventListener('resize', () => { if (paused()) renderer.render(scene, camera); }); // (a resized picture is blank until it is drawn again)
   const ropes = inPark ? null : buildFences(scene, world, lines, runs); if (!inPark) buildRunSigns(scene, world, runs);
@@ -196,7 +204,7 @@ async function start() {
     for (const l of lifts) l.view.update(l.chairs, l.ride.state && !l.ride.state.waiting ? l.ride.state : null, camera);
     breeze.gust = conditions.wind.gust(now / 1000); treeWind.value.set(now / 1000 % 7200, breeze.gust * Math.min(1.6, 0.5 + breeze.base / 7)); // trees sway with the wind you hear
     if (woodland) woods += (forest.around(camera.position) - woods) * Math.min(1, dt);
-    sound.update({ s, inp, dt, impact, camera, list: lifts, ride: sitting, body: ragdoll.active, woods, wind: breeze });
+    sound.update({ s, inp, dt, impact, camera, list: lifts, ride: sitting, body: ragdoll.active, woods, wind: breeze }); music.scene(sitting ? 'lift' : 'ski', sitting ? 0.8 : 0.75 + 0.25 * Math.min(1, Math.hypot(...s.v) / 12)); // (softer while you stand about in the quiet)
     liftSpeed.follow(sitting ? ridden : null);
     hud.update(s, { free: free.active, lift: sitting ? { name: ridden.line.spec.sign, part: Math.max(0, Math.min(1, ridden.chairs[ridden.ride.state.k].u / ridden.line.length)) } : null });
     const drawing = performance.now();
@@ -213,6 +221,6 @@ async function start() {
   };
   /** Run one frame by hand, `ms` after the last one (stop the loop first with renderer.setAnimationLoop(null)). */
   const tick = (ms = 16) => frame(last + ms);
-  window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
+  window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, music, look, tick }; // handy from the browser console
 }
 start().catch(e => { loading.fail(e.message); console.error(e); });

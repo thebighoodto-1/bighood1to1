@@ -37,7 +37,8 @@ button.main:hover { background: #ffc994; }
 #bar { height: 5px; border-radius: 3px; background: #ffffff38; overflow: hidden; }
 #bar i { display: block; height: 100%; border-radius: 3px; background: var(--glow); transform: scaleX(0); transform-origin: left; transition: transform .35s ease-out; }
 #loading .how { display: flex; justify-content: space-between; margin-top: 9px; font-variant-numeric: tabular-nums; }
-#loading.failed .keys, #loading.failed #bar { display: none; }
+#tune.ask { color: var(--glow); font-weight: 600; }
+#loading.failed #tune, #loading.failed .keys, #loading.failed #bar { display: none; }
 
 /* while skiing */
 #ui { user-select: none; -webkit-user-select: none; }

@@ -1,4 +1,4 @@
-// Every sound is made here from numbers, so there is nothing to download. textures.js makes the raw material, graph.js places and
+// Every sound but the music (music.js) is made here from numbers, so there is nothing to download. textures.js makes the raw material, graph.js places and
 // mixes it, and skiing, lifts and mountain decide what should be heard each frame.
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
@@ -8,10 +8,11 @@ import { createLiftSounds } from './lifts.js';
 import { createMountain } from './mountain.js';
 
 const LOUD = 0.8, CALM = { base: 3, gust: 0.4 };
+/** Did you turn sound off last time? */
+export const wasMuted = () => { try { return localStorage.muted === '1'; } catch { return false; /* private window */ } };
 /** make = how to open the sound system (tools/listen.mjs records through its own). */
 export function createSound(make = () => new AudioContext()) {
-  let G = null, parts, broken = false, muted = false, paused = false, wasRiding = false; const textures = makeTextures(), ahead = new THREE.Vector3(), up = new THREE.Vector3();
-  try { muted = localStorage.muted === '1'; } catch { /* private window */ }
+  let G = null, parts, broken = false, muted = wasMuted(), paused = false, wasRiding = false; const textures = makeTextures(), ahead = new THREE.Vector3(), up = new THREE.Vector3();
   const loud = () => (muted || paused ? 0 : LOUD);
   function start() {
     if (G) { if (G.ctx.state !== 'running') G.ctx.resume?.(); return; }
