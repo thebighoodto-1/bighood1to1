@@ -1,4 +1,5 @@
 // What the ground looks like, painted per pixel: groomed, skied-out, deep or wind-scoured snow, glitter, rock and forest floor.
+import { SINKS } from './heightfield.js';
 import * as THREE from 'three';
 import { runUniforms } from './runMap.js';
 import { textures } from './kit/material.js';
@@ -62,7 +63,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         return mix(mix(texelFetch(heightMap, i, 0).r, texelFetch(heightMap, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(heightMap, i + ivec2(0, 1), 0).r, texelFetch(heightMap, i + ivec2(1, 1), 0).r, f.x), f.y);
       }
     ` + shader.vertexShader;
-    shader.fragmentShader = '#define OWN_GROUND\n#define SUNLIT sunlit\n#define SKYSEEN skySeen\n' + dent + `uniform vec3 sunDir; varying float vWood; varying float vLie; varying vec3 vAt; varying vec3 vUpN;
+    shader.fragmentShader = '#define OWN_GROUND\n#define SUNLIT sunlit\n#define SKYSEEN skySeen\n' + dent + SINKS + `uniform vec3 sunDir; varying float vWood; varying float vLie; varying vec3 vAt; varying vec3 vUpN;
       ${SNOWLINE}
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       uniform sampler2D noiseMap, reliefMap;
@@ -157,12 +158,14 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         if (foot < 0.02) snow *= 1.0 + (noise(at * 23.0) + noise(at * 61.0) - 1.0) * 0.07 * (1.0 - smoothstep(0.008, 0.02, foot)); // clumped crystals
         diffuseColor.rgb = snow;
         if (rock > 0.0) { diffuseColor.rgb = mix(snow, stone, rock); slope *= 1.0 - rock; }
+        float high = vAt.y + sinks(at), bare = far > 4000.0 ? 1.0 - smoothstep(-930.0, -560.0, high + noise(at / 900.0) * 160.0) : 0.0; // below about 3,000 ft the valleys and the dry plains to the east are snowless
+        if (bare > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.085, 0.055), vec3(0.15, 0.125, 0.085), noise(at / 2100.0)), bare * (1.0 - rock));
         // distant forest: beyond the last detailed trees the ground itself carries the canopy, clumped like tree crowns
         float wood = vWood * smoothstep(450.0, 1500.0, far) * (1.0 - rock);
         if (wood > 0.001) {
           float crowns = mix(noise(at / 13.0) * 0.6 + noise(at / 5.0) * 0.4, 0.5, smoothstep(1500.0, 4500.0, far)); // evens out before it can shimmer
-          vec3 canopy = mix(mix(vec3(0.026, 0.036, 0.022), vec3(0.06, 0.075, 0.05), noise(at / 90.0)), ${SNOW_ON_TREES} * 0.5, snowLine(vAt.y) * 0.72);
-          diffuseColor.rgb = mix(diffuseColor.rgb, canopy, clamp(wood * (mix(0.55, 0.85, smoothstep(1500.0, 5000.0, far)) + 0.9 * smoothstep(0.25, 0.75, crowns)), 0.0, 0.93));
+          vec3 canopy = mix(mix(vec3(0.013, 0.019, 0.019), vec3(0.025, 0.034, 0.034), noise(at / 90.0)), ${SNOW_ON_TREES} * 0.5, max(snowLine(high) * 0.72, 0.045)); // (a dusting of snow greys it, even low down)
+          diffuseColor.rgb = mix(diffuseColor.rgb, canopy, clamp(wood * (mix(0.55, 1.0, smoothstep(1500.0, 5000.0, far)) + 0.9 * smoothstep(0.25, 0.75, crowns)), 0.0, mix(0.93, 0.985, smoothstep(1500.0, 5000.0, far)))); // seen from afar, slopes of trees hide the snow between them
         }
         ${patch ? 'skySeen *= 1.0 - 0.42 * clamp(-dent(at) * 3.0, 0.0, 1.0) * fade(at); // less sky down in the trench' : ''}`)
       .replace('#include <normal_fragment_maps>', `
@@ -173,7 +176,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           normal = normalize(normal - (viewMatrix * vec4(vec3(slope.x, 0.0, slope.y) - crag * (0.25 + 0.75 * rock), 0.0)).xyz);
         }`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
-        float white = (1.0 - rock) * (1.0 - min(wood * 1.2, 1.0));
+        float white = (1.0 - rock) * (1.0 - min(wood * 1.2 + bare, 1.0));
         if (white > 0.0 && directLight.color.g > 0.001) {
           float facing = dot(normal, directLight.direction);
           reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(diffuseColor.rgb) * (max(0.0, (facing + 0.18) / 1.18) - max(0.0, facing)) * 0.5 * vec3(0.9, 1.0, 1.12) * white; // light soaks through thin crests

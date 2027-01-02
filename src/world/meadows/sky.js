@@ -1,10 +1,21 @@
 // The sky: scattering worked out once into a picture (by angle from the sun and height), plus the sun and any high cloud.
 // It also lights reflections: a small blurred copy, with snow for a floor, is what steel and glass mirror.
 import * as THREE from 'three';
-import { skyLight } from './atmosphere.js';
+import { seenAs, skyLight } from './atmosphere.js';
 import { conditions } from './conditions.js';
 
-const W = 128, H = 96, num = n => n.toFixed(6);
+const W = 128, H = 96, num = n => n.toFixed(6), vec = v => `vec3(${v.map(num).join(', ')})`;
+/** The layer of cloud that lies on the horizon of a clear sky, behind the last hills: how high it reaches (degrees) and how solid it is, all round. */
+const BANK = 1024, hash = (i, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(k, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const round = (t, n, k) => { const x = t * n, i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f); return hash(i % n, k) * (1 - s) + hash((i + 1) % n, k) * s; }; // smooth noise, n bumps to the full turn
+function bankPicture() {
+  const data = new Uint16Array(BANK * 2), half = THREE.DataUtils.toHalfFloat;
+  for (let i = 0; i < BANK; i++) { const t = i / BANK; data[i * 2] = half(0.15 + 0.75 * round(t, 9, 80) + 0.45 * round(t, 31, 81) + 0.16 * round(t, 110, 82)); data[i * 2 + 1] = half(Math.min(1, 0.45 + 0.8 * round(t, 7, 83))); }
+  const t = new THREE.DataTexture(data, BANK, 1, THREE.RGFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+const bank = ([r, g, b, solid]) => `
+        if (d.y < 0.07) { float deg = d.y / length(d.xz) * 57.3; vec2 cloud = textureLod(bankMap, vec2(atan(d.x, -d.z) / 6.2831853, 0.5), 0.0).rg;
+          col = mix(col, ${vec(seenAs([r, g, b]))} * (1.0 + 0.16 * smoothstep(-1.0, 0.1, deg - cloud.r)), (1.0 - smoothstep(-0.35, 0.3, deg - cloud.r)) * cloud.g * ${num(solid)}); } // (its top is a little brighter)`;
 export function createSky(scene, sunDir, renderer) {
   const sun = sunDir.clone().normalize(), data = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) {
@@ -15,11 +26,11 @@ export function createSky(scene, sunDir, renderer) {
     }
   }
   const map = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
-  const uniforms = { sunDir: { value: sun }, skyMap: { value: map } }, clear = 1 - conditions.veil;
+  const uniforms = { sunDir: { value: sun }, skyMap: { value: map }, bankMap: { value: bankPicture() } }, clear = 1 - conditions.veil;
   const paint = (floor, after) => new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }',
-    fragmentShader: `uniform vec3 sunDir; uniform sampler2D skyMap; varying vec3 vDir;
+    fragmentShader: `uniform vec3 sunDir; uniform sampler2D skyMap; uniform sampler2D bankMap; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir); float up = max(d.y, 0.0);
         float az = acos(clamp(dot(normalize(d.xz + 1e-5), normalize(sunDir.xz)), -1.0, 1.0)) / 3.14159265;
@@ -32,7 +43,7 @@ export function createSky(scene, sunDir, renderer) {
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), paint(`
         float s = max(dot(d, sunDir), 0.0);
-        col += vec3(1.0, 0.95, 0.86) * ${num(clear)} * (pow(s, 1400.0) * 0.5 + pow(s, 90.0) * 0.07 + 6.0 * smoothstep(0.99985, 0.99993, s));`, `
+        col += ${vec(conditions.light ?? [1, 0.95, 0.86])} * ${num(clear)} * (pow(s, 1400.0) * 0.5 + pow(s, 90.0) * 0.07 + 6.0 * smoothstep(0.99985, 0.99993, s));${conditions.look ? bank(conditions.look.bank) : ''}`, `
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // breaks up the steps a smooth sky shows on screen`));

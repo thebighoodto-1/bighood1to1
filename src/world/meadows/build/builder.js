@@ -2,7 +2,7 @@
 export function createBuilder(world, osm, sun) {
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   const waiting = new Map(); let next = 0;
-  worker.postMessage({ type: 'init', grids: world.grids, osm, sun: [sun.x, sun.y, sun.z] });
+  worker.postMessage({ type: 'init', grids: world.grids, wilds: world.wilds, osm, sun: [sun.x, sun.y, sun.z] });
   worker.onmessage = ({ data }) => { const done = waiting.get(data.id); waiting.delete(data.id); done?.(data); };
   worker.onerror = e => console.error('builder:', e.message);
   return {

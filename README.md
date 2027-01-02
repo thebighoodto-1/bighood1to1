@@ -14,7 +14,7 @@ A browser ski game on Mt. Hood Meadows, built on real lidar. Three.js + Vite; ke
 | `src/world/meadows/` | loading the lidar, the height surface, drawing the mountain, drop-in points |
 | `src/world/park/` | the practice park (add `?park` to the address) |
 | `src/camera/`, `src/input.js`, `src/fx/`, `src/ui/` | camera, controls, snow effects, map and readout |
-| `public/data/` | baked terrain: 1 m at Meadows, 4 m around it, 10 m out to 15 km |
+| `public/data/` | baked terrain: 1 m at Meadows, 4 m around it, 10 m out to 15 km, then 80 to 320 m out to 205 km |
 | `public/bake/` | pages that download data: terrain (`/bake/`) and OpenStreetMap lifts and runs (`/bake/osm.html`) |
 
 World coordinates are meters from the lodge (45.3318, -121.6650): +x east, +z south, y = elevation - 1640.
@@ -22,7 +22,7 @@ World coordinates are meters from the lodge (45.3318, -121.6650): +x east, +z so
 ## Credits
 
 Skiing physics and controls are inspired by [Jibbers](https://store.steampowered.com/app/4314170/Jibbers/) by Off-Balance Interactive. This is an independent project, not affiliated with or endorsed by them, and contains none of their code or assets.
-Terrain: Oregon DOGAMI lidar and USGS 3D Elevation Program. Lift and run data: OpenStreetMap contributors (ODbL).
+Terrain: Oregon DOGAMI lidar and USGS 3D Elevation Program. Far land: Terrain Tiles on AWS (USGS 3DEP and others). Distant forest: © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021), CC BY 4.0. Lift and run data: OpenStreetMap contributors (ODbL).
 
 ## Trees and snow
 

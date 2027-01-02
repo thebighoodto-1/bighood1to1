@@ -1,6 +1,6 @@
 // Renderer, light and camera, and how light behaves on every surface: sun through the air, blue sky, snow throwing light back up.
 import * as THREE from 'three';
-import { airColour, airThickness, sunColour, BRIGHT } from './world/meadows/atmosphere.js';
+import { airGlsl, sunColour, BRIGHT } from './world/meadows/atmosphere.js';
 import { conditions } from './world/meadows/conditions.js';
 import { patchShadows, createShadows } from './shadows.js';
 import { world } from './world/current.js';
@@ -8,7 +8,7 @@ import { bakeGroundLight } from './world/meadows/groundLight.js';
 
 /** Direction to the sun. */
 export const SUN = new THREE.Vector3(...conditions.sun);
-const num = n => n.toFixed(7), vec = v => `vec3(${v.map(num).join(', ')})`;
+const num = n => n.toFixed(7);
 
 /** Film response: gentle in the shade, rolling off softly in sunlit snow so it keeps its shape. Colours do not skew. */
 const FILM = `vec3 film(vec3 c) { c = max(c, 0.0); return 1.0 - exp(-c * (c * 0.55 + 1.0) * ${num(BRIGHT)}); }`;
@@ -16,18 +16,13 @@ const FILM = `vec3 film(vec3 c) { c = max(c, 0.0); return 1.0 - exp(-c * (c * 0.
 /** Aerial perspective: light lost on the way is replaced by light the air scatters in, colour by colour, so near ridges turn
  *  blue and the farthest melt into the horizon sky. Worked out in real light, before the film response, like the sky itself. */
 function patchAir() {
-  const C = THREE.ShaderChunk, flat = Math.hypot(SUN.x, SUN.z), [to, side, away] = [0, Math.PI / 2, Math.PI].map(a => airColour(a, conditions));
+  const C = THREE.ShaderChunk;
   C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vFogRay;\n#endif';
   C.fog_vertex += '\n#ifdef USE_FOG\n vFogRay = mvPosition.xyz * mat3(viewMatrix);\n#endif';
   C.fog_pars_fragment += `\n#ifdef USE_FOG
     varying vec3 vFogRay;
-    vec3 throughAir(vec3 light) {
-      float path = length(vFogRay), rise = vFogRay.y / 1800.0; // the air thins with height, so peaks stay clearer than valleys
-      float thin = exp(-max(cameraPosition.y - 200.0, -400.0) / 1800.0) * (abs(rise) > 0.001 ? (1.0 - exp(-rise)) / rise : 1.0);
-      vec3 kept = exp(-${vec(airThickness(conditions))} * max(path - ${conditions.snow ? '0.0' : '100.0'}, 0.0) * clamp(thin, 0.15, 1.6));
-      float toSun = dot(normalize(vFogRay.xz + 1e-5), vec2(${num(SUN.x / flat)}, ${num(SUN.z / flat)}));
-      return light * kept + (toSun > 0.0 ? mix(${vec(side)}, ${vec(to)}, toSun * toSun) : mix(${vec(side)}, ${vec(away)}, -toSun)) * (1.0 - kept);
-    }
+    ${airGlsl(conditions)}
+    vec3 throughAir(vec3 light) { vec3 kept = airKept(length(vFogRay), vFogRay.y); return light * kept + airAdds(vFogRay.xz) * (1.0 - kept); }
   #endif`;
   C.fog_fragment = '';
   C.tonemapping_fragment = `#ifdef USE_FOG
@@ -49,7 +44,8 @@ function patchGround() {
   const C = THREE.ShaderChunk, g = world.core;
   for (const name of ['standard', 'physical', 'lambert', 'phong']) THREE.ShaderLib[name].uniforms.groundLight = { value: pictures };
   const look = `uniform highp sampler2D groundLight[2];
-    vec4 groundAt(vec2 p) { vec2 a = (p - vec2(${num(g.x0)}, ${num(g.z0)})) / ${num(g.x1 - g.x0)}, e = abs(a - 0.5); return max(e.x, e.y) < 0.498 ? textureLod(groundLight[0], a, 0.0) : textureLod(groundLight[1], p / ${num(WIDE)} + 0.5, 0.0); }`, lit = '#if defined(USE_FOG) && (defined(STANDARD) || defined(LAMBERT) || defined(PHONG))\n';
+    vec4 groundAt(vec2 p) { vec2 a = (p - vec2(${num(g.x0)}, ${num(g.z0)})) / ${num(g.x1 - g.x0)}, e = abs(a - 0.5); vec2 o = abs(p); if (max(o.x, o.y) > ${num(WIDE / 2)}) return vec4(-500.0, -5000.0, 1.0, 0.94); // past the pictures: open ground
+      return max(e.x, e.y) < 0.498 ? textureLod(groundLight[0], a, 0.0) : textureLod(groundLight[1], p / ${num(WIDE)} + 0.5, 0.0); }`, lit = '#if defined(USE_FOG) && (defined(STANDARD) || defined(LAMBERT) || defined(PHONG))\n';
   // things ask once per corner; the snow defines OWN_GROUND and asks once per pixel
   C.fog_pars_vertex += `\n${lit}#ifndef OWN_GROUND\n varying vec2 vGround; ${look}\n#endif\n#endif`;
   C.fog_vertex += `\n${lit}#ifndef OWN_GROUND
@@ -87,7 +83,7 @@ export function createScene(inPark) {
   if (!inPark) { patchAir(); patchGround(); patchShadows(); patchLight(); }
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c4e4);
   scene.fog = inPark ? new THREE.Fog(0xa9c4e4, 80, 400) : new THREE.FogExp2(0xb8cbe4, 0.0001);
-  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 60000);
+  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, inPark ? 0.2 : 0.7, inPark ? 1000 : 330000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.domElement.style.background = '#000'; // soft edges leave the canvas slightly see-through: on a white page they would glow
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -96,7 +92,7 @@ export function createScene(inPark) {
   if (!inPark) {
     renderer.toneMapping = THREE.CustomToneMapping;
     const sky = new THREE.HemisphereLight(); sky.color.setRGB(...conditions.sky); sky.groundColor.setRGB(...conditions.bounce); scene.add(sky);
-    return { scene, camera, renderer, shadows: createShadows(renderer, scene, camera, new THREE.Color().setRGB(...sunColour(conditions.sun)), conditions.direct, conditions.sun) };
+    return { scene, camera, renderer, shadows: createShadows(renderer, scene, camera, new THREE.Color().setRGB(...(conditions.light ?? sunColour(conditions.sun))), conditions.direct, conditions.sun) };
   }
   scene.add(new THREE.HemisphereLight(0xdcebff, 0x8090a8, 1.4));
   const sun = new THREE.DirectionalLight(0xfff0dd, 1.8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);

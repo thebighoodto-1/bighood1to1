@@ -5,7 +5,7 @@ import { conditions } from '../conditions.js';
 import { paintLayers, layerIndex } from './surfaces.js';
 
 let kit = null, stack = null;
-const GLOW = { clear: 0.09, golden: 0.16, overcast: 0.5, storm: 0.62 }[conditions.name]; // lit windows barely show beside sunlit snow
+const GLOW = { clear: 0.09, sunset: 0.3, overcast: 0.5, storm: 0.62 }[conditions.name]; // lit windows barely show beside sunlit snow
 export function textures() {
   if (stack) return stack;
   const { A, B, size, depth } = paintLayers();

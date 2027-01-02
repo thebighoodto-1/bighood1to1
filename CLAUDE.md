@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v72** (new interface, trail map, loading screen, bold corduroy). Before it: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v73** (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River). Before it: v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
+- **2027-01-02, v73, horizon, colour, chairs.** Owner sent four photos (three sunset, one day): match the horizon colours, the fade into the distance and the colour grading; and make the Cascade and Hood River chairs less rounded, as in the photos. I first painted skylines past the map's edge; owner: "Instead just do actual terrain as far as eye can see, just lower res". Now: real ground to 205 km in three rings (80, 160, 320 m, earth's curve included) with forest from satellite land cover, 3.9 MB more to download; Jefferson, the Sisters, Adams, St. Helens and Rainier stand where they really are. Clear day and sunset follow colours read off the photos (`look` in `conditions.js`), sky `golden` is now called `sunset`. Distant forest is darker and bluer, land below about 3,000 ft is snowless. The chair is a broad flat-topped hoop with a lighter hoop behind the back. Checked: 45 tests, keys at 48,000 Hz and with no sound device, screenshots of all four skies and both chairs, the picture with and without skipping hidden land. Cost in software drawing: the same as v72 while skiing in woods (523 against 542 ms), 9 to 15% more in two wide views. *Unconfirmed:* real frame rate, and any flicker of very distant ridges in motion.
 - **2027-01-02, v72, interface, map, loading screen, corduroy.** Owner asked for a much friendlier interface and map, a loading screen showing Mt. Hood "in all its beautiful glory", speed, elevation and run on screen, then bigger, far more noticeable corduroy. Now: a card with run, speed and elevation; a small map; trick names; tips only when useful; buttons for map, sound and menu; H or Esc opens all controls and settings. Speed is in mph (my choice, to go with feet; switch in the menu). The map zooms, pans, finds runs by name or grade, and drops you at the top of a run, the bottom of a lift or any spot (one click picks, the button or a double click goes: it used to drop on the first click). The game pauses behind both. The loading picture is the game's own terrain, recoloured as a sunset. Ridges are 11 cm (real ones are 2.6), with 28 and 80 cm bands farther out. The frame-rate details are behind "Performance details" in the menu. Checked: 40 tests, keys and mouse at 48,000 Hz and with no sound device, screenshots of every screen, the park, groomed runs beside v71, picture on screen after about 0.2 s. *Unconfirmed:* real frame rate, and whether the ridges flicker in motion on the owner's screen.
 - **2027-01-02, v71, trees the right size.** Owner said to resize, then to push without comparing further. Height now follows elevation (`growth` in `forest.js`) and varies between stands; the tallest tree per 40 m square is within about 4 ft of the real map (next entry) in every band. Crowns are about a third slimmer (`slim` in `shapes.js`; pictures, specks and shadows follow it). Same number of trees. Checked: tests, keys, a few views of the built game. *Not checked:* the change from model to picture at 55-70 m with the slimmer shapes. *Known:* slim trees cover less ground, so woods look more open from above than the real ones (about 0.9 covered). If the owner finds them thin, try `step` 5.12 in `forest.js` (56% more trees): a trial built, but its looks and cost were not measured, and `shade.js`'s far list (22,000) may be too short for it.
 - **2027-01-02, tree sizes researched.** Owner called v70 "Perfect!!" (no readout sent), then asked whether the trees are the right size. Compared every wooded 40 m square with Meta/WRI's 1 m canopy height map (satellite photos 2017-2020, average error about 3 m, unproven above 25 m; public file `forests/v1/alsgedi_global_v6_float/chm/021230232.tif` in the `dataforgood-fb-data` bucket, readable from the container). Tallest tree per square, real / game in feet: below 4,600 ft 89 / 68, 4,600-5,200 72 / 68, 5,200-5,800 69 / 67, 5,800-6,400 52 / 67, above 49 / 65 (few squares). So mid-mountain is right, but the game has one size at every height where the real forest shrinks uphill. Crowns are too wide: 23-34 ft on a 60 ft tree, against roughly 12-20 ft (Bechtold 2004, trunks 12-24 in). Likely too few trees: 200 a hectare, against about 400 in one small 1960s plot at Hood River Meadows (Franklin and Mitchell 1967).
@@ -101,7 +102,7 @@ public/data/               terrain packs, terrain-manifest.json, meadows-osm.jso
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics, camera, meter, trees, occlusion, lifts, base, light, sound, ui
+test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, sound, ui
 tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (viewpoints), rides.mjs, tree-bench.mjs, listen.mjs, pace.mjs (cost on the move),
                            keys.mjs (do the keys work, at any sound rate; run it before every release)
 ```
@@ -122,23 +123,26 @@ tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (v
 
 ## 5. Terrain, data and baking
 
-Three nested height grids, sampled as one surface (`composite` blends each into the next over its outer 48 m):
+Nested height grids, sampled as one surface (`composite` blends each into the next over its outer 48 m, more for the coarse ones):
 
 | Grid | Source | Extent (x and z, metres from lodge) |
 |---|---|---|
 | 1 m | DOGAMI OLC lidar (smoothed twice to read as snow cover) | -3072 to 2048 |
 | 4 m | USGS 3DEP | -8192 to 7168 |
 | 10 m | USGS 3DEP | -15360 to 15360 |
+| 80, 160, 320 m | Terrain Tiles on AWS (3DEP and others) | ±51, ±102 and ±205 km |
 
 `outOfBounds` at 14500. Packs are gzipped `MHT1` files (`pack.js` reads them; `/bake/` writes them).
 
-**Baking** happens in the owner's browser, because the data hosts are not reachable from the build container. They download the files and upload them to `public/data` through GitHub. Do not try to bake in CI or the container.
+**Baking** happens in the owner's browser, because the data hosts are not reachable from the build container. They download the files and upload them to `public/data` through GitHub. Do not try to bake those in CI or the container.
+
+**The far rings are the exception:** `python3 tools/bake-far.py CACHE_DIR` makes `terrain-far-1.mht.gz` right in the container in about half a minute (its two public sources are reachable). `/bake/` writes a manifest without it: **if the owner re-bakes the terrain, put `terrain-far-1.mht.gz` back in `terrain-manifest.json`**, or the land ends at 15 km again. Heights out there are already lowered by the earth's curve; `sinks` in `heightfield.js` gives the amount, and anything that goes by elevation (snow, bare ground) must add it back. Forest past 15 km comes from `world.wild`.
 
 `/bake/osm.html` queries Overpass: lifts and pistes within ±8 km, woodland within ±16 km. Woodland is `natural=wood` or `landuse=forest` (the OSM tag is `wood`; "natural=woodland" in conversation means this). Inner rings of multipolygons become `holes`. Output: `{version, source, lifts, runs, areas, woods, holes, stats, origin}`.
 
 Current file: 28 lifts, 225 runs, 16 ski areas, 313 wood rings, 197 `holes`.
 
-`terrain.js` builds the world. `view.js` draws a quadtree (root 32768 m, 64 segments per square, split by screen-space error, cache 700) built by the worker, with skirts to hide seams, baked mountain shadow (`lit`) and forest cover (`wood`) per vertex.
+`terrain.js` builds the world. `view.js` draws a quadtree (root 524 km, 64 segments per square, split by screen-space error, cache 1100) built by the worker, with skirts to hide seams, baked mountain shadow (`lit`) and forest cover (`wood`) per vertex.
 
 Spawns (`spawns.js`): Upper 2305 m (-1400, -2100), Mid 2096 m (-1200, -1500), Lower 1895 m (0, -1100). Keys 7, 8, 9.
 
@@ -274,7 +278,7 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 
 ## 11. Look, sound, performance
 
-**Lighting and sky:** `conditions.js` holds everything that changes with the weather: `?sky=clear|golden|overcast|storm` (links in the help panel, remembered between visits). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky, sun colour and the air between you and far ridges. `film` in `scene.js` is the only tone curve. Every lit material reads `groundLight` (mountain shadow and how much sky a spot sees, baked at load by `bakeLight` once the ground is final).
+**Lighting and sky:** `conditions.js` holds everything that changes with the weather: `?sky=clear|sunset|overcast|storm` (links in the help panel, remembered between visits). `atmosphere.js` (Rayleigh, Mie, ozone) drives the sky, sun colour and the air between you and far ridges. The clear day and the sunset do not come from that model: their sky, the colour distance fades to and how fast are written in `conditions.js` (`look`) as screen colours read off the owner's photos, and `seenAs` turns them back into light. To change the grading, change those numbers. `film` in `scene.js` is the only tone curve. Every lit material reads `groundLight` (mountain shadow and how much sky a spot sees, baked at load by `bakeLight` once the ground is final).
 
 **Shadows:** `shadows.js`, three maps. Anything that casts and moves needs `userData.moving = true`, or its shadow lags. `shadows.update(at, true)` redraws all of them, used after a drop-in.
 
@@ -284,7 +288,7 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 
 **Performance target: steady 30 fps without visible quality loss.**
 - The game is limited by the graphics card, not game code (about 6 ms a frame). Snow shading is the largest cost; far trees were next until v68.
-- `occlusion.js`: ground and tree squares wholly behind a ridge are skipped, and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
+- `occlusion.js`: ground and tree squares wholly behind a ridge are skipped (big far squares ask again after you move 20 m), and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
 - `snowMaterial.js` skips rock, grain and sparkle where they would change nothing. Keep those guards.
 - Terrain and forest are built in a worker (at most 6 jobs in flight).
 - Nothing in the interface blurs what is behind it (`backdrop-filter`), and text is written only when it changes: both cost frames.
@@ -346,6 +350,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v70 | a graphics card that turns slow is rested within a second |
 | v71 | tree heights follow elevation like the real ones, crowns a third slimmer |
 | v72 | new interface, trail map, menu and loading screen; corduroy four times wider |
+| v73 | real land to the horizon (205 km), colours graded to photos, flat-topped chairs on Cascade and Hood River |
 
 ## 14. Outstanding goals
 
@@ -374,4 +379,4 @@ In rough priority. Confirm with the owner before starting a large one.
 6. Push, then check the deploy.
 7. Tell the owner what changed and what was not verified.
 
-**Credits to keep:** Jibbers by Off-Balance Interactive (inspiration, independent project); terrain from Oregon DOGAMI and USGS 3DEP; map data © OpenStreetMap contributors (ODbL); skier model made with Meshy (CC BY 4.0).
+**Credits to keep:** Jibbers by Off-Balance Interactive (inspiration, independent project); terrain from Oregon DOGAMI, USGS 3DEP and Terrain Tiles on AWS; distant forest © ESA WorldCover 2021, contains modified Copernicus Sentinel data (CC BY 4.0); map data © OpenStreetMap contributors (ODbL); skier model made with Meshy (CC BY 4.0).

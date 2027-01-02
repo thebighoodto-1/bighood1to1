@@ -1,5 +1,9 @@
-// Three nested height grids (1 m at Meadows, 4 m around it, 10 m out to 15 km) sampled as one surface.
+// Nested height grids (1 m at Meadows, 4 m around it, 10 m out to 15 km, then 80, 160 and 320 m to the horizon) sampled as one surface.
 import { smooth } from '../../core/math.js';
+
+/** How far the earth curves away below level, d metres from the lodge (already in the far grids, easing in where the 10 m one ends). */
+export const sinks = (x, z) => (x * x + z * z) * 6.766e-8 * smooth(Math.min(1, Math.max(0, (Math.max(Math.abs(x), Math.abs(z)) - 15360) / 15000)));
+export const SINKS = `float sinks(vec2 p) { return dot(p, p) * 6.766e-8 * smoothstep(15360.0, 30360.0, max(abs(p.x), abs(p.y))); }`;
 
 export function makeGrid(tiles) {
   const { n, cell } = tiles[0], T = cell * (n - 1);
@@ -29,13 +33,14 @@ export function sample(g, x, z) {
   return (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + g.w] * (1 - u) + d[k + g.w + 1] * u) * v;
 }
 const inside = (g, x, z) => Math.min(x - g.x0, g.x1 - x, z - g.z0, g.z1 - z); // distance in from the edge
-/** grids ordered fine to coarse; each fades into the next over its outer 48 m so there is no step. */
+/** grids ordered fine to coarse; each fades into the next over its outer 48 m (more where the next is coarse) so there is no step. */
 export function composite(grids) {
+  const fade = grids.map((g, k) => Math.max(48, (grids[k + 1]?.cell ?? 0) * 6));
   const at = (x, z, k) => {
     const g = grids[k]; if (k === grids.length - 1) return sample(g, x, z);
     const d = inside(g, x, z); if (d <= 0) return at(x, z, k + 1);
-    const here = sample(g, x, z); if (d >= 48) return here;
-    const t = smooth(d / 48); return here * t + at(x, z, k + 1) * (1 - t);
+    const here = sample(g, x, z); if (d >= fade[k]) return here;
+    const t = smooth(d / fade[k]); return here * t + at(x, z, k + 1) * (1 - t);
   };
   return (x, z) => at(x, z, 0);
 }

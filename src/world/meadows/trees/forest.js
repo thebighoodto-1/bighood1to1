@@ -142,6 +142,7 @@ export function createForest(world, osm) {
   }
   /** How thick the canopy is at a spot (0..1), by the same rules that place the trees. Paints distant forest onto the ground. */
   function cover(x, z, y) {
+    if (Math.max(Math.abs(x), Math.abs(z)) > 15360) return world.wild?.(x, z) ?? 0;
     if (!wooded(x, z)) return 0;
     const line = treeline(y + ORIGIN_ELEV, (noise(x / 180, z / 180, 7) - 0.5) * 170); if (line <= 0) return 0;
     if (Math.hypot(x, z) < 190 || clear.blocked(x, z, 0) || within(open, x, z)) return 0;

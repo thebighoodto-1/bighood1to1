@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { behindRidge } from '../src/world/meadows/occlusion.js';
+import { behindRidge, outOfSight } from '../src/world/meadows/occlusion.js';
 import { farTree } from '../src/world/meadows/trees/shapes.js';
 
 test('only squares wholly behind a ridge are skipped', () => {
@@ -20,4 +20,8 @@ test('solid far trees face outwards, so their backs can be skipped', () => {
       assert.ok(f[0] * N[0] + f[1] * N[1] + f[2] * N[2] > 0, `level ${level} triangle ${i / 3}`);
     }
   }
+});
+test('after a jump to another place nothing stays hidden that is now in plain view', () => {
+  const wall = (x, z) => (x > 900 && x < 2200 ? 400 : 0), low = { x: 0, y: 2, z: 0 }, high = { x: 0, y: 2500, z: 0 };
+  for (const n of [{ x: 20000, z: -4096, size: 8192 }, { x: 3000, z: -128, size: 256 }]) { assert.equal(outOfSight(wall, low, n, 20, 1), true); assert.equal(outOfSight(wall, high, n, 20, 2), false); }
 });
