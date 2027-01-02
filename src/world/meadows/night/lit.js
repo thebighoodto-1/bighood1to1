@@ -22,6 +22,18 @@ export function litArea(runs, open) {
   return { x0, z0, w, h, cells, at: (x, z) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((z - z0) / CELL); return i >= 0 && j >= 0 && i < w && j < h && cells[j * w + i] === 1; } };
 }
 
+// No two bulbs on the mountain are alike. Read off the owner's photo of Meadows at night: most are old amber and gold ones, then peach, and some plain
+// white with a touch of violet. As real light (not screen colours), all equally bright to the eye.
+const even = c => { const l = 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]; return c.map(v => v / l * 0.9); };
+export const BULBS = { amber: even([1, 0.46, 0.1]), gold: even([1, 0.6, 0.24]), peach: even([1, 0.74, 0.5]), white: even([1, 0.93, 0.85]), violet: even([1, 0.92, 1.02]) };
+/** What lands on the snow is paler than the lamp looks: in the photo even the amber slopes are cream and peach where they are bright. */
+const CAST = Object.fromEntries(Object.entries(BULBS).map(([k, c]) => [k, even(c.map((v, i) => v * 0.55 + [1, 0.84, 0.74][i] * 0.45))]));
+/** Which bulb hangs at a spot: neighbours are often of one age, though never all of them. white: how much likelier a pale one is here. */
+export function bulbAt(x, z, white = 0) {
+  const block = hash(Math.floor((x + 40) / 190), Math.floor((z + 70) / 190), 31), own = hash(Math.round(x), Math.round(z), 32), v = block * 0.45 + own * 0.55 + white;
+  return v < 0.33 ? 'amber' : v < 0.53 ? 'gold' : v < 0.68 ? 'peach' : v < 0.84 ? 'white' : 'violet';
+}
+
 const toLine = (line, x, z) => { let best = Infinity; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return best; };
 /** How well a mast lights snow d metres away. */
 export const lights = d => 1 / (1 + (d / 48) ** 3.2);
@@ -30,14 +42,15 @@ export const lights = d => 1 / (1 + (d / 48) ** 3.2);
 export function fittings(world, lines) {
   const list = [];
   for (const l of lines) { const { lamps } = l.spec, n = l.towers.length; if (!lamps || l.spec.retired) continue;
-    l.towers.forEach((t, i) => { if (!(Array.isArray(lamps) ? lamps.includes(i) : i >= n - lamps)) return; const c = l.centre(t.u); for (const s of [-1, 1]) list.push({ x: c.x, z: c.z, y: t.y + 1.2, turn: Math.atan2(c.fx * s - c.fz * 0.5, c.fz * s + c.fx * 0.5), power: 0.55, on: 'tower' }); }); }
-  for (const l of lines) if (l.spec.site === 'buttercup') for (const [u, x, z] of [[0, -9.2, 0.4], [l.length, -6.5, -2]]) { const c = l.centre(u), d = u ? -1 : 1, fx = c.fx * d, fz = c.fz * d, px = c.x + fz * x + fx * z, pz = c.z - fx * x + fz * z; list.push({ x: px, z: pz, y: world.height(px, pz) + 8.6, turn: Math.atan2(fx, fz), power: 0.3, on: 'pole' }); } // (stations.js draws these)
-  for (const [what, x, z, turn] of furniture()) if (what === 'pole') list.push({ x, z, y: world.height(x, z) + 9, turn, power: 0.3, on: 'pole' });
+    l.towers.forEach((t, i) => { if (!(Array.isArray(lamps) ? lamps.includes(i) : i >= n - lamps)) return; const c = l.centre(t.u); for (const s of [-1, 1]) list.push({ x: c.x, z: c.z, y: t.y + 1.2, turn: Math.atan2(c.fx * s - c.fz * 0.5, c.fz * s + c.fx * 0.5), power: 0.55, on: 'tower', bulb: l.spec.fixed ? 'violet' : 'gold' }); }); }
+  for (const l of lines) if (l.spec.site === 'buttercup') for (const [u, x, z] of [[0, -9.2, 0.4], [l.length, -6.5, -2]]) { const c = l.centre(u), d = u ? -1 : 1, fx = c.fx * d, fz = c.fz * d, px = c.x + fz * x + fx * z, pz = c.z - fx * x + fz * z; list.push({ x: px, z: pz, y: world.height(px, pz) + 8.6, turn: Math.atan2(fx, fz), power: 0.3, on: 'pole', bulb: 'white' }); } // (stations.js draws these)
+  for (const [what, x, z, turn] of furniture()) if (what === 'pole') list.push({ x, z, y: world.height(x, z) + 9, turn, power: 0.3, on: 'pole', bulb: hash(Math.round(x), Math.round(z), 33) < 0.6 ? 'amber' : 'peach' });
   return list;
 }
 
 /** Every floodlight mast: [{ x, z, y (its foot), high, heads: [turn, ...] }]. */
 export function placeFloods(world, runs, lines, cover) {
+  const rider = lines.find(l => l.spec.map === 'Easy Rider'), easy = rider && [0, rider.length].map(u => { const c = rider.centre(u); return [c.x, c.z]; }); // (the lamps round Easy Rider are the pale ones)
   const wooded = (x, z) => cover(x, z, world.height(x, z)) > 0.3, area = litArea(runs, (x, z) => !wooded(x, z)), { x0, z0, w, h, cells } = area, high = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) high[j * w + i] = world.height(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL);
   const near = (x, z, m) => runs.some(r => toLine(r.line, x, z) < m), inWay = (x, z) => lines.some(l => { const a = l.centre(0), b = l.centre(l.length); return toLine([[a.x, a.z], ...l.towers.map(t => { const c = l.centre(t.u); return [c.x, c.z]; }), [b.x, b.z]], x, z) < 11 || [a, b].some(e => Math.hypot(x - e.x, z - e.z) < (l.spec.house ? HALLS.lower.z1 + 12 : 24)); })
@@ -67,16 +80,16 @@ export function placeFloods(world, runs, lines, cover) {
     // turn its lamps to where the snow lies: the middle of it, and out to both sides
     const pull = [0, 0], ring = new Float32Array(12); for (let i = 0; i < best.sees.length; i += 2) { const k = best.sees[i], dx = x0 + (k % w + 0.5) * CELL - best.x, dz = z0 + (Math.floor(k / w) + 0.5) * CELL - best.z, d = Math.hypot(dx, dz); if (d < 8) continue; ring[Math.floor((Math.atan2(dx, dz) / (2 * Math.PI) + 1) * 12) % 12] += best.sees[i + 1]; pull[0] += dx / d * best.sees[i + 1]; pull[1] += dz / d * best.sees[i + 1]; }
     const heads = [], mean = ring.reduce((a, b) => a + b, 0) / 12, work = [...ring]; while (heads.length < 4) { let k = 0; for (let i = 1; i < 12; i++) if (work[i] + 0.5 * (work[(i + 1) % 12] + work[(i + 11) % 12]) > work[k] + 0.5 * (work[(k + 1) % 12] + work[(k + 11) % 12])) k = i; if (heads.length > 1 && work[k] < mean * 0.9) break; heads.push((k + 0.5) / 12 * 2 * Math.PI); for (const d of [-1, 0, 1]) work[(k + d + 12) % 12] *= d ? 0.35 : 0; }
-    chosen.push({ x: best.x, z: best.z, y: best.y, high: best.high, heads, face: Math.atan2(...pull) }); for (let i = spots.length - 1; i >= 0; i--) if (Math.hypot(spots[i].x - best.x, spots[i].z - best.z) < APART) spots.splice(i, 1);
+    chosen.push({ x: best.x, z: best.z, y: best.y, high: best.high, heads, face: Math.atan2(...pull), bulb: bulbAt(best.x, best.z, easy && toLine(easy, best.x, best.z) < 190 ? 0.3 : 0) }); for (let i = spots.length - 1; i >= 0; i--) if (Math.hypot(spots[i].x - best.x, spots[i].z - best.z) < APART) spots.splice(i, 1);
   }
   return Object.assign(chosen, { area, lit: 1 - left / total });
 }
 
 const HEAD = 1.15; // radians: how wide one lamp throws
-/** Every lamp as light: [{ x, y, z, power, beams: [[dx, dy, dz], ...] }]. Masts first, then what the lifts and the lodge carry. */
+/** Every lamp as light: [{ x, y, z, power, hue: [r, g, b], beams: [[dx, dy, dz], ...] }]. Masts first, then what the lifts and the lodge carry. */
 export function lampsOf(floods, fixed) {
   const beam = (turn, down) => [Math.sin(turn) * Math.cos(down), -Math.sin(down), Math.cos(turn) * Math.cos(down)];
-  return [...floods.map(f => ({ x: f.x, y: f.y + f.high, z: f.z, power: 1, beams: f.heads.map((t, i) => beam(t, 0.42 + 0.12 * (i % 2))) })), ...fixed.map(f => ({ x: f.x, y: f.y, z: f.z, power: f.on === 'pole' ? 0.42 : 0.5, beams: [beam(f.turn, f.on === 'pole' ? 0.75 : 0.42)] }))];
+  return [...floods.map(f => ({ x: f.x, y: f.y + f.high, z: f.z, power: 1, hue: CAST[f.bulb], bulb: f.bulb, beams: f.heads.map((t, i) => beam(t, 0.42 + 0.12 * (i % 2))) })), ...fixed.map(f => ({ x: f.x, y: f.y, z: f.z, power: f.on === 'pole' ? 0.42 : 0.5, hue: CAST[f.bulb], bulb: f.bulb, beams: [beam(f.turn, f.on === 'pole' ? 0.75 : 0.42)] }))];
 }
 /** Light from one lamp on something d metres off that faces it, in direction u from the lamp (a unit vector). */
 export function thrown(lamp, ux, uy, uz, d) {

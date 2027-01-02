@@ -51,7 +51,7 @@ import { createRide } from './world/meadows/lift/ride.js';
 import { gradeLifts } from './world/meadows/lift/earthworks.js';
 import { fittings, lampsOf, placeFloods } from './world/meadows/night/lit.js';
 import { bakeGlow } from './world/meadows/night/glow.js';
-import { NIGHT, lightAt, showGlow } from './world/meadows/night/light.js';
+import { NIGHT, caster, lightAt, showGlow } from './world/meadows/night/light.js';
 import { buildGlare, buildMasts } from './world/meadows/night/masts.js';
 import { createHeadlamp } from './rider/headlamp.js';
 import { createBuilder } from './world/meadows/build/builder.js';
@@ -216,7 +216,7 @@ async function start() {
     const at = ragdoll.active ? ragdoll.hip.p : new THREE.Vector3(...s.p);
     if (free.active) free.update(dt); else follow.update(dt, at, ragdoll.active ? [0, 0, 0] : s.v, !s.grounded, ragdoll.active ? null : eyes(), !s.grounded && !s.rail && !riding ? s.q : null);
     if (torch) { // what there is to see by: the floodlights, the moon, and the lamp on your head
-      torch.update(poser.joints, dt, first); first = false; glare.helmet(torch.at, torch.way, torch.on); const lit = lightAt(at); fx.light(Math.min(1, 0.05 + 0.42 * lit + (torch.on ? 0.12 : 0)));
+      torch.update(poser.joints, dt, first); first = false; glare.helmet(torch.at, torch.way, torch.on); const lit = lightAt(at); fx.light(...caster.hue.map(c => Math.min(1, 0.05 + 0.42 * lit * c + (torch.on ? 0.12 : 0))));
     }
     view.update(camera.position); forest?.update(camera, free.active ? camera.position : at);
     shadows.update(free.active && camera.position.distanceTo(at) > 60 ? shade.set(camera.position.x, world.height(camera.position.x, camera.position.z), camera.position.z) : at);

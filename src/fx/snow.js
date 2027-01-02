@@ -19,7 +19,7 @@ export function createSnowFx(scene, rider, { tracks: drawTracks = true } = {}) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { map: { value: flake() }, height: { value: 800 }, lit: { value: 1 } },
+    transparent: true, depthWrite: false, uniforms: { map: { value: flake() }, height: { value: 800 }, lit: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
       attribute float aSize, aAlpha; uniform float height; varying float vAlpha;
@@ -29,7 +29,7 @@ export function createSnowFx(scene, rider, { tracks: drawTracks = true } = {}) {
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `#include <logdepthbuf_pars_fragment>
-      uniform sampler2D map; uniform float lit; varying float vAlpha;
+      uniform sampler2D map; uniform vec3 lit; varying float vAlpha;
       void main() {
         #include <logdepthbuf_fragment>
         float a = texture2D(map, gl_PointCoord).a * vAlpha; if (a < 0.01) discard;
@@ -80,5 +80,5 @@ export function createSnowFx(scene, rider, { tracks: drawTracks = true } = {}) {
     }
     for (const n in geo.attributes) geo.attributes[n].needsUpdate = true;
   }
-  return { update, /** How brightly the spray is lit: 1 by day, less at night. */ light(v) { material.uniforms.lit.value = v; }, reset() { prev = [null, null]; } };
+  return { update, /** What light the spray is in: 1, 1, 1 by day, less and coloured at night. */ light(r, g, b) { material.uniforms.lit.value.set(r, g, b); }, reset() { prev = [null, null]; } };
 }

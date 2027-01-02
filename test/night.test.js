@@ -10,7 +10,7 @@ import { LIFTS, withRetired } from '../src/world/meadows/lift/lifts.js';
 import { classifyRuns } from '../src/world/meadows/runs.js';
 import { createForest } from '../src/world/meadows/trees/forest.js';
 import { clearings } from '../src/world/meadows/base/site.js';
-import { CELL, fittings, lampsOf, placeFloods } from '../src/world/meadows/night/lit.js';
+import { BULBS, CELL, fittings, lampsOf, placeFloods } from '../src/world/meadows/night/lit.js';
 import { bakeGlow } from '../src/world/meadows/night/glow.js';
 import { conditionsFor } from '../src/world/meadows/conditions.js';
 
@@ -40,5 +40,11 @@ test('night: the lit runs are lit, and the rest of the mountain is not', () => {
   const seen = lit.filter(v => v > 0.12).length / lit.length; assert.ok(seen > 0.93, `${(seen * 100).toFixed(0)}% of points on lit runs have light`); assert.ok(dark.length > 500 && dark.every(v => v < 0.05));
   let n = 0, big = 0; const a = floods.area; for (let j = 0; j < a.h; j += 2) for (let i = 0; i < a.w; i += 2) if (a.cells[j * a.w + i]) { n++; if (glow.at(a.x0 + (i + 0.5) * CELL, a.z0 + (j + 0.5) * CELL)[3] > 0.1) big++; } assert.ok(big / n > 0.9, `${(big / n * 100).toFixed(0)}% of the lit area`);
   for (let i = 0; i < glow.data.length; i += 4) assert.ok(Math.hypot(glow.data[i], glow.data[i + 1], glow.data[i + 2]) <= glow.data[i + 3] + 1e-3);
+});
+test('night: the lamps are of many colours, mostly warm, equally bright, and the snow takes the colour of its lamp', () => {
+  const n = {}; for (const f of floods) n[f.bulb] = (n[f.bulb] || 0) + 1; for (const b in BULBS) assert.ok(n[b] >= 4, `${b}: ${n[b]}`); assert.ok(n.amber + n.gold + n.peach > floods.length * 0.6);
+  for (const l of lamps) assert.ok(Math.abs(0.3 * l.hue[0] + 0.6 * l.hue[1] + 0.1 * l.hue[2] - 0.9) < 1e-6);
+  const blue = b => { const v = floods.filter(f => f.bulb === b).map(f => glow.hueAt(f.x + Math.sin(f.heads[0]) * 12, f.z + Math.cos(f.heads[0]) * 12)).filter(c => c[3] > 0.1).map(c => c[2] / c[0]); return v.reduce((a, c) => a + c, 0) / v.length; };
+  assert.ok(blue('amber') < blue('peach') && blue('peach') < blue('white'), `${blue('amber')} ${blue('peach')} ${blue('white')}`);
 });
 test('night is a sky of its own, and no other sky has it', () => { assert.ok(conditionsFor('night').night); for (const n of ['clear', 'sunset', 'overcast', 'storm']) assert.ok(!conditionsFor(n).night); });

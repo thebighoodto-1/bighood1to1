@@ -1,7 +1,8 @@
 // The floodlights themselves: wooden masts with a crossarm and two to four lamps each, and at night the glare you see when you look into one.
 import * as THREE from 'three';
 import { built, look } from '../kit/build.js';
-import { FLOOD } from './light.js';
+import { BULBS } from './lit.js';
+import { TORCH } from './light.js';
 
 const WOOD = look('log', 0x7a6049), IRON = look('galv', 0x8d9396, { snow: 0.3 }), CASE = look('paint', 0x2a2c2e, { snow: 0.6 }), LENS = look('glass', 0xe3e7ea), R = 0.2;
 /** Where the lamps of a mast hang: [x, y, z, turn, tilt]. */
@@ -23,19 +24,19 @@ export function buildMasts(scene, floods) {
 
 /** Glare round every lit lamp: small and sharp far off, a wide soft star close up, strongest when you look straight into it. The last one is the helmet light. */
 export function buildGlare(scene, floods, lamps) {
-  const spots = [...floods.flatMap(f => hung(f).map(([x, y, z, turn, tilt]) => [x, y, z, Math.sin(turn) * Math.cos(tilt), -Math.sin(tilt), Math.cos(turn) * Math.cos(tilt), 1])), ...lamps.filter(l => l.power < 1).map(l => [l.x, l.y, l.z, ...l.beams[0], 0.6]), [0, -1e5, 0, 0, 0, 1, 0]], n = spots.length;
+  const spots = [...floods.flatMap(f => hung(f).map(([x, y, z, turn, tilt]) => [x, y, z, Math.sin(turn) * Math.cos(tilt), -Math.sin(tilt), Math.cos(turn) * Math.cos(tilt), 1, BULBS[f.bulb]])), ...lamps.filter(l => l.power < 1).map(l => [l.x, l.y, l.z, ...l.beams[0], 0.6, BULBS[l.bulb]]), [0, -1e5, 0, 0, 0, 1, 0, TORCH]], n = spots.length;
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
-  const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), aim = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); spots.forEach((s, i) => { at.set(s.slice(0, 3), i * 3); aim.set(s.slice(3), i * 4); }); g.setAttribute('at', at); g.setAttribute('aim', aim);
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), aim = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), hue = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); spots.forEach((s, i) => { at.set(s.slice(0, 3), i * 3); aim.set(s.slice(3, 7), i * 4); hue.set(s[7].map(v => (v / Math.max(...s[7])) ** 1.25), i * 3); }); g.setAttribute('at', at); g.setAttribute('aim', aim); g.setAttribute('hue', hue);
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec3 at; attribute vec4 aim; varying vec2 vUv; varying vec2 vGlow;
+    vertexShader: `attribute vec3 at; attribute vec4 aim; attribute vec3 hue; varying vec3 vHue; varying vec2 vUv; varying vec2 vGlow;
       void main() { vec3 to = cameraPosition - at; float d = length(to), facing = dot(to / d, aim.xyz), helmet = step(aim.w, 0.45);
         vec4 mv = viewMatrix * vec4(at, 1.0); mv.xyz *= 1.0 - min(0.8, 0.5 * d) / d; // just in front of its own lamp
         float glow = aim.w * (0.12 + 0.88 * smoothstep(0.0, 0.95, facing)) * smoothstep(0.3, 1.5, d), size = mix(1.5 + d * 0.022, 0.35 + d * 0.012, helmet) * (0.55 + 0.45 * smoothstep(0.0, 0.95, facing));
-        vUv = position.xy; vGlow = vec2(glow, 1.0 / (1.0 + d * 0.0012)); mv.xy += position.xy * size; gl_Position = glow > 0.001 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`,
-    fragmentShader: `varying vec2 vUv; varying vec2 vGlow;
+        vUv = position.xy; vHue = hue; vGlow = vec2(glow, 1.0 / (1.0 + d * 0.0012)); mv.xy += position.xy * size; gl_Position = glow > 0.001 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying vec3 vHue; varying vec2 vUv; varying vec2 vGlow;
       void main() { float r = length(vUv), edge = max(0.0, 1.0 - r); if (r > 1.0) discard;
-        float core = exp(-r * r * 90.0) * 2.2, halo = edge * edge * edge * 0.20, ray = exp(-abs(vUv.x * vUv.y) * 260.0) * edge * edge * edge * 0.22;
-        gl_FragColor = vec4((vec3(1.0, 0.97, 0.92) * core + vec3(${FLOOD.map(v => (v ** 1.6).toFixed(3)).join(', ')}) * (halo + ray)) * vGlow.x * vGlow.y, 1.0);
+        float core = exp(-r * r * 90.0) * 2.2, halo = edge * edge * edge * 0.34, ray = exp(-abs(vUv.x * vUv.y) * 260.0) * edge * edge * edge * 0.22;
+        gl_FragColor = vec4((mix(vec3(1.0, 0.97, 0.92), vHue, 0.4) * core + vHue * (halo + ray)) * vGlow.x * vGlow.y, 1.0);
         #include <colorspace_fragment>
       }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2000; scene.add(mesh);
