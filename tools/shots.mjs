@@ -26,7 +26,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`);
 await page.waitForFunction(() => window.game || /Could not start/.test(document.getElementById('loading').textContent), null, { timeout: 600000, polling: 500 });
 if (!(await page.evaluate(() => !!window.game))) { console.log(await page.textContent('#loading')); console.log(errors.join('\n')); process.exit(1); }
 console.log(`loaded in ${((Date.now() - began) / 1000).toFixed(0)} s`);
-await page.evaluate(() => { game.renderer.setAnimationLoop(null); document.querySelectorAll('.panel, #fps').forEach(e => { e.style.display = 'none'; }); });
+await page.evaluate(() => { game.renderer.setAnimationLoop(null); document.querySelectorAll('.panel, #loading').forEach(e => { e.style.display = 'none'; }); });
 await mkdir(out, { recursive: true });
 const stats = {};
 for (const name of names) {

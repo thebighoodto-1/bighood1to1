@@ -10,14 +10,15 @@ import { createMountain } from './mountain.js';
 const LOUD = 0.8, CALM = { base: 3, gust: 0.4 };
 /** make = how to open the sound system (tools/listen.mjs records through its own). */
 export function createSound(make = () => new AudioContext()) {
-  let G = null, parts, broken = false, muted = false, wasRiding = false; const textures = makeTextures(), ahead = new THREE.Vector3(), up = new THREE.Vector3();
+  let G = null, parts, broken = false, muted = false, paused = false, wasRiding = false; const textures = makeTextures(), ahead = new THREE.Vector3(), up = new THREE.Vector3();
   try { muted = localStorage.muted === '1'; } catch { /* private window */ }
+  const loud = () => (muted || paused ? 0 : LOUD);
   function start() {
     if (G) { if (G.ctx.state !== 'running') G.ctx.resume?.(); return; }
     if (broken) return;
     let ctx; // sound must never get in the way of the controls: if it cannot start, say so once and play on in silence
     try {
-      const g = createGraph(ctx = make(), textures, muted ? 0 : LOUD);
+      const g = createGraph(ctx = make(), textures, loud());
       parts = { ski: createSkiing(g), lifts: createLiftSounds(g), mountain: createMountain(g) }; G = g;
     } catch (e) { broken = true; ctx?.close?.(); console.warn('No sound:', e); }
   }
@@ -36,7 +37,9 @@ export function createSound(make = () => new AudioContext()) {
     start,
     get on() { return !!G; },
     get muted() { return muted; },
-    mute() { muted = !muted; try { localStorage.muted = muted ? '1' : ''; } catch { /* private window */ } if (G) G.set(G.master.gain, muted ? 0 : LOUD, 0.02); },
+    mute() { muted = !muted; try { localStorage.muted = muted ? '1' : ''; } catch { /* private window */ } if (G) G.set(G.master.gain, loud(), 0.02); },
+    /** Fall silent while the game waits behind the map or the menu. */
+    pause(on) { paused = on; if (G) G.set(G.master.gain, loud(), 0.08); },
     /** Small interface blip for markers, maps and camera. */
     blip(f = 620) { G?.tone({ f, to: f * 1.35, level: 0.07, long: 0.09 }); },
     /** How loud the mix is right now, for testing. */

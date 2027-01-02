@@ -68,9 +68,10 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
       uniform sampler2D noiseMap, reliefMap;
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); return textureLod(noiseMap, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
       vec4 shape(vec2 uv, float pixel) { return textureLod(reliefMap, uv, max(0.0, log2(pixel * 512.0))) - 0.502; } // detail to suit the pixel, by hand: cheaper than the card's own way and safe inside an if
-      float acrossRun(vec2 p) { // metres across the run, blended by hand: the graphics card's own blending is too coarse for 2.6 cm ridges
-        vec2 t = (p - runBox.xy) * runBox.zw * vec2(textureSize(runMap, 0)) - 0.5; ivec2 i = ivec2(floor(t)); t -= floor(t);
-        return mix(mix(texelFetch(runMap, i, 0).r, texelFetch(runMap, i + ivec2(1, 0), 0).r, t.x), mix(texelFetch(runMap, i + ivec2(0, 1), 0).r, texelFetch(runMap, i + ivec2(1, 1), 0).r, t.x), t.y);
+      vec3 acrossRun(vec2 p) { // metres across the run, and which way that grows. Blended by hand: the graphics card's own blending is too coarse for the ridges
+        vec2 n = runBox.zw * vec2(textureSize(runMap, 0)), t = (p - runBox.xy) * n - 0.5; ivec2 i = ivec2(floor(t)); t -= floor(t);
+        float a = texelFetch(runMap, i, 0).r, b = texelFetch(runMap, i + ivec2(1, 0), 0).r, c = texelFetch(runMap, i + ivec2(0, 1), 0).r, d = texelFetch(runMap, i + ivec2(1, 1), 0).r;
+        return vec3(mix(mix(a, b, t.x), mix(c, d, t.x), t.y), mix(b - a, d - c, t.y) * n.x, mix(c - a, d - b, t.x) * n.y);
       }
       // where the ground is bare rock. rocks.js has the same sum, so boulders stand on it: change both or neither
       float rockAmount() { if (vUpN.y >= 0.87) return 0.0; float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
@@ -128,16 +129,20 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         if (foot < 0.5) slope += shape(TURN * at / 6.7, foot / 6.7).ba * TURN * mix(0.26, 0.75, tracked);
         if (foot < 0.05) slope += shape(at / 1.13, foot / 1.13).ba * 0.3 * (1.0 - smoothstep(0.02, 0.05, foot));
         slope *= 1.0 - groom * 0.9;
-        // -- groomed: 2.6 cm corduroy where the eye can resolve it, and the edge between one pass of the machine and the next
-        float across = run.r, blur = fwidth(across), clean = step(blur, (length(px) + length(py)) * 1.6); // (not where the picture jumps from one run to another)
-        vec2 way = abs(det) > 1e-9 ? vec2(dFdx(across) * py.y - dFdy(across) * px.y, dFdy(across) * px.x - dFdx(across) * py.x) / det : vec2(0.0); way /= max(length(way), 1.0);
+        // -- groomed: corduroy, and the edge between one pass of the machine and the next. Real ridges are 2.6 cm apart and only show at your
+        // feet; these are 11 cm (the owner wants grooming seen at a glance), and wider bands carry the look on where a pixel covers too much
+        vec3 over = groom + tracked > 0.01 ? acrossRun(at) : vec3(0.0); float across = over.x, steep = length(over.yz), blur = abs(dot(over.yz, px)) + abs(dot(over.yz, py));
+        float clean = 1.0 - smoothstep(0.12, 0.35, abs(steep - 1.0)); vec2 way = over.yz / max(steep, 1.0); // a metre across is a metre, except where one run's picture turns into another's: left smooth
         if (groom > 0.01) {
           float mine = groom * clean, pass = across / 5.6, lane = mod(floor(pass), 2.0) * 2.0 - 1.0, side = (fract(pass + 0.5) - 0.5) * 5.6; // side = metres from the nearest edge
-          float fine = 1.0 - smoothstep(0.006, 0.013, blur); // ridges narrower than about two pixels melt into an even sheen
-          if (fine > 0.0) { float a = acrossRun(at) * 241.7; slope += way * cos(a) * 0.34 * fine * mine; snow *= 1.0 + sin(a) * 0.035 * fine * mine; }
-          float sharp = (1.0 - smoothstep(0.04, 0.16, blur)) * smoothstep(0.3, 0.55, noise(at * 0.031)); // a low ridge of spilled snow along each edge
-          slope += way * side * exp(-side * side * 60.0) * 2.4 * mine * sharp; snow *= 1.0 - 0.1 * exp(-side * side * 90.0) * mine * sharp;
-          snow *= 1.0 + (lane * 0.022 * (1.0 - smoothstep(0.8, 2.5, blur)) + (noise(vec2(across * 4.1, 7.0)) + noise(vec2(across * 1.3, 3.0)) - 1.0) * 0.07 * (1.0 - smoothstep(0.1, 0.5, blur))) * mine; // the nap lies one way up the hill and the other way down
+          vec3 wide = vec3(0.112, 0.28, 0.8), seen = 1.0 - smoothstep(wide * 0.2, wide * 0.42, vec3(blur)); // each size melts away before it is narrower than about two pixels
+          if (seen.z > 0.0) {
+            vec3 much = seen * vec3(1.0, 1.0 - 0.8 * seen.x, 1.0 - 0.8 * seen.y), a = across * 6.2832 / wide;
+            slope += way * dot(cos(a), much * vec3(0.45, 0.27, 0.15)) * mine; snow *= 1.0 + dot(sin(a), much * vec3(0.075, 0.055, 0.035)) * mine;
+          }
+          float sharp = (1.0 - smoothstep(0.08, 0.4, blur)) * smoothstep(0.15, 0.4, noise(at * 0.031)); // a low ridge of spilled snow along each edge
+          slope += way * side * exp(-side * side * 60.0) * 2.4 * mine * sharp; snow *= 1.0 - 0.15 * exp(-side * side * 40.0) * mine * sharp;
+          snow *= 1.0 + (lane * 0.045 * (1.0 - smoothstep(0.8, 2.5, blur)) + (noise(vec2(across * 4.1, 7.0)) + noise(vec2(across * 1.3, 3.0)) - 1.0) * 0.07 * (1.0 - smoothstep(0.1, 0.5, blur))) * mine; // the nap lies one way up the hill and the other way down
         }
         // -- skied out: old turns winding down, worn into soft ruts
         if (tracked > 0.01 && blur < 0.25) {

@@ -6,6 +6,8 @@ export function createInput(onPress) {
   const axis = (a, b) => (keys.has(b) ? 1 : 0) - (keys.has(a) ? 1 : 0);
   const smooth = { lean: 0, fore: 0, twist: 0, flipIn: 0 };
   return {
+    /** Let go of everything: a key held while the map opened may have been let go since. */
+    release() { keys.clear(); },
     read(dt) {
       const want = { lean: axis('KeyA', 'KeyD') * 0.7, fore: axis('KeyS', 'KeyW'), twist: axis('ArrowLeft', 'ArrowRight'), flipIn: axis('ArrowDown', 'ArrowUp') };
       let crouch = keys.has('Space') ? 1 : 0, tuck = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0, gl = keys.has('KeyQ') ? 1 : 0, gr = keys.has('KeyE') ? 1 : 0;

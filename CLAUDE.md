@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v71**: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v72** (new interface, trail map, loading screen, bold corduroy). Before it: v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** the older lifts (owner: "add the older lifts later").
 
+- **2027-01-02, v72, interface, map, loading screen, corduroy.** Owner asked for a much friendlier interface and map, a loading screen showing Mt. Hood "in all its beautiful glory", speed, elevation and run on screen, then bigger, far more noticeable corduroy. Now: a card with run, speed and elevation; a small map; trick names; tips only when useful; buttons for map, sound and menu; H or Esc opens all controls and settings. Speed is in mph (my choice, to go with feet; switch in the menu). The map zooms, pans, finds runs by name or grade, and drops you at the top of a run, the bottom of a lift or any spot (one click picks, the button or a double click goes: it used to drop on the first click). The game pauses behind both. The loading picture is the game's own terrain, recoloured as a sunset. Ridges are 11 cm (real ones are 2.6), with 28 and 80 cm bands farther out. The frame-rate details are behind "Performance details" in the menu. Checked: 40 tests, keys and mouse at 48,000 Hz and with no sound device, screenshots of every screen, the park, groomed runs beside v71, picture on screen after about 0.2 s. *Unconfirmed:* real frame rate, and whether the ridges flicker in motion on the owner's screen.
 - **2027-01-02, v71, trees the right size.** Owner said to resize, then to push without comparing further. Height now follows elevation (`growth` in `forest.js`) and varies between stands; the tallest tree per 40 m square is within about 4 ft of the real map (next entry) in every band. Crowns are about a third slimmer (`slim` in `shapes.js`; pictures, specks and shadows follow it). Same number of trees. Checked: tests, keys, a few views of the built game. *Not checked:* the change from model to picture at 55-70 m with the slimmer shapes. *Known:* slim trees cover less ground, so woods look more open from above than the real ones (about 0.9 covered). If the owner finds them thin, try `step` 5.12 in `forest.js` (56% more trees): a trial built, but its looks and cost were not measured, and `shade.js`'s far list (22,000) may be too short for it.
 - **2027-01-02, tree sizes researched.** Owner called v70 "Perfect!!" (no readout sent), then asked whether the trees are the right size. Compared every wooded 40 m square with Meta/WRI's 1 m canopy height map (satellite photos 2017-2020, average error about 3 m, unproven above 25 m; public file `forests/v1/alsgedi_global_v6_float/chm/021230232.tif` in the `dataforgood-fb-data` bucket, readable from the container). Tallest tree per square, real / game in feet: below 4,600 ft 89 / 68, 4,600-5,200 72 / 68, 5,200-5,800 69 / 67, 5,800-6,400 52 / 67, above 49 / 65 (few squares). So mid-mountain is right, but the game has one size at every height where the real forest shrinks uphill. Crowns are too wide: 23-34 ft on a 60 ft tree, against roughly 12-20 ft (Bechtold 2004, trunks 12-24 in). Likely too few trees: 200 a hectare, against about 400 in one small 1960s plot at Hood River Meadows (Franklin and Mitchell 1967).
 - **2027-01-01, v70, the stuck 13 fps, acted on.** Owner's v69 readout (a Mac, "Apple GPU"): 38 to 14 fps, *graphics card 17 to 57 ms*, game code 6 to 10 ms, sharpness 90 to 73%, "put right by: resting the drawing". So the card itself turns slow on much the same picture and a pause in drawing frees it; *why* is not proven (it fits the chip lowering its own speed). New `ui/stall.js` times the card and rests it within about a second: 120, 250 or 500 ms, the shortest that works, remembered, at least 4 s apart, and it gives up if resting does not help. Sharpness is no longer cut for it and comes back. The v69 cures (sound, hiding the picture) are gone. Checked: tests, a pretended slowdown in the built game (freed in 1.0 and 1.6 s, sharpness 100%), keys. *Unconfirmed:* on the owner's Mac how short a rest works and how often it is needed. **Ask for the "graphics slowed down" line.** If it comes back every few seconds, offer the 30 fps cap again.
@@ -39,9 +40,6 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 - **2027-01-01, overhaul, trees and sound.** New conifers in six shapes, with snow by real elevation: green below 6,200 ft, white from 6,600 ft, the same at every detail level. Sound rebuilt in layers and placed in 3D. Checked: tests, screenshots, and a live run with drawing off (skiing and riding Shooting Star, no errors, about 0.1 ms a frame for sound). *Unconfirmed:* how it sounds (only measured), and real frame rate.
 
 - **2026-12-31, v64, performance.** Owner on v63: 23-30 fps, sometimes dropping to about 10 in bursts; asked for optimizing with little to no visual difference, especially far out. Measured first: game code about 6 ms a frame with no long frames, so the graphics card is the limit. Added ridge culling, nearest-first drawing, solid far trees, trimming of vanished trees, and skips in the snow shader. Drawing time down 41-51% in software rendering; far view matches, mid-range woods slightly fuller. *Unconfirmed:* real frame rate, and whether anything pops in when coming over a ridge (only still views were checked).
-- **2026-12-31, v63, trees.** New conifer model (feathery boughs, natural green, thin tops), 3D trees to the edge of the terrain, billboards removed, denser distant forest. Owner saw it and said it looks good. They had also re-baked the map data, which brought in the clearings.
-- **2026-12-31, docs.** Wrote this file.
-- **2026-12-31, v62.** Trees only in OpenStreetMap woodland; the bake page keeps clearings and covers the whole terrain.
 
 ## 2. Working with the owner
 
@@ -66,7 +64,7 @@ npm run preview    # serves dist/, so build first or you will test stale code
 
 `.github/workflows/deploy.yml` runs `npm install` and `npm run build` on every push to `main`, then publishes `dist/` to GitHub Pages (about a minute). Check with `gh run list --limit 1`. `gh` GraphQL commands such as `gh repo view` were blocked in the original environment; `gh api` (REST) worked.
 
-**Release habit:** bump the version string at the start of the HUD line in `src/ui/hud.js` (for example `v64`), and start the commit subject with it (`v64: ...`). The owner uses the on-screen number to know which build they are playing.
+**Release habit:** bump `VERSION` in `src/ui/hud.js` (for example `v64`; it shows at the top right), and start the commit subject with it (`v64: ...`). The owner uses the on-screen number to know which build they are playing.
 
 **Testing in a headless container:** there is no GPU. Playwright with Chromium flags `--use-gl=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` against `vite preview` renders about 1 frame per second. Good for screenshots, errors, draw calls and triangle counts (`window.game.renderer.info`); useless for judging frame rate or lag spikes. Loading takes a long time, so wait for `window.game` with a generous timeout. To aim the camera for a screenshot, press `F` (free camera) and wrap `renderer.render` to set the camera pose. `tools/shots.mjs` does all of this; `game.look(eye, to)` and `game.tick(ms)` are there for it.
 
@@ -75,7 +73,7 @@ npm run preview    # serves dist/, so build first or you will test stale code
 ## 4. Architecture
 
 ```
-index.html                 HUD, help text, balance slider (#assist, default 0.8), #fps, credits
+index.html                 loading screen and the empty places the interface fills; public/art/hood.webp is the picture
 src/main.js                load a world, build everything, frame loop, key actions
 src/scene.js               renderer, lights, film response, air, and the ground light every surface reads (global shader patches)
 src/shadows.js             three sun shadow maps: moving things each frame, still ones near (90 m) and far (420 m) now and then
@@ -86,7 +84,8 @@ src/rider/                 character.js (skinned model), model.js (skis, poles),
 src/camera/                follow.js (chase and first person), free.js
 src/fx/snow.js             spray; line tracks only in the park
 src/audio/                 sound.js (entry), textures.js, graph.js, skiing.js, lifts.js, mountain.js; all synthesized
-src/ui/                    hud.js, map.js, meter.js, stall.js (rests a stuck graphics card), liftSpeed.js
+src/ui/                    hud.js (and VERSION), menu.js (controls, settings, credits), map.js + mapSheet.js (trail and small map), loading.js, settings.js (remembered),
+                           words.js (units, trail symbols, trick names; pure), meter.js, stall.js (rests a stuck graphics card), liftSpeed.js
 src/world/current.js       the loaded world; physics, camera and effects read ground through it
 src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.js, snowMaterial.js, powder.js,
                            sky.js, atmosphere.js, conditions.js (sky, sun, wind), groundLight.js (mountain shadow, sky in view),
@@ -102,7 +101,7 @@ public/data/               terrain packs, terrain-manifest.json, meadows-osm.jso
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics, camera, meter, trees, occlusion, lifts, base, light, sound
+test/                      physics, camera, meter, trees, occlusion, lifts, base, light, sound, ui
 tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (viewpoints), rides.mjs, tree-bench.mjs, listen.mjs, pace.mjs (cost on the move),
                            keys.mjs (do the keys work, at any sound rate; run it before every release)
 ```
@@ -177,7 +176,8 @@ These values were tuned through many rounds of "too slow", "too aggressive", "to
 | 2 | set marker |
 | L | get on a lift (only when near) |
 | 6 / 7 8 9 | drop in above Shooting Star / spawn points |
-| M | map, click to drop in |
+| M | trail map: click a run, lift or spot, then drop in (the game pauses) |
+| H or Esc | menu: all controls and settings (the game pauses); Esc also closes the map |
 | V / C | camera: chase, first person, close, far / recentre |
 | Mouse | drag to look, wheel to zoom |
 | F | free camera: WASD, E/Q, Shift, drag, wheel; Enter spawns there |
@@ -232,7 +232,7 @@ The other lifts in the map data are not built.
 - Half width: glade 22 m, blue 18 m, others 14 m.
 - **Double blacks stay untouched:** no grooming, no tracks, no tree cutting, no signs.
 
-`runMap.js` paints runs into a texture: corduroy and seams on groomed, ski tracks on ungroomed. `runSigns.js` signs the top of each named run. Powder: 0.3 m loose snow on a packed base; `powder.js` draws a fine patch around the skier that the skis cut into (up to 0.45 m, shallow on groomed runs). `snowMaterial.js` does wind ripples, glints, rock on steep ground and distant forest canopy. `fx/snow.js` throws the spray.
+`runMap.js` paints runs into a texture: corduroy and seams on groomed, ski tracks on ungroomed. **Corduroy is deliberately larger than life** (11 cm ridges; owner, 2027-01-02): it must be obvious at a glance. Ridges fade where one run's picture meets another's, or they swirl. `runSigns.js` signs the top of each named run. Powder: 0.3 m loose snow on a packed base; `powder.js` draws a fine patch around the skier that the skis cut into (up to 0.45 m, shallow on groomed runs). `snowMaterial.js` does wind ripples, glints, rock on steep ground and distant forest canopy. `fx/snow.js` throws the spray.
 
 ## 9. Trees: where they stand
 
@@ -287,8 +287,9 @@ Close trees are 3D models; from 55-70 m out they are **pictures of those same mo
 - `occlusion.js`: ground and tree squares wholly behind a ridge are skipped, and everything is drawn nearest first (`band`), so covered snow is not shaded. Keep `renderOrder` when adding large meshes.
 - `snowMaterial.js` skips rock, grain and sparkle where they would change nothing. Keep those guards.
 - Terrain and forest are built in a worker (at most 6 jobs in flight).
+- Nothing in the interface blurs what is behind it (`backdrop-filter`), and text is written only when it changes: both cost frames.
 - `meter.js` lowers pixel ratio (not below 1.1) under 32 fps and restores it above 50, but never back to a level that failed. `stall.js` notices the card suddenly taking 1.7 times as long and under 25 fps, and rests it briefly (see v70 in the log). `renderer.render` goes through `meter.draw` so the card can be timed.
-- **Lag spikes:** v61 loads the skier model before warm-up and renders two warm-up frames (three.js only has lights ready for the shadow pass on the second). The top-right readout records each 80–3000 ms frame and what caused it, for example `300 ms: drawing 250 ms, 1 new shader` or `mostly outside the game`. **If spikes are reported, ask for that line before changing anything.**
+- **Lag spikes:** v61 loads the skier model before warm-up and renders two warm-up frames (three.js only has lights ready for the shadow pass on the second). The top-right readout (menu, "Performance details", off by default but always recording) records each 80–3000 ms frame and what caused it, for example `300 ms: drawing 250 ms, 1 new shader` or `mostly outside the game`. **If spikes are reported, ask the owner to switch it on and send that line before changing anything.**
 
 **Practice park** (`?park`): 22° slope with rails, boxes, tubes and four tabletop jumps (lips at 150, 225, 305, 390 m).
 
@@ -344,6 +345,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v69 | sharpness no longer climbs back to what failed; a stuck game is shaken loose and explained |
 | v70 | a graphics card that turns slow is rested within a second |
 | v71 | tree heights follow elevation like the real ones, crowns a third slimmer |
+| v72 | new interface, trail map, menu and loading screen; corduroy four times wider |
 
 ## 14. Outstanding goals
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import './style.css';
 import { setWorld } from './world/current.js';
 import { createScene, SUN } from './scene.js';
-import { conditions, NAMES } from './world/meadows/conditions.js';
+import { conditions } from './world/meadows/conditions.js';
 import { createSky } from './world/meadows/sky.js';
 import { createSkier, reset, step } from './ski/physics.js';
 import { SIZE } from './rider/character.js';
@@ -15,6 +15,8 @@ import { createSnowFx } from './fx/snow.js';
 import { createFollowCamera } from './camera/follow.js';
 import { createInput } from './input.js';
 import { createHud } from './ui/hud.js';
+import { createLoading } from './ui/loading.js';
+import { createMenu } from './ui/menu.js';
 import { createMap } from './ui/map.js';
 import { warmUp } from './core/warmup.js';
 import { createMeter } from './ui/meter.js';
@@ -49,30 +51,39 @@ import { createBuilder } from './world/meadows/build/builder.js';
 const $ = id => document.getElementById(id);
 const inPark = new URLSearchParams(location.search).has('park');
 
+const loading = createLoading($('loading'));
+
 async function start() {
-  const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => { $('loading').textContent = `Loading Mt. Hood lidar… ${n} of ${of}`; })));
+  await loading.step('Getting ready', 0.02);
+  const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => loading.show('Downloading the mountain', 0.02 + 0.3 * n / of))));
+  await loading.step('Setting up the light', 0.34);
   const { scene, camera, renderer, shadows } = createScene(inPark);
   const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
+  await loading.step('Putting up the lifts', 0.38);
   const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
   if (!inPark) { gradeLifts(world, lines); for (const l of lines) l.settle(); } // station pads first (the builder copies the ground), then fit the ropes over it
   const runs = classifyRuns(osm), runMap = inPark ? null : createRunMap(world, [...runs, ...lanes()]);
   if (osm) osm.clear = [...(osm.clear || []), ...clearings(lines)]; // no trees where buildings stand (before the builder takes its copy)
   const builder = inPark ? null : createBuilder(world, osm, SUN);
-  let woodland = null;
+  let woodland = null; await loading.step('Laying down the snow', 0.44);
   const view = inPark ? buildParkView(scene) : buildMeadowsView(scene, world, SUN, builder, (woodland = createForest(world, osm)).cover);
   const sky = inPark ? null : createSky(scene, SUN, renderer);
+  await loading.step('Growing the forest', 0.58);
   const forest = inPark ? null : buildForestView(scene, renderer, woodland, builder, SUN);
+  await loading.step('Opening the lodge', 0.7);
   const lifts = lines.map(line => ({ line, view: buildLiftView(scene, line, world), ride: createRide(world, line), swing: createSwing(line), chairs: null, goal: 1 }));
   const base = inPark ? null : buildBase(scene, world), rocks = inPark ? [] : placeRocks(world, osm, lines), rocky = inPark ? null : buildRocks(scene, rocks), rockAt = rockHit(rocks);
   const liftSpeed = createLiftSpeed();
   const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p)) || !!base?.hit(p) || rockAt(p);
   const model = createRiderModel(scene); model.rider.userData.moving = true; // (its shadow is redrawn every frame)
   const poser = createPoser(model), ragdoll = createRagdoll(model, poser);
-  const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement), hud = createHud($('hud'), world);
+  const fx = createSnowFx(scene, model.rider, { tracks: inPark }), follow = createFollowCamera(camera, renderer.domElement);
   let spawn = world.spawns[0], s = createSkier(spawn), marker = null;
 
   let hold = 0; // until then the game stands still
-  const meter = createMeter(renderer, $('fps'), ms => { hold = performance.now() + ms; });
+  let mini = null; const bearing = () => { const { p, v, q: [x, y, z, w] } = s, going = Math.hypot(v[0], v[2]) > 1.5, fx = going ? v[0] : -2 * (x * z + w * y), fz = going ? v[2] : 2 * (x * x + y * y) - 1; return { x: p[0], z: p[2], turn: Math.atan2(fx, -fz) }; }; // where you are and which way you are going, 0 = north
+  const hud = createHud($('hud'), world, { fps: $('fps'), mini: (_, now) => mini?.update(bearing(), now) });
+  const meter = createMeter(renderer, hud.readout, ms => { hold = performance.now() + ms; });
   const restart = () => { meter.hush(); cancelRides(); fx.reset(); view.powder?.reset(); ragdoll.clear(); follow.snap(s.p, s.v); view.prime?.(camera.position); forest?.prime(camera, new THREE.Vector3(...s.p)); shadows.refresh(); };
   /** Is there a tree, tower, wall or boulder here? And the nearest spot where there is not. */
   const solidAt = (x, z) => { const p = [x, world.height(x, z) + 1, z]; return forest?.hit(p) || towerHit(p); };
@@ -81,7 +92,21 @@ async function start() {
   const dropIn = at => { const [x, z] = base ? base.free(at.x, at.z) : [at.x, at.z]; spawn = { ...at, x, z }; marker = null; reset(s, spawn); restart();
     if (solidAt(x, z)) { const [u, w] = clearOf(x, z); spawn = { ...spawn, x: u, z: w }; reset(s, spawn); follow.snap(s.p, s.v); } };
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
-  const map = inPark ? null : createMap(world, dropIn, runs);
+  // drop in on the slope above Shooting Star's bottom terminal, or just short of any lift's loading line, facing it
+  const aboveStar = () => { const c = lifts[1].line.centre(180), x = c.x - c.fz * 14, z = c.z + c.fx * 14, at = lifts[1].ride.spot(), l = Math.hypot(at.x - x, at.z - z); return { x, z, heading: [(at.x - x) / l, (at.z - z) / l], speed: 3 }; };
+  const toLift = l => { const q = l.ride.spot(); return { x: q.x - q.fx * 12, z: q.z - q.fz * 12, heading: [q.fx, q.fz], speed: 0 }; };
+  const places = [...(world.core ? world.spawns : []).map((at, i) => ({ key: `${i + 7}`, name: at.name.replace(/ \(.*/, ''), at: () => at })), ...(lifts[1] ? [{ key: '6', name: 'Above Shooting Star', at: aboveStar }] : [])];
+  await loading.step('Drawing the trail map', 0.8);
+  // everything stands still behind the map and the menu
+  const paused = () => !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); meter.hush(); input?.release(); };
+  const sound = createSound(); let menu = null, input = null;
+  const chairs = (osm?.lifts || []).filter(l => l.type === 'chair_lift' && l.line.every(([x, z]) => x > world.core.x0 && x < world.core.x1 && z > world.core.z0 && z < world.core.z1))
+    .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours && (() => toLift(ours)) }; });
+  const map = inPark ? null : createMap(world, at => { if (free.active) free.toggle(); dropIn(at); }, runs, { cover: woodland.cover, lifts: chairs, places, onToggle: wait });
+  const openMap = () => { menu.close(); map?.toggle(bearing()); };
+  menu = createMenu($('buttons'), { inPark, sound, onMap: openMap, onToggle: wait, onAssist: v => { s.assist = v; } });
+  if (map) { mini = map.createMini($('ui')); mini.el.onclick = openMap; }
+  addEventListener('resize', () => { if (paused()) renderer.render(scene, camera); }); // (a resized picture is blank until it is drawn again)
   const ropes = inPark ? null : buildFences(scene, world, lines, runs); if (!inPark) buildRunSigns(scene, world, runs);
   // after a fall, R stands you up where you ended up (stepping clear of whatever tree or tower you hit)
   const getUp = () => {
@@ -95,37 +120,36 @@ async function start() {
     reset(s, { x, z, heading: way(turn), speed: 1.5 }); s.assist = help;
     cancelRides(); ragdoll.clear(); follow.snap(s.p, s.v);
   };
-  const sound = createSound(), breeze = { base: conditions.wind.base, gust: 0 }; let woods = 0;
+  const breeze = { base: conditions.wind.base, gust: 0 }; let woods = 0;
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.start()); // browsers only allow sound after a press
   const free = createFreeCamera(camera, renderer.domElement);
-  const input = createInput(code => {
+  input = createInput(code => {
     sound.start();
-    if (code === 'KeyN') sound.mute();
+    if (code === 'KeyN') menu.mute();
+    if (code === 'Escape' && map?.open) { map.close(); return; }
+    if (code === 'Escape' || code === 'KeyH') { map?.close(); menu.toggle(); return; }
+    if (code === 'KeyM') { sound.blip(); openMap(); return; }
+    if (code === 'Enter' && map?.open) { map.go(); return; }
+    if (paused()) { if (!/^Digit[6-9]$/.test(code)) return; map?.close(); menu.close(); } // the drop-in keys work from here too
     if (code === 'KeyF') { free.toggle(); sound.blip(); return; }
     if (code === 'Enter' && free.active) { // spawn where you are looking from
       const x = camera.position.x, z = camera.position.z, d = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(d.x, d.z) || 1;
       free.toggle(); dropIn({ x, z, heading: [d.x / l, d.z / l], speed: 2 }); return;
     }
-    if (free.active && code !== 'KeyM') return; // the skier waits while you fly
-    if (['Digit2', 'KeyL', 'KeyV', 'KeyC', 'KeyM'].includes(code)) sound.blip();
+    if (free.active) return; // the skier waits while you fly
+    if (['Digit2', 'KeyL', 'KeyV', 'KeyC'].includes(code)) sound.blip();
     if (code === 'KeyR') (s.crashed ? getUp : respawn)();
     if (code === 'Digit2' && s.grounded && !s.crashed) marker = JSON.stringify(s); // set a marker to come back to
     if (code === 'KeyL') lifts.forEach(l => l.ride.call(s));
-    if (code === 'Digit6' && lifts[1]) { // drop in on the slope above Shooting Star's bottom terminal
-      const c = lifts[1].line.centre(180), x = c.x - c.fz * 14, z = c.z + c.fx * 14, at = lifts[1].ride.spot(), l = Math.hypot(at.x - x, at.z - z);
-      dropIn({ x, z, heading: [(at.x - x) / l, (at.z - z) / l], speed: 3 });
-    }
+    if (code === 'Digit6' && lifts[1]) dropIn(aboveStar());
     if (code === 'KeyV') follow.next();
     if (code === 'KeyC') follow.center();
-    if (code === 'KeyM') map?.toggle(s.p);
     const n = { Digit7: 0, Digit8: 1, Digit9: 2 }[code];
     if (n !== undefined && world.spawns[n]) dropIn(world.spawns[n]);
   });
-  $('assist').oninput = e => { s.assist = +e.target.value; e.target.blur(); };
-  $('level').innerHTML = inPark ? '<a href="./">Go to Mt. Hood Meadows</a>' : `<a href="./?park">Go to the practice park</a> · Sky: ${NAMES.map(n => n === conditions.name ? `<b>${n}</b>` : `<a href="./?sky=${n}">${n}</a>`).join(' ')}`;
-
-  await model.ready; // the skier has to be in the scene to be warmed up with everything else
-  restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera); $('loading').hidden = true;
+  await loading.step('Waxing the skis', 0.9); await model.ready; // the skier has to be in the scene to be warmed up with everything else
+  await loading.step('Warming up', 0.94);
+  restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera); loading.done();
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const shade = new THREE.Vector3(), head = new THREE.Vector3(), feet = new THREE.Vector3();
@@ -137,7 +161,7 @@ async function start() {
     return model.rider.localToWorld(head.copy(J.head).multiplyScalar(SIZE).add(feet));
   };
   const frame = now => {
-    if (now < hold) { last = now; return; }
+    if (now < hold || paused()) { last = now; return; }
     const began = performance.now();
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; acc += dt;
     let inp = input.read(dt), impact = 0;
@@ -173,7 +197,7 @@ async function start() {
     if (woodland) woods += (forest.around(camera.position) - woods) * Math.min(1, dt);
     sound.update({ s, inp, dt, impact, camera, list: lifts, ride: sitting, body: ragdoll.active, woods, wind: breeze });
     liftSpeed.follow(sitting ? ridden : null);
-    hud.update(s);
+    hud.update(s, { free: free.active, lift: sitting ? { name: ridden.line.spec.sign, part: Math.max(0, Math.min(1, ridden.chairs[ridden.ride.state.k].u / ridden.line.length)) } : null });
     const drawing = performance.now();
     meter.draw(() => renderer.render(scene, camera));
     meter.frame(now, { logic: drawing - began, draw: performance.now() - drawing });
@@ -190,4 +214,4 @@ async function start() {
   const tick = (ms = 16) => frame(last + ms);
   window.game = { renderer, scene, shadows, get skier() { return s; }, lifts, runs, world, woodland, dropIn, camera, sound, look, tick }; // handy from the browser console
 }
-start().catch(e => { $('loading').hidden = false; $('loading').textContent = 'Could not start: ' + e.message; console.error(e); });
+start().catch(e => { loading.fail(e.message); console.error(e); });
