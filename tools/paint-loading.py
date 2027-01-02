@@ -2,8 +2,9 @@
 """The loading pictures, step 2 of 2: paints the shots in the style of the first one, public/art/hood.webp (the owner's choice, 2027-01-02):
 deep blue sky falling to pink and gold, golden snow in the sun, blue snow in the shade, navy trees, flat dabs of colour and fine dark outlines.
 
-  node tools/loading-shots.mjs DIR clear & node tools/loading-shots.mjs DIR sunset; python3 tools/paint-loading.py DIR     (numpy, pillow)"""
-import numpy as np, os, sys; from PIL import Image, ImageFilter
+  node tools/loading-shots.mjs DIR clear & node tools/loading-shots.mjs DIR sunset; python3 tools/paint-loading.py DIR     (numpy, pillow)
+  the lifts: loading-shots.mjs DIR clear mthood-day,star-day,... (and sunset, night), then paint-loading.py DIR lifts"""
+import json, numpy as np, os, sys; from PIL import Image, ImageFilter
 from concurrent.futures import ProcessPoolExecutor
 ART=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../public/art'); ld=lambda f:np.asarray(Image.open(os.path.join(sys.argv[1],f)).convert('RGB')).astype(np.float32)/255; W3=np.array([.3,.6,.1],np.float32); ss=lambda t:(lambda t:t*t*(3-2*t))(np.clip(t,0,1))
 def strokes(a,r):
@@ -35,5 +36,38 @@ def paint(v):
     haze=np.exp(-((y-hz)/.10)**2)*(.05+.08*near)*(v!='heather'); out=out*(1-haze)+np.array([1.,.80,.66],np.float32)*haze
     out=out*(1-m)+sky*m; out+=np.random.default_rng(1).normal(0,.006,(H,W,1)).astype(np.float32); im=Image.fromarray((np.clip(out,0,1)*255).astype(np.uint8)); im.save(f'{ART}/{v}.webp',quality=84,method=6)
     return v
-if __name__=='__main__':
-    with ProcessPoolExecutor(4) as p: print(*p.map(paint,VIEW))
+# The lifts (tools/views.mjs, PHOTOS) come by day, at sunset and at night, each with its own colours from darkest to brightest and its own sky from top to horizon.
+AT=[0,.12,.28,.45,.62,.76,.87,1]
+TONES={'day':[[18,34,46],[30,58,78],[58,94,136],[98,136,188],[146,178,222],[190,210,236],[238,236,234],[255,253,246]],
+ 'sunset':[[16,30,44],[28,50,74],[58,86,128],[104,130,176],[158,176,208],[200,202,212],[251,221,180],[255,238,208]],
+ 'night':[[9,15,34],[16,27,56],[33,50,92],[66,80,126],[128,124,148],[206,178,162],[250,220,178],[255,244,218]],
+ 'moon':[[9,16,36],[17,31,62],[34,56,102],[56,84,138],[84,114,170],[116,146,198],[150,176,220],[190,208,238]]}
+SKIES={'day':[[38,92,170],[72,132,202],[124,176,224],[182,212,236],[222,234,240]],'sunset':[[33,56,107],[71,107,163],[143,158,194],[230,184,168],[255,204,153]],
+ 'night':[[8,14,38],[14,25,62],[26,43,94],[46,66,124],[74,90,146]],'moon':[[8,14,38],[14,25,62],[26,43,94],[46,66,124],[74,90,146]]}
+SUN={'day':(-.55,.66),'sunset':(-.84,.53),'night':(-.42,.68)}
+def lift(v):
+    kind=v.split('-')[1]; q={'day':'clear'}.get(kind,kind); f=f'{v}-{q}'; info=json.load(open(os.path.join(sys.argv[1],f+'.json'))); see,pink,green=[ld(f'{f}-{n}.png') for n in ('see','pink','green')]
+    m=np.clip((pink[...,0]-green[...,0]+green[...,1]-pink[...,1]+pink[...,2]-green[...,2])/3,0,1)[...,None]; H,W,_=see.shape; big=H/1440
+    glare=np.dstack([green[...,0],pink[...,1],green[...,2]])*m if kind=='night' else 0 # (what lamps add in front of the sky)
+    land=np.clip((pink-m*np.array([1,0,1],np.float32))/np.maximum(1-m,.02),0,1)*(m<.98); pal='moon' if kind=='night' and info['shut'] and v!='blue-night' else kind; y=np.linspace(0,1,H,dtype=np.float32)[:,None,None]; x=np.linspace(0,1,W,dtype=np.float32)[None,:,None]
+    raw=land@W3; solid=raw[m[...,0]<.05]; lo,hi=np.percentile(solid,[1,99.3]); hi=max(hi,{'day':.8,'sunset':.62,'night':.5,'moon':.2}[pal])*(1.05 if kind=='day' else 1); warm=land[...,0:1]-land[...,2:3]
+    dab=strokes(land,max(2,round(3*big))); land=dab*.62+land*.38; l=np.clip(((land@W3)[...,None]-lo)/(hi-lo),0,1)
+    fine=np.asarray(Image.fromarray((np.clip(raw,0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14*big))).astype(np.float32)/255; l=np.clip(l+((raw-fine)/hi*{'day':1.3,'sunset':.5}.get(kind,.3))[...,None]*ss((l-.55)/.2),0,1) # (ridges and ripples in the snow stay in sight)
+    if kind=='sunset': l=np.clip(l+ss(warm/.12)*.10*(l>.45)-.03,0,1)
+    if pal=='night': l=l**.86
+    tone=np.dstack([np.interp(l[...,0],AT,np.array(TONES[pal],np.float32)[:,i]/255) for i in range(3)]).astype(np.float32); own={'day':.5,'sunset':.32,'night':.38,'moon':.27}[pal]
+    hue=np.clip(land/np.maximum((land@W3)[...,None],.03)*(tone@W3)[...,None],0,1); rich=ss((land.max(-1,keepdims=True)-land.min(-1,keepdims=True))/np.maximum(land.max(-1,keepdims=True),.05)/.75-(.18 if kind=='day' else .35)) # painted things (huts, seats, signs) keep more of their own colour than snow and trees do
+    own=own+(.8-own)*rich*(l>.1); out=tone*(1-own)+hue*own
+    hz=info['hz']; k=np.clip(1-(hz-y)/max(.5,hz*.95),0,1); sc=np.array(SKIES[pal])/255; sky=np.stack([np.interp(k[:,0,0],[0,.35,.62,.82,1],sc[:,i]) for i in range(3)],-1)[:,None,:].astype(np.float32)*np.ones((1,W,1),np.float32)
+    side=sum(a*b for a,b in zip(info['right'],SUN[kind])); to=sum(a*b for a,b in zip(info['ahead'],SUN[kind])); sun=.5+np.sign(side)*.5 if to<.75 else .5+side
+    if kind=='sunset': sky*=1.06-.16*abs(x-sun); sky+=np.exp(-((x-sun)**2/.16+(y-hz)**2/.05))*np.array([.16,.015,.03],np.float32)
+    if kind=='day': sky+=np.exp(-((x-sun)**2/.3+(y-hz)**2/.12))*.07
+    if kind=='night': # the game's own stars, a little brighter
+        dark=np.asarray(Image.fromarray((see*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(7))).astype(np.float32)/255; sky+=np.clip(see-dark-.03,0,1)*2.2*(m>.98)*(np.abs(glare).max(-1,keepdims=True)<.02)
+    soft=np.asarray(Image.fromarray((np.clip(raw,0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4*big))).astype(np.float32)/255; line={'day':2.6,'sunset':3.4,'night':4,'moon':7}[pal]
+    ink=np.clip((soft-raw-.035*hi)*line,0,.75)[...,None]*(m<.5); out=out*(1-ink)+np.array({'day':[.10,.20,.34],'sunset':[.13,.20,.33]}.get(kind,[.04,.07,.16]),np.float32)*ink # a fine dark line round whatever stands out
+    out=out*(1-m)+sky*m; out=1-(1-np.clip(out,0,1))*(1-np.clip(glare*1.15,0,1)); out+=np.random.default_rng(1).normal(0,.006,(H,W,1)).astype(np.float32)
+    os.makedirs(ART+'/lifts',exist_ok=True); Image.fromarray((np.clip(out,0,1)*255).astype(np.uint8)).save(f'{sys.argv[3] if len(sys.argv)>3 else ART+"/lifts"}/{v}.webp',quality=82,method=6); return v
+if __name__=='__main__': # DIR alone paints the four old views; DIR lifts [OUT] paints every lift photographed in DIR
+    some=sorted({f.rsplit('-',1)[0] for f in os.listdir(sys.argv[1]) if f.endswith('.json')}) if sys.argv[2:3]==['lifts'] else None
+    with ProcessPoolExecutor(4) as p: print(*(p.map(lift,some) if some else p.map(paint,VIEW)))

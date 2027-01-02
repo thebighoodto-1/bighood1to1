@@ -13,20 +13,21 @@ button.main:hover { background: #ffc994; }
 
 /* while the mountain loads */
 #loading { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: linear-gradient(#21386b, #476ba3 38%, #e0a89c 58%, #33476a 60%, #101c2c); transition: opacity .9s ease; }
-/* five views, 4 s each, round and round. Only opacity and transform move, which browsers animate without the page's own thread: it is busy building the mountain.
+/* five views (index.html picks them), 4 s each, round and round. Only opacity and transform move, which browsers animate without the page's own thread: it is busy building the mountain.
    Each picture fades in over the one before it, which goes once it is covered; the last fades away to show the first, which is always there */
 #loading figure { position: absolute; inset: 0; margin: 0; overflow: hidden; animation: 20s linear infinite both view; animation-delay: calc(4s * var(--n)); }
 #loading figure:first-child { animation: none; }
 #loading figure:last-child { animation-name: last-view; }
 #loading figure:nth-child(1) { --n: 0; } #loading figure:nth-child(2) { --n: 1; } #loading figure:nth-child(3) { --n: 2; } #loading figure:nth-child(4) { --n: 3; } #loading figure:nth-child(5) { --n: 4; }
 #loading img { width: 100%; height: 100%; object-fit: cover; object-position: 55% 45%; transform-origin: 59% 38%; animation: 20s linear infinite both approach; animation-delay: calc(4s * var(--n)); }
-#loading figcaption { position: absolute; right: clamp(24px, 6vw, 96px); top: clamp(24px, 8vh, 90px); font-size: clamp(14px, 1.3vw, 19px); font-weight: 500; text-shadow: 0 1px 14px #0d1f40b0; }
+#loading figcaption { position: absolute; z-index: 1; right: clamp(24px, 6vw, 96px); top: clamp(24px, 8vh, 90px); font-size: clamp(14px, 1.3vw, 19px); font-weight: 600; text-shadow: 0 1px 3px #0d1f40c0, 0 1px 14px #0d1f40; }
 #loading figure:first-child figcaption { animation: 20s linear infinite first-name; }
 @keyframes view { 0% { opacity: 0; } 4%, 24% { opacity: 1; } 24.01%, 100% { opacity: 0; } }
 @keyframes last-view { 0% { opacity: 0; } 4%, 20% { opacity: 1; } 24%, 100% { opacity: 0; } }
 @keyframes first-name { 0%, 20% { opacity: 1; } 24%, 96% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes approach { from { transform: scale(1); } 24%, 100% { transform: scale(1.07); } }
 #loading::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(#08121f00, #08121fd9); }
+#loading figure::after { content: ''; position: absolute; inset: 0 0 60%; background: linear-gradient(#0a1a3aa6, #0a1a3a00); } /* (so the words stay readable on sunlit snow) */
 #loading.gone { opacity: 0; pointer-events: none; }
 #loading .title { position: absolute; z-index: 1; left: clamp(24px, 6vw, 96px); top: clamp(24px, 8vh, 90px); text-shadow: 0 2px 24px #0d1f4080; }
 #loading small { font-size: clamp(14px, 1.3vw, 19px); font-weight: 500; }

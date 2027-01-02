@@ -3,7 +3,7 @@
 import { settings, onChoice } from './settings.js';
 import { elevation, kept, LEVELS, mark, safe, speedOf, speedUnit, trick } from './words.js';
 
-export const VERSION = 'v80';
+export const VERSION = 'v81';
 const starter = map => `<kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> jump <kbd>Shift</kbd> tuck ${map ? '<kbd>M</kbd> map ' : ''}<kbd>H</kbd> all controls`;
 const keyed = text => text.replace(/^Press (\w+) to (\w)/, (_, k, c) => `<kbd>${k}</kbd> ${c.toUpperCase()}`); // "Press L to get on": the key, then what it does
 

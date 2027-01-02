@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v80** (floodlights of many colours). Before it: v79 (night skiing), v78 (music), v77 (v76 with Blue's rope back; v76: the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty), v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v81** (random loading pictures of every lift). Before it: v80 (floodlights of many colours), v79 (night skiing), v78 (music), v77 (v76 with Blue's rope back; v76: the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty), v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -25,6 +25,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Next up:** nothing asked for; see section 14.
 
+- **2027-01-02, v81, loading pictures of every lift.** Owner: "Game will show random photos at every lift, preferably showing terminals, tower and chairlift in one photo. 3 types", sunset, day and night. Now 33 new pictures: all 11 lifts in each light, from a different spot each, painted in the style they like. Each load shows five at random: at least one of each light, no place twice, nothing seen before until all have been (remembered in the browser). The five old pictures stay in the mix. Still 20 s. Blue has no chairs, and closed lifts stand in moonlight. Checked: 60 tests, every picture looked at, the loading screen on the built page, keys. Only the five chosen are downloaded (about 1.3 MB a visit).
 - **2027-01-02, v80, lamp colours.** Owner sent a photo of Meadows lit up at dusk: "Make the lights more like this varied colors". Every mast now has its own bulb: amber, gold, peach, white, or white with a touch of violet, read off the photo; mostly warm, pale ones round Easy Rider as in the photo. Snow, trees, skier and spray take the colour of the lamp by them, paler than the lamp itself looks, and glares are a bit bigger. Checked: 58 tests, keys at night at 48,000 Hz and by day with no sound device, screenshots. Drawing cost unchanged in software. *Not changed:* the photo's blue dusk sky, its lit car park and tail lights (offered).
 - **2027-01-02, v79, night skiing.** Owner: floodlights and night skiing "like the real lit up runs", only certain lifts, floodlights not overplaced or in lines (the map's runs have no width), realistic night light, a helmet light; then "no helmet strap, just a light". New sky `night` (menu, or `?sky=night`). Open: Mt. Hood Express, Stadium, Buttercup, Daisy, Easy Rider (resort's operations page, cloudserv.skihood.com, read today); the others stand still, empty and dark and say "closed at night". Lit: the 25 runs tagged as lit in OpenStreetMap (`LIT` in `runs.js`; Whoopee and Gingivitis have conflicting tags there, kept as lit). Width is measured out to the trees on both sides, then 95 masts go where each lights the most dark snow (section 11); they stand there by day too. Moon, stars, lit windows, helmet light (T). Map marks lit runs and closed lifts; you start on Chunky Swirly. Checked: 57 tests, keys by day and night at 48,000 Hz and with no sound device, all five night lifts ridden, a closed one refused, screenshots, day pictures beside v78. Cost in software drawing: day within 3% of v78, night the same as day. *Unconfirmed:* real frame rate, and flicker of distant lamps in motion. *Mine, not surveyed:* where each mast stands, its height and how bright it is.
 - **2027-01-02, v78, music.** Owner: "Add some chill good music for loading, chairlift rides, skiing, etc and source for music if u need". Ten lo-fi songs by HoliznaCC0, public domain (CC0, read on each song's page), from Free Music Archive, 20 MB in `public/music`, streamed one at a time. First Snow opens on the loading screen and carries into the first run; six songs for skiing, four gentler ones for the chair; softer behind the map and menu. Menu: volume, song name, "Next song"; N mutes it too. Browsers that refuse music before a click show "Click or press a key for music". Chosen by measuring (beat, brightness, loudness, no voices found), **not by ear**: ask the owner which to drop. Checked: 53 tests, `tools/music.mjs` on the built game with and without a click first, keys at 48,000 Hz and with no sound device, screenshots. *Unconfirmed:* how it sounds, Safari.
@@ -81,7 +82,7 @@ npm run preview    # serves dist/, so build first or you will test stale code
 ## 4. Architecture
 
 ```
-index.html                 loading screen and the empty places the interface fills; its pictures are in public/art
+index.html                 loading screen (its small script picks five pictures from public/art and public/art/lifts) and the empty places the interface fills
 src/main.js                load a world, build everything, frame loop, key actions
 src/scene.js               renderer, lights, film response, air, and the ground light every surface reads (global shader patches)
 src/shadows.js             three sun shadow maps: moving things each frame, still ones near (90 m) and far (420 m) now and then
@@ -111,9 +112,10 @@ public/data/               terrain packs, terrain-manifest.json, meadows-osm.jso
 public/models/skier.glb    Meshy model
 public/bake/               browser tools that download the data
 public/ski/index.html      stub left from the early /ski/ physics test, redirects to ?park
-test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, night, sound, music, ui
+test/                      physics, camera, meter, trees, occlusion, horizon, lifts, base, light, night, loading, sound, music, ui
 tools/                     shots.mjs OUT views [--query sky=storm], views.mjs (viewpoints), rides.mjs, tree-bench.mjs, listen.mjs, pace.mjs (cost on the move),
-                           keys.mjs (do the keys work, at any sound rate; run it before every release; add `night` for the night sky), music.mjs [OUT] (is the right song on), bake-music.sh (readies songs)
+                           keys.mjs (do the keys work, at any sound rate; run it before every release; add `night` for the night sky), music.mjs [OUT] (is the right song on), bake-music.sh (readies songs),
+                           loading-shots.mjs then paint-loading.py (the loading pictures; spots are PHOTOS in views.mjs)
 ```
 
 **Start-up order (order matters):** load terrain packs → scene → OSM → build lift lines → `gradeLifts` (level station pads, edits the height grids) → `line.settle()` → classify runs, run map → builder worker (**takes a copy of the grids**, so all grading must be done first) → forest, terrain view, sky, forest view, lift views → rider → `await model.ready` → `restart()` → `warmUp()` → the rest of the loading screen's 20 s → loop. The pictures change by CSS alone (opacity and transform), because the page's own thread is busy.
@@ -389,6 +391,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v78 | music: ten lo-fi songs for loading, skiing and the chair |
 | v79 | night skiing: floodlit runs, five night lifts, moon and stars, helmet light |
 | v80 | floodlights in amber, gold, peach and white, after the owner's photo |
+| v81 | loading screen shows five random pictures out of 38: every lift by day, at sunset and at night |
 
 ## 14. Outstanding goals
 

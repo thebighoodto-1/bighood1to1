@@ -59,6 +59,23 @@ const LOADING = {
     const y = h(x, z) + 14; g.camera.zoom = 1.35; g.camera.updateProjectionMatrix(); return { eye: [x, y, z], to: [-2200, y + (1560 - y) * 0.72, -4500], stand: [x + 30, 0, z + 30] }; }`,
 };
 
+// Every lift by day, at sunset and at night, with its terminal, a tower and chairs in one picture. From further back with a longer lens (`far`) or close by
+// (`near`); top or bottom station; side = which side of the rope you stand on. [end, distance, side, zoom, up?, aim along the rope?, aim across?, aim height?]
+const far = (end, side, zoom, up = 7, ao = 16, as = 2, au = 5) => [end, 78, 26 * side, zoom, up, ao, as * side, au], near = (end, side, zoom = 1.25, up = 4, ao = 13, as = -1, au = 6) => [end, 46, 20 * side, zoom, up, ao, as * side, au], back = (side, zoom, end = 0) => [end, -24, 16 * side, zoom, 6, 30, 3 * side, 7];
+const PHOTOS = {
+  mthood: ['Mount Hood Express', near(1, 1), far(0, -1, 2.3), near(1, -1)], star: ['Shooting Star Express', near(1, 1), far(1, -1, 2.2), far(0, -1, 2.3)],
+  cascade: ['Cascade Express', near(1, -1), near(1, 1, 1.3), far(1, 1, 2.1)], hoodriver: ['Hood River Express', near(1, -1), far(1, 1, 2.2), far(0, -1, 2.2)],
+  stadium: ['Stadium Express', far(0, 1, 2), far(0, -1, 2.1), far(1, 1, 2.2)], vista: ['Vista Express', near(1, 1, 1.1), far(0, -1, 2.1), far(1, -1, 1.9)],
+  buttercup: ['Buttercup', far(1, -1, 2.3), far(0, 1, 2.3), far(0, -1, 2.3)], daisy: ['Daisy', near(1, 1, 1.25), far(0, 1, 2.1), far(1, -1, 1.9)],
+  easyrider: ['Easy Rider', near(1, 1, 1.4), far(0, -1, 2.3), near(1, 1, 1.5)], heather: ['Heather', back(1, 1.3), far(1, -1, 2.3), back(-1, 1.3)],
+  blue: ['Blue', back(1, 1.3), near(1, -1, 1.15), far(0, -1, 2.5)],
+};
+const photo = (n, [end, out, side, zoom, up, ao, as, au]) => `(g) => {
+  const l = g.lifts.find(l => l.line.name === ${JSON.stringify(n)}), L = l.line, h = g.world.height, c = L.centre(${end} ? L.length : 0), d = ${end} ? -1 : 1, at = (a, b) => [c.x + c.fx * d * a - c.fz * d * b, c.z + c.fz * d * a + c.fx * d * b];
+  const [x, z] = at(${out}, ${side}), [tx, tz] = at(${ao}, ${as}), [sx, sz] = at(${out} + ${Math.sign(out) * 12}, ${side} * 1.5), y = h(c.x, c.z); g.camera.zoom = ${zoom}; g.camera.updateProjectionMatrix();
+  return { eye: [x, Math.max(h(x, z) + 2, y + ${up}), z], to: [tx, y + ${au}, tz], stand: [sx, 0, sz], lift: l, from: ${end} ? L.length - 27 : 27 }; }`;
+for (const [k, [n, ...three]] of Object.entries(PHOTOS)) three.forEach((v, i) => { LOADING[`load-${k}-${['day', 'sunset', 'night'][i]}`] = photo(n, v); });
+
 export const VIEWS = {
   // night skiing: use with --query sky=night
   'night-top': `(g) => { const l = g.lifts[0].line, c = l.centre(l.length - 60), x = c.x + c.fz * 45, z = c.z - c.fx * 45; return { eye: [x, g.world.height(x, z) + 9, z], to: [x - c.fx * 200, g.world.height(x, z) - 52, z - c.fz * 200], stand: [x - c.fx * 16 + c.fz * 6, 0, z - c.fz * 16 - c.fx * 6] }; }`,

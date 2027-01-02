@@ -1,4 +1,4 @@
-// The screen while the mountain loads: views taken in the game itself (they change by style.css alone), and how far along we are.
+// The screen while the mountain loads: painted views from the game itself (index.html picks five, style.css alone changes them), and how far along we are.
 // Loading is heavy work on the page's own thread, so step() lets the browser paint before the next stretch of it.
 // It always stays up for 20 s (the owner's choice), so every view gets its turn; the bar never runs ahead of that clock.
 const LASTS = 20000, painted = () => new Promise(go => { const late = setTimeout(go, 90); requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); go(); })); }); // (a hidden tab never paints: go on anyway)

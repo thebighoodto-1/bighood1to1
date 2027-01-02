@@ -1,16 +1,25 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meadows Ski</title>
-<meta name="description" content="Ski Mt. Hood Meadows, Oregon, on the real terrain."><link rel="preload" as="image" href="/art/hood.webp"></head>
+<meta name="description" content="Ski Mt. Hood Meadows, Oregon, on the real terrain."></head>
 <body>
 <div id="loading">
-  <div class="views">
-    <figure><img src="/art/hood.webp" alt="Mt. Hood at sunset, seen from below Mt. Hood Meadows"><figcaption>Mt. Hood</figcaption></figure>
-    <figure><img src="/art/cascade.webp" alt="The top station of Cascade Express at sunset, with the hills fading to the horizon"><figcaption>Top of Cascade Express</figcaption></figure>
-    <figure><img src="/art/vista.webp" alt="Chairs and towers of Vista Express running down the mountain"><figcaption>Vista Express</figcaption></figure>
-    <figure><img src="/art/heather.webp" alt="Mt. Hood at the head of Heather Canyon"><figcaption>Heather Canyon</figcaption></figure>
-    <figure><img src="/art/horizon.webp" alt="Forested ridges at sunset, with Mt. Jefferson on the horizon"><figcaption>South to Mt. Jefferson</figcaption></figure>
-  </div>
+  <div class="views"></div>
+  <script>
+    // Five pictures, different every time: lifts by day, at sunset and at night, at least one of each, no place twice, and nothing seen before until all have been.
+    // Written here and not in src/, so the first one shows at once. Made by tools/loading-shots.mjs and tools/paint-loading.py.
+    (() => {
+      const lifts = { mthood: 'Mt. Hood Express', star: 'Shooting Star Express', cascade: 'Cascade Express', hoodriver: 'Hood River Express', stadium: 'Stadium Express', vista: 'Vista Express', buttercup: 'Buttercup', daisy: 'Daisy', easyrider: 'Easy Rider', heather: 'Heather Canyon', blue: 'Blue' };
+      const lights = { day: 'by day', sunset: 'at sunset', night: 'at night' }, all = [['hood', 'Mt. Hood'], ['cascade', 'Cascade Express'], ['vista', 'Vista Express'], ['heather', 'Heather Canyon'], ['horizon', 'South to Mt. Jefferson']].map(([f, name]) => ({ file: f, name, light: 'sunset' }));
+      for (const k in lifts) for (const light in lights) all.push({ file: `lifts/${k}-${light}`, name: lifts[k], light });
+      let seen = []; try { seen = JSON.parse(localStorage.getItem('views')) || []; } catch { /* private window */ }
+      const chosen = [], mix = a => a.map(v => [Math.random() + (seen.includes(v.file) ? 1 : 0), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+      for (const light of [...Object.keys(lights), '', '']) chosen.push(mix(all).find(v => (!light || v.light === light) && !chosen.some(c => c.name === v.name)));
+      const show = chosen.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), now = show.map(v => v.file); seen = [...seen.filter(f => !now.includes(f)), ...now];
+      try { localStorage.setItem('views', JSON.stringify(seen.length >= all.length - 4 ? now : seen)); } catch { /* private window */ }
+      document.querySelector('.views').innerHTML = show.map((v, i) => `<figure><img src="art/${v.file}.webp" fetchpriority="${i ? 'low' : 'high'}" alt="${v.name} ${lights[v.light]}"><figcaption>${v.name}</figcaption></figure>`).join('');
+    })();
+  </script>
   <div class="title"><small>Mt. Hood, Oregon</small><h1>Meadows Ski</h1></div>
   <div class="foot">
     <p class="keys"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> + steer to stop</span><span><kbd>Space</kbd> Hold, let go to jump</span><span><kbd>Shift</kbd> Tuck</span><span><kbd>M</kbd> Trail map</span><span><kbd>H</kbd> All controls</span></p>
