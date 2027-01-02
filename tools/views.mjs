@@ -82,3 +82,8 @@ export const VIEWS = {
   lodge: `(g) => ({ eye: [110, g.world.height(110, 130) + 22, 130], to: [-10, g.world.height(-10, -10) + 5, -10] })`, 'lodge-snow': `(g) => ({ eye: [30, g.world.height(30, -95) + 2, -95], to: [0, g.world.height(0, 0) + 6, 0] })`,
   ...LOADING, // last: their zoom stays on
 };
+
+// the older lifts: each station from the side you board or leave on, from the other side, from behind and from under the rope; then a tower head and a chair
+const old = (k, n, i) => { for (const [e, t] of [['bottom', 0], ['top', 1]]) Object.assign(VIEWS, { [`${k}-${e}`]: lift(n, t, t ? -13 : 13, 20, 0, -1.5), [`${k}-${e}-2`]: lift(n, t, t ? 14 : -14, 15, 0, -1.5), [`${k}-${e}-3`]: lift(n, t, 7, -15, 0, -1), [`${k}-${e}-4`]: lift(n, t, 0.6, 30, -1, -1) }); VIEWS[`${k}-tower`] = tower(n, i, 7, 5, 0.5, -1); VIEWS[`${k}-tower-2`] = tower(n, i, 16, 9, -5, -3.5); VIEWS[`${k}-chair`] = chair(n, 3.6, 2.6, -1.4); VIEWS[`${k}-chair-2`] = chair(n, -3.4, 2.4, -1.4); };
+for (const [k, n, i] of [['butter', 'Buttercup', 2], ['daisy', 'Daisy', 5], ['easy', 'Easy Rider', 5], ['heather', 'Heather', 6], ['blue', 'Blue', 9]]) old(k, n, i);
+VIEWS['blue-brow'] = tower('Blue', 24, -6, -34, 2, -3); VIEWS['blue-ramp'] = lift('Blue', 1, -26, 2, 3, -3); VIEWS['blue-brow-2'] = tower('Blue', 27, 14, 7, 3, -5); VIEWS['butter-carpet'] = lift('Buttercup', 0, 7, -12, 0, -3);

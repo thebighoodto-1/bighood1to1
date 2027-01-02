@@ -6,10 +6,11 @@ import { look, built } from '../kit/build.js';
 
 const STEEL = look('galv', 0xe9ecee, { snow: 0.45 }), DULL = look('galv', 0xb9bfc2, { snow: 0.2 }), ALU = look('galv', 0xffffff), LINER = look('rubber', 0x1c1d1f), DARK = look('paint', 0x2b2f33), GRATE = look('grate', 0xd8dde0), PLATE = look('paint', 0xf0efe8), BOLT = look('galv', 0x8f9598);
 export const TRAIN = 1.45; // how far the wheels reach either side of a tower
-const WHEEL = 0.185, SPACE = 0.4;
+export const WHEEL = 0.185;
+const SPACE = 0.4;
 
 /** One wheel: cast aluminium hub and flanges round a grooved rubber liner. Axle along x. */
-function wheel(b, x, y, z, lod) {
+export function wheel(b, x, y, z, lod) {
   if (lod) { b.drum(LINER, WHEEL, 0.06, x, y, z, 10); b.drum(ALU, WHEEL * 0.78, 0.075, x, y, z, 10); return; }
   b.turned(LINER, [[-0.034, WHEEL + 0.004], [-0.018, WHEEL + 0.004], [-0.008, WHEEL - 0.006], [0.008, WHEEL - 0.006], [0.018, WHEEL + 0.004], [0.034, WHEEL + 0.004]], x, y, z, 18);
   b.turned(ALU, [[-0.042, 0.03], [-0.02, 0.06], [-0.014, 0.125], [-0.038, 0.14], [-0.034, 0.18], [0.034, 0.18], [0.038, 0.14], [0.014, 0.125], [0.02, 0.06], [0.042, 0.03]], x, y, z, 18);
@@ -17,7 +18,7 @@ function wheel(b, x, y, z, lod) {
   b.drum(DULL, 0.026, 0.3, x - 0.09, y, z, 8); b.drum(BOLT, 0.034, 0.03, x + 0.055, y, z, 6);
 }
 /** A tapered pair of side plates pivoting in the middle: half width `w` along the rope, deepest over the pivot. */
-function rocker(b, lk, x, y, z, w, deep, thin, end, drop, lod) {
+export function rocker(b, lk, x, y, z, w, deep, thin, end, drop, lod) {
   const o = [[-w - end, drop - end], [-w * 0.5, drop - deep * 0.75], [0, -deep], [w * 0.5, drop - deep * 0.75], [w + end, drop - end], [w + end, drop + end], [w * 0.3, deep * 0.35 + drop * 0.3], [-w * 0.3, deep * 0.35 + drop * 0.3], [-w - end, drop + end]];
   if (lod) { b.plate(lk, [o[0], o[2], o[4], o[5], o[8]], thin * 2, x, y, z); return; }
   for (const s of [-1, 1]) b.plate(lk, o, 0.012, x + s * thin, y, z);

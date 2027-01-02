@@ -1,14 +1,15 @@
 // The lift as you see it: towers, terminals, haul rope, chairs and riders. Shapes live in chair.js, passenger.js, tower.js, terminal.js and halls.js.
 import * as THREE from 'three';
 import { V } from '../../../rider/materials.js';
-import { HANG } from './line.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signMaterial } from '../kit/signs.js';
 import { builtMaterial } from '../kit/material.js';
 import { chair } from './chair.js';
+import { OLDER, oldChair } from './oldChair.js';
 import { passenger, KINDS, JACKETS } from './passenger.js';
 import { buildTowers, pool, shape, dye } from './towers.js';
 import { terminal, farTerminal, parked } from './terminal.js';
+import { station } from './stations.js';
 
 // What is worth drawing: close enough, on screen, and not hidden behind a ridge. CLOSE and DETAIL swap in lighter shapes.
 const CHAIRS = 900, CLOSE = 38, DETAIL = 130, RIDERS = 220, TERMINALS = 2000;
@@ -34,8 +35,8 @@ function buildStations(root, line, world) {
     const c = line.centre(u), dir = u ? -1 : 1, y = line.cableY(u), site = new THREE.Group(), fx = c.fx * dir, fz = c.fz * dir; root.add(site);
     site.position.set(c.x, y, c.z); site.rotation.y = Math.atan2(fx, fz);
     const ground = (x, z) => world.height(c.x + fz * x + fx * z, c.z - fx * x + fz * z) - y, end = k => line.cableY(u ? L - k : k);
-    const o = { top: u > 0, floor: line.ground(u ? line.unload : line.load) - y, slope: (end(23) - end(17.5)) / 5.5, ground };
-    const near = terminal(line.spec, o), levels = [near.body, terminal(line.spec, { ...o, lod: 1 }).body, farTerminal(line.spec, o)].map(b => { const m = b.mesh(); m.visible = false; site.add(m); return m; });
+    const o = { top: u > 0, floor: line.ground(u ? line.unload : line.load) - y, slope: line.spec.fixed ? (end(line.flat[+(u > 0)] + 4) - end(line.flat[+(u > 0)] + 1)) / 3 : (end(23) - end(17.5)) / 5.5, ground }, make = line.spec.fixed ? station : terminal;
+    const near = make(line.spec, o), levels = [near.body, make(line.spec, { ...o, lod: 1 }).body, line.spec.fixed ? station(line.spec, { ...o, lod: 2 }).body : farTerminal(line.spec, o)].map(b => { const m = b.mesh(); m.visible = false; site.add(m); return m; });
     const signs = new THREE.Mesh(mergeGeometries(near.signs), words); signs.receiveShadow = true; site.add(signs); levels[2].castShadow = false;
     return { x: c.x, y, z: c.z, top: u > 0, site, levels, signs, ground };
   });
@@ -49,12 +50,12 @@ export function buildLiftView(scene, line, world) {
   const stations = buildStations(root, line, world);
 
   // chairs and the people on them: near, light and far versions of each, so a whole lift is a few draws
-  const { seats, chair: style, seat } = line.spec, N = line.count, lane = j => (j - (seats - 1) / 2) * 0.53, made = lod => shape(`chair ${seats} ${style} ${lod}`, () => chair(seats, style, seat, lod));
-  const near = pool(root, made(0), 24, { moving: true }), mid = pool(root, made(1), N, { moving: true }), far = pool(root, made(2), N, { moving: true, shadow: false });
-  const people = Array.from({ length: KINDS }, (_, i) => [pool(root, shape('person ' + i, () => passenger(i)), 40, { moving: true, colour: true }), pool(root, shape('light person ' + i, () => passenger(i, true)), N * seats, { moving: true, colour: true, shadow: false })]);
+  const { seats, chair: style, seat } = line.spec, N = line.count, lane = j => (j - (seats - 1) / 2) * 0.53, HANG = line.hang, made = lod => shape(`chair ${seats} ${style} ${lod}`, () => OLDER.includes(style) ? oldChair(style, HANG, seat, lod) : chair(seats, style, seat, lod));
+  const near = pool(root, made(0), 24, { moving: true }), mid = pool(root, made(1), N || 1, { moving: true }), far = pool(root, made(2), N || 1, { moving: true, shadow: false });
+  const people = Array.from({ length: KINDS }, (_, i) => [pool(root, shape('person ' + i, () => passenger(i)), 40, { moving: true, colour: true }), pool(root, shape('light person ' + i, () => passenger(i, true)), N * seats || 1, { moving: true, colour: true, shadow: false })]);
   const pools = [near, mid, far, ...people.flat()], coats = JACKETS.map(dye), local = V(0, 0, 0), hid = new Uint8Array(N);
   for (const t of stations) { // spare chairs on the parking rails
-    const spots = parked(line.spec, t.top).filter(([x, y, z]) => y - HANG - 0.3 > t.ground(x, z)); t.spare = [made(1), made(2)].map(g => { const m = new THREE.InstancedMesh(g, builtMaterial(), Math.max(1, spots.length)); m.count = spots.length; m.castShadow = m.receiveShadow = true; spots.forEach(([x, y, z, turn], i) => m.setMatrixAt(i, M.makeRotationY(turn).setPosition(x, y, z))); if (spots.length) t.site.add(m); return m; });
+    const spots = parked(line.spec, t.top).filter(([x, y, z]) => y - line.hang - 0.3 > t.ground(x, z)); t.spare = [made(1), made(2)].map(g => { const m = new THREE.InstancedMesh(g, builtMaterial(), Math.max(1, spots.length)); m.count = spots.length; m.castShadow = m.receiveShadow = true; spots.forEach(([x, y, z, turn], i) => m.setMatrixAt(i, M.makeRotationY(turn).setPosition(x, y, z))); if (spots.length) t.site.add(m); return m; });
   }
   let frame = 0;
   return {

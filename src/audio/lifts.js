@@ -27,6 +27,7 @@ export function createLiftSounds(G) {
   return ({ list, eye, dt }) => {
     const now = G.ctx.currentTime, ends = []; let near = null, mine = null;
     for (const l of list) {
+      if (!l.line.count) continue; // retired: silent
       const { line: L, chairs } = l, fixed = !!L.spec.fixed, k0 = l.ride.state && !l.ride.state.waiting ? l.ride.state.k : -1, pace = l.swing.rate;
       if (k0 >= 0) mine = l;
       // the drive end is the loud one

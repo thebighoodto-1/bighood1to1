@@ -6,12 +6,12 @@ import { gunzipSync } from 'node:zlib';
 import { parsePack } from '../src/world/meadows/pack.js';
 import { createMeadows } from '../src/world/meadows/terrain.js';
 import { createLine } from '../src/world/meadows/lift/line.js';
-import { LIFTS } from '../src/world/meadows/lift/lifts.js';
+import { LIFTS, withRetired } from '../src/world/meadows/lift/lifts.js';
 import { placeRocks, rockHit } from '../src/world/meadows/rocks.js';
 import { fenceLines } from '../src/world/meadows/fenceLines.js';
 import { classifyRuns } from '../src/world/meadows/runs.js';
 
-const osm = JSON.parse(readFileSync(new URL('../public/data/meadows-osm.json', import.meta.url))), { hit, free } = solid(() => -6);
+const osm = withRetired(JSON.parse(readFileSync(new URL('../public/data/meadows-osm.json', import.meta.url)))), { hit, free } = solid(() => -6);
 
 test('base: buildings are solid, clear of every run, and never trap you', () => {
   for (const b of Object.values(BUILDINGS)) assert.ok(hit([...out(b, 0.5 * (b.x0 + b.x1), b.z0 + 0.2).slice(0, 1), -8, out(b, 0.5 * (b.x0 + b.x1), b.z0 + 0.2)[1]]));

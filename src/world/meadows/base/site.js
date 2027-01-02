@@ -10,7 +10,6 @@ export const BUILDINGS = {
   link: { at: [0, 0], ...LODGE, x0: -14, x1: -4, z0: -2, z1: 7, top: 4.4 },
   south: { at: [0, 0], ...LODGE, x0: -4, x1: 46, z0: -3, z1: 13, top: 11 }, // the long one with dormers
   sahale: { at: [0, 0], ...LODGE, x0: 27, x1: 52, z0: -34, z1: -10, top: 9 },
-  daisy: { at: [-3, 107], ...turned(Math.atan2(-0.845, -0.535)), x0: -5, x1: 5, z0: -8, z1: 7, top: 5, porch: [3.5, 4.9] },
   rental: { at: [40, 105], ...turned(-3.05), x0: -15, x1: 15, z0: -6, z1: 6, top: 1 },
   tickets: { at: [68, 121], ...turned(-2.75), x0: -9, x1: 9, z0: -5, z1: 5, top: -5 },
   hutA: { at: [-13, -36], ...LODGE, x0: -3, x1: 3, z0: -2.2, z1: 2.2, top: 3 },
@@ -75,10 +74,9 @@ export function obstacles(ground) {
 export function solid(ground, downhill) {
   const cars = stalls(), things = obstacles(ground), blocks = Object.values(BUILDINGS).map(b => ({ b, r: Math.hypot(Math.max(-b.x0, b.x1), Math.max(-b.z0, b.z1)) + 1 }));
   const wall = (x, z, m) => { for (const { b, r } of blocks) { if ((x - b.at[0]) ** 2 + (z - b.at[1]) ** 2 > r * r) continue; const [u, w] = into(b, x, z); if (u > b.x0 - m && u < b.x1 + m && w > b.z0 - m && w < b.z1 + m) return b; } return null; };
-  const inPorch = (b, p) => { const [u, w] = into(b, p[0], p[2]); return Math.abs(u) < b.porch[0] && w > b.porch[1]; }; // the open mouth of a shed
   const hit = p => {
     if (p[0] < -75 || p[0] > 190 || p[2] < -65 || p[2] > 150) return false;
-    const b = wall(p[0], p[2], 0.35); if (b && p[1] < b.top && !(b.porch && inPorch(b, p))) return true;
+    const b = wall(p[0], p[2], 0.35); if (b && p[1] < b.top) return true;
     for (const o of things) { const dx = p[0] - o.x, dz = p[2] - o.z; if (dx * dx + dz * dz < o.r * o.r && p[1] < o.top + 0.9 && Math.abs(dx * o.cos - dz * o.sin) < o.w + 0.3 && Math.abs(dx * o.sin + dz * o.cos) < o.d + 0.3) return true; }
     if (p[0] < 20) return false;
     return cars.some(c => { const dx = p[0] - c.x, dz = p[2] - c.z; if (dx * dx + dz * dz > 7) return false; const s = Math.sin(c.turn), k = Math.cos(c.turn); return Math.abs(dx * k - dz * s) < 1.15 && Math.abs(dx * s + dz * k) < 2.5 && p[1] < ground(c.x, c.z) + 1.9; });

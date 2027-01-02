@@ -1,4 +1,4 @@
-// npm run build && node tools/rides.mjs 0,1 : rides those lifts (numbers in LIFTS) from bottom to top in the built game at four
+// npm run build && node tools/rides.mjs 0,1 : rides those lifts (numbers in LIFTS; 10 is Blue, which does not run) from bottom to top in the built game at four
 // times speed with drawing off, then pushes off with W for 14 s. Each lift takes about 20 s; run a few at once.
 import { preview } from 'vite'; import { createRequire } from 'node:module';
 const need = createRequire(import.meta.url); let pw; try { pw = need('playwright'); } catch { pw = need('/opt/node22/lib/node_modules/playwright'); }
@@ -9,7 +9,7 @@ p.on('pageerror',e=>errs.add('PAGE '+e.message)); p.on('console',m=>{ if(m.type(
 await p.goto(sv.resolvedUrls.local[0]); await p.waitForFunction(()=>window.game,null,{timeout:90000,polling:300});
 
 await p.evaluate(()=>{ game.renderer.setAnimationLoop(null); game.renderer.render=()=>{}; game.sound.update=()=>{}; });
-for (const n of (process.argv[2] || '0,1,2,3,4,5').split(',').map(Number)) console.log(JSON.stringify(await p.evaluate(async n=>{
+for (const n of (process.argv[2] || '0,1,2,3,4,5,6,7,8,9').split(',').map(Number)) console.log(JSON.stringify(await p.evaluate(async n=>{
   const l=game.lifts[n],L=l.line,c=L.centre(L.load),d=game.world;
   // stand just short of the loading spot, facing uphill
   const seat=L.place?.(L.load,true)||c; game.dropIn({x:c.x-c.fx*2,z:c.z-c.fz*2,heading:[c.fx,c.fz],speed:0.5});

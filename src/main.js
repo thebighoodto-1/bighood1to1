@@ -39,7 +39,7 @@ import { buildRunSigns } from './world/meadows/runSigns.js';
 import { createFreeCamera } from './camera/free.js';
 import { createSound } from './audio/sound.js';
 import { treeWind } from './world/meadows/trees/models.js';
-import { LIFTS } from './world/meadows/lift/lifts.js';
+import { LIFTS, withRetired } from './world/meadows/lift/lifts.js';
 import { createLine } from './world/meadows/lift/line.js';
 import { buildLiftView } from './world/meadows/lift/view.js';
 import { createSwing } from './world/meadows/lift/swing.js';
@@ -58,7 +58,7 @@ async function start() {
   const world = setWorld(inPark ? park : createMeadows(await loadPacks(`${import.meta.env.BASE_URL}data/`, (n, of) => loading.show('Downloading the mountain', 0.02 + 0.3 * n / of))));
   await loading.step('Setting up the light', 0.34);
   const { scene, camera, renderer, shadows } = createScene(inPark);
-  const osm = inPark ? null : await loadOsm(`${import.meta.env.BASE_URL}data/`);
+  const osm = inPark ? null : withRetired(await loadOsm(`${import.meta.env.BASE_URL}data/`));
   await loading.step('Putting up the lifts', 0.38);
   const lines = LIFTS.flatMap(spec => { const data = osm?.lifts?.find(l => l.name === spec.map); return data ? [createLine(world, data, spec)] : []; });
   if (!inPark) { gradeLifts(world, lines); for (const l of lines) l.settle(); } // station pads first (the builder copies the ground), then fit the ropes over it
@@ -94,14 +94,14 @@ async function start() {
   const respawn = () => { const help = s.assist; if (marker) Object.assign(s, JSON.parse(marker)); else reset(s, spawn); s.assist = help; restart(); };
   // drop in on the slope above Shooting Star's bottom terminal, or just short of any lift's loading line, facing it
   const aboveStar = () => { const c = lifts[1].line.centre(180), x = c.x - c.fz * 14, z = c.z + c.fx * 14, at = lifts[1].ride.spot(), l = Math.hypot(at.x - x, at.z - z); return { x, z, heading: [(at.x - x) / l, (at.z - z) / l], speed: 3 }; };
-  const toLift = l => { const q = l.ride.spot(); return { x: q.x - q.fx * 12, z: q.z - q.fz * 12, heading: [q.fx, q.fz], speed: 0 }; };
+  const toLift = l => { const q = l.ride.spot(); const d = l.line.spec.back ?? 12; return { x: q.x - q.fx * d, z: q.z - q.fz * d, heading: [q.fx, q.fz], speed: 0 }; };
   const places = [...(world.core ? world.spawns : []).map((at, i) => ({ key: `${i + 7}`, name: at.name.replace(/ \(.*/, ''), at: () => at })), ...(lifts[1] ? [{ key: '6', name: 'Above Shooting Star', at: aboveStar }] : [])];
   await loading.step('Drawing the trail map', 0.8);
   // everything stands still behind the loading screen, the map and the menu
   let ready = false; const paused = () => !ready || !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); meter.hush(); input?.release(); };
   const sound = createSound(); let menu = null, input = null;
   const chairs = (osm?.lifts || []).filter(l => l.type === 'chair_lift' && l.line.every(([x, z]) => x > world.core.x0 && x < world.core.x1 && z > world.core.z0 && z < world.core.z1))
-    .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours && (() => toLift(ours)) }; });
+    .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours?.line.count ? () => toLift(ours) : undefined, note: ours && `Retired in ${ours.line.spec.retired}` }; });
   const map = inPark ? null : createMap(world, at => { if (free.active) free.toggle(); dropIn(at); }, runs, { cover: woodland.cover, lifts: chairs, places, onToggle: wait });
   const openMap = () => { menu.close(); map?.toggle(bearing()); };
   menu = createMenu($('buttons'), { inPark, sound, onMap: openMap, onToggle: wait, onAssist: v => { s.assist = v; } });

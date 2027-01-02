@@ -2,7 +2,6 @@
 // from the swinging chair; Space hops off anywhere, and at the top you stand up and ski away with whatever speed you have.
 import * as THREE from 'three';
 import { reset } from '../../../ski/physics.js';
-import { HANG } from './line.js';
 
 const NEAR = 25;
 const TURN = new THREE.Quaternion(0, 1, 0, 0); // the rider model faces -z, the chair +z
@@ -17,7 +16,7 @@ export function createRide(world, line) {
     const x = side.x + c.fz * x0, z = side.z - c.fx * x0;
     return { x, z, y: world.height(x, z), fx: c.fx, fz: c.fz };
   };
-  const seatOf = c => seat.set(across, -HANG + 0.15, 0).applyQuaternion(c.q).add(off.set(c.x, c.y, c.z));
+  const seatOf = c => seat.set(across, -line.hang + 0.15, 0).applyQuaternion(c.q).add(off.set(c.x, c.y, c.z));
   const standUp = (s, x, y, z, heading, v) => {
     reset(s, { x, z, heading, speed: 0 });
     Object.assign(s, { p: [x, Math.max(y, world.height(x, z) + 0.95), z], v, grounded: false });
@@ -30,9 +29,10 @@ export function createRide(world, line) {
     get state() { return state; },
     cancel() { state = null; },
     /** L: get in line, but only from close by. You glide over to the loading spot. */
-    call(s) { if (!state && near(s)) state = { waiting: true }; },
+    call(s) { if (line.count && !state && near(s)) state = { waiting: true }; },
     /** Returns true while the lift, not the skis, is moving you. */
     update(s, chairs, inp, dt) {
+      if (!line.count) { if (near(s)) s.hint = `${line.spec.sign} is retired`; return false; }
       const at = spot();
       if (!state && !s.crashed && Math.hypot(s.p[0] - at.x, s.p[2] - at.z) < 5 && Math.abs(s.p[1] - at.y) < 3 && !(rest > 0)) state = { waiting: true };
       rest = Math.max(0, rest - dt);
@@ -59,9 +59,9 @@ export function createRide(world, line) {
         rest = 3; standUp(s, p.x + c.fx * 0.5, p.y + 0.3, p.z + c.fz * 0.5, [c.fx, c.fz], [v[0] + c.fx * 1.5, 1.8, v[2] + c.fz * 1.5]);
         return false;
       }
-      if (!c.up || c.u >= line.unload) { // the top: stand up and peel away to the side
-        const h = [rx + c.fx, rz + c.fz], l = Math.hypot(...h); h[0] /= l; h[1] /= l;
-        rest = 3; standUp(s, p.x + rx * 1.4, p.y + 0.2, p.z + rz * 1.4, h, [h[0] * 3.5, 0, h[1] * 3.5]);
+      if (!c.up || c.u >= line.unload) { // the top: stand up and peel away to the side, or go straight on down a ramp
+        const k = line.exit.turn, h = [rx * k + c.fx, rz * k + c.fz], l = Math.hypot(...h); h[0] /= l; h[1] /= l;
+        rest = 3; standUp(s, p.x + rx * line.exit.side, p.y + 0.2, p.z + rz * line.exit.side, h, [h[0] * 3.5, 0, h[1] * 3.5]);
         return false;
       }
       Q.copy(c.q).multiply(TURN);

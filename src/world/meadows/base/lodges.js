@@ -82,12 +82,6 @@ const MODELS = {
     slab(k, TAUPE, 35, 38.6, 2.8, 3.1, z1 - 0.4, -2.9); slab(k, BROWN, 34.8, 38.8, 5.8, 6.1, z1 - 0.4, -2.9); for (const s of [-1, 1]) k.at(36.8 + s * 1.7, 0, -6.6, () => glazing(k, -3.7, 3.7, 3.1, 5.8, 0, 6, 1, fine), s * Math.PI / 2); // a glazed bridge across to the long lodge
     signs.push([words('SAHALE LODGE', 640, 90, { ground: '#3a302b', ink: '#efe8d8', size: 0.62 }), 5.6, 0.8, 34, 6.2, z1 + 0.25, 0]);
   },
-  daisy(k, b, g, fine) {
-    const { x0, x1, z0, z1 } = b, f = (g(0, z0) + g(0, z1)) / 2, lo = f + 4.2, hi = f + 9.3, foot = f - 3;
-    for (const x of [x0, x1]) k.plate(TAN, [[z0, foot], [z1, foot], [z1, hi], [z0, lo]], 0.14, x, 0, 0); slab(k, TAN, x0, x1, foot, lo, z0 - 0.07, z0 + 0.07); slab(k, TAN, x0, x1, f + 5.2, hi, z1 - 0.07, z1 + 0.07); for (const s of [-1, 1]) slab(k, TAN, s > 0 ? x1 - 1.2 : x0, s > 0 ? x1 : x0 + 1.2, foot, f + 5.3, z1 - 0.07, z1 + 0.07);
-    k.box(look('paint', 0x17181a, { light: 0.35 }), x1 - x0 - 0.3, 5.2, 0.05, 0, f + 2.4, z1 - 2.5); const q = (x, z, d) => [x, lo + (hi - lo) * (z - z0) / (z1 - z0) + d, z]; k.skin(TIN, [z0 - 0.6, z1 + 0.6].map(z => [q(x0 - 0.4, z, 0.16), q(x1 + 0.4, z, 0.16)]), { inside: DARK, swap: true });
-    for (const x of [x0 - 0.4, x1 + 0.4]) k.bar(DARK, q(x, z0 - 0.6, 0.02), q(x, z1 + 0.6, 0.02), 0.08, 0.3); for (const z of [-4, 0.5]) for (const x of [x0, x1]) window(k, x + Math.sign(x) * 0.06, f + 2, z, 1.5, 1.1, Math.PI / 2, fine);
-  },
   rental(k, b, g, fine, signs) {
     const { x0, x1, z0, z1 } = b, f = Math.max(g(x0, z1), g(x1, z1), g(0, z0), g(x0, z0), g(x1, z0)) - 0.9, e = f + 3.5, r = f + 5.6, foot = f - 5; slab(k, PALE, x0, x1, foot, e, z0, z1); for (const x of [x0, x1]) k.plate(PALE, [[z0, e - 0.01], [z1, e - 0.01], [0, r]], 0.12, x + (x < 0 ? 0.07 : -0.07), 0, 0);
     k.skin(TANROOF, [[x0 - 0.6], [x1 + 0.6]].map(([x]) => [[x, e - 0.18, z1 + 0.8], [x, r + 0.12, 0], [x, e - 0.18, z0 - 0.8]]), { sharp: true, inside: DARK }); for (const x of [x0 - 0.6, x1 + 0.6]) for (const z of [z0 - 0.8, z1 + 0.8]) k.bar(look('paint', 0x5b4636), [x, e - 0.25, z], [x, r + 0.06, 0], 0.1, 0.32);

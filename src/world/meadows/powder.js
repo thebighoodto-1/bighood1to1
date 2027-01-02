@@ -69,7 +69,7 @@ export function createPowder(scene, world, material, state) {
     if (Math.abs(at.x - cx) > RECENTRE || Math.abs(at.z - cz) > RECENTRE || !win) { scroll(at.x, at.z); recentre(at.x, at.z); map.needsUpdate = true; }
     if (s.crashed) { press(at.x, at.z, 0.45, s.run?.groomed ? 0.07 : 0.4); last = [null, null]; map.needsUpdate = true; return; }
     if (!s.grounded || s.rail) { last = [null, null]; return; }
-    const packed = s.run?.groomed; // corduroy only takes a shallow line
+    const packed = s.run?.groomed || world.packed?.some(({ a, b, half }) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((at.x - a[0]) * dx + (at.z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(at.x - a[0] - dx * t, at.z - a[1] - dz * t) < half; }); // corduroy only takes a shallow line
     const depth = packed ? Math.min(0.05, 0.02 + s.skid * 0.015) : Math.min(0.45, 0.34 + s.skid * 0.05);
     [-1, 1].forEach((side, n) => {
       const ends = [-0.98, 0.98].map(z => { p.set(side * 0.19, 0, z).applyQuaternion(rider.quaternion).add(rider.position); return [p.x, p.z]; });

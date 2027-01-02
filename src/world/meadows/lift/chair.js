@@ -27,7 +27,7 @@ function strap(k, lk, path, wide, thick) { const rows = path.map((p, i) => { con
 function cushion(k, lk, w, h, d, x, y, z, tilt = 0) { k.at(x, y, z, () => k.box(lk, w, h, d, 0, 0, 0, Math.min(w, h, d) * 0.3), 0, tilt); }
 
 /** A tube through points [x, y, z, r], each corner rounded by its own r. */
-function hoop(k, lk, pts, radius, { sides, n, closed = false }) {
+export function hoop(k, lk, pts, radius, { sides, n, closed = false }) {
   const V = p => new THREE.Vector3(p[0], p[1], p[2]), m = pts.length, out = [];
   pts.forEach((p, i) => { const at = V(p), r = p[3] || 0; if (!closed && (i === 0 || i === m - 1) || !r) { out.push(at); return; }
     const a = V(pts[(i + m - 1) % m]), b = V(pts[(i + 1) % m]), from = at.clone().add(a.clone().sub(at).setLength(Math.min(r, at.distanceTo(a) * 0.5))), to = at.clone().add(b.clone().sub(at).setLength(Math.min(r, at.distanceTo(b) * 0.5)));

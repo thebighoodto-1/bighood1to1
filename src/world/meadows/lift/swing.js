@@ -1,10 +1,10 @@
 // Every chair is a damped pendulum under its grip: braking, speeding up, the bullwheels, towers and your own pumping swing it.
 import * as THREE from 'three';
-import { HANG } from './line.js';
 
-const G = 9.81, LEN = HANG - 0.3, DAMP = 0.35;
+const G = 9.81, DAMP = 0.35;
 
 export function createSwing(line) {
+  const LEN = line.hang - 0.3;
   const chairs = Array.from({ length: line.count }, () => ({ pitch: 0, roll: 0, pv: 0, rv: 0, vel: null, u: null, q: new THREE.Quaternion() }));
   const E = new THREE.Euler(0, 0, 0, 'YXZ');
   let last = null, clock = null, rate = 1; // the lift runs on its own clock, so its speed can change

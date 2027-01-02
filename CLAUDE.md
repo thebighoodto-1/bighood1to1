@@ -14,7 +14,7 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 ## 1. State right now
 
-- **Live on `main`: v75** (loading screen with five painted views, always 20 s). Before it: v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
+- **Live on `main`: v76** (the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon running, Blue standing empty). Before it: v75 (loading screen with five painted views, always 20 s), v73 (real land to the horizon, colours graded to the owner's photos, new chairs on Cascade and Hood River), v72 (new interface, trail map, loading screen, bold corduroy), v65 (the overhaul, owner said to push on 2027-01-01) with the dead controls fixed (v67) much cheaper trees (v68) and a cure for the stuck 13 fps (v69, v70) and trees of the right size (v71). v65 was the overhaul of light, snow, trees, lifts, base area and sound. Trees grow only in OpenStreetMap woodland.
 - The owner re-baked `meadows-osm.json` on 2026-12-31: 313 wood rings and 197 clearings.
 - **Frame rate:** the owner saw 23-30 fps in v63 with dips to about 10. v64 cut drawing time 41-51% in software rendering at three viewpoints, with matching screenshots. v65 cost more again; v68 takes 35-41% off in forest. The owner (on a Mac) then saw it stick at 13 fps: the graphics card turns slow until drawing pauses, which v70 does by itself (see the log).
 - **Unconfirmed:** whether the v61 lag-spike fix cured the spikes on the owner's machine.
@@ -23,8 +23,9 @@ Where this file and the code disagree, the code wins. Fix this file in the same 
 
 **Standing rule from the owner (2026-12-31): keep this log up to date.** In the same push as any change, add an entry at the top: what was done, what was checked, what is left or unconfirmed. Also record the owner's feedback when they play. Correct section 1 and any other part of this file the change makes untrue. Keep entries short; when there are more than about 15, fold the oldest into section 13.
 
-**Next up:** the older lifts (owner: "add the older lifts later").
+**Next up:** nothing asked for; see section 14.
 
+- **2027-01-02, v76, the older lifts.** Owner: "all the other lifts, use Liftblog for every single reference photo, NOTHING else", same detail, and Blue "but put no chairs on it", as it is discontinued and not all torn down. Buttercup (2017 quad), Daisy, Easy Rider and Heather Canyon run and can be ridden; ten stations, four tower heads and four chairs, each from its own Liftblog photos; speed, length, tower count and year from Liftblog's table. They never let go of the rope, so their chairs keep one slow speed through the stations. Blue has its motor room on three posts, 28 towers (seven leaning over the brow) and wooden ramp, no chairs, and says "retired" instead of boarding. **My choice:** no rope on Blue either, as a Liftblog comment says rope and chairs came off in summer 2025; easy to put back. Blue's route is not in the map data, so it is written in `lifts.js`. Ramps, Daisy's shed and Buttercup's carpet are trodden snow (`world.packed`). Also fixed: the snowmobiles' seats floated; fences keep clear of every lift line. Checked: 46 tests, every station, chair and tower beside the photos, all four ridden end to end, keys at 48,000 Hz and with no sound device, drawing cost the same as v75 (lodge 791 against 805 ms, Shooting Star 810 against 787). *Unconfirmed:* real frame rate.
 - **2027-01-02, v75, painted loading pictures.** Owner on v74: "I want the cartoon art style" the first picture had. The other four are now painted to match it: blue sky falling to pink and gold, golden snow in the sun, blue in the shade, navy trees, flat dabs of colour, fine dark outlines. Made by `tools/loading-shots.mjs` then `tools/paint-loading.py`; **any new loading picture should go through them.** Checked: 45 tests, build, each picture beside the first one, the loading screen on the built page.
 - **2027-01-02, v74, loading screen.** Owner: more views, "always 20sec": the top of Cascade looking out at the horizon, Vista's towers and lifts, Heather Canyon looking up at Mt. Hood, and a pure horizon. Now five pictures of 4 s each (the sunset Mt. Hood first, then those four), named at the top right, with a slow zoom. The screen always lasts 20 s, in the park too, longer only if loading is not done; the game and its keys wait behind it. Pictures were straight from the game (`load-*` in `tools/views.mjs`; painted since v75), 0.85 MB more to download. Checked: 45 tests, keys at 48,000 Hz and with no sound device, a picture of every view on the built page, gone at 20.6 s.
 - **2027-01-02, v73, horizon, colour, chairs.** Owner sent four photos (three sunset, one day): match the horizon colours, the fade into the distance and the colour grading; and make the Cascade and Hood River chairs less rounded, as in the photos. I first painted skylines past the map's edge; owner: "Instead just do actual terrain as far as eye can see, just lower res". Now: real ground to 205 km in three rings (80, 160, 320 m, earth's curve included) with forest from satellite land cover, 3.9 MB more to download; Jefferson, the Sisters, Adams, St. Helens and Rainier stand where they really are. Clear day and sunset follow colours read off the photos (`look` in `conditions.js`), sky `golden` is now called `sunset`. Distant forest is darker and bluer, land below about 3,000 ft is snowless. The chair is a broad flat-topped hoop with a lighter hoop behind the back. Checked: 45 tests, keys at 48,000 Hz and with no sound device, screenshots of all four skies and both chairs, the picture with and without skipping hidden land. Cost in software drawing: the same as v72 while skiing in woods (523 against 542 ms), 9 to 15% more in two wide views. *Unconfirmed:* real frame rate, and any flicker of very distant ridges in motion.
@@ -98,7 +99,8 @@ src/world/meadows/         terrain.js, heightfield.js, pack.js, spawns.js, view.
   build/                   builder.js, worker.js, chunk.js  (background thread)
   trees/                   forest.js (where), snowline.js, shapes.js, levels.js, models.js (texture, materials), pictures.js (far trees), view.js (drawing), shade.js
   lift/                    lifts.js (specs), sites.js (station layouts), line.js, ride.js, swing.js, earthworks.js, view.js, chair.js, passenger.js,
-                           tower.js, towers.js, terminal.js, halls.js (Cascade's buildings)
+                           tower.js, towers.js, terminal.js, halls.js (Cascade's buildings),
+                           stations.js, oldTower.js, oldChair.js (the older lifts)
 src/world/park/            course.js, view.js
 public/data/               terrain packs, terrain-manifest.json, meadows-osm.json
 public/models/skier.glb    Meshy model
@@ -215,7 +217,17 @@ Six express lifts, specs in `lift/lifts.js`. `map` must match the OSM lift name 
 | Stadium Express | 4 | 4.8 | 6.5 | 10 | omegaPad / lpa | Leitner-Poma 2011 |
 | Vista Express | 4 | 5.5 | 6.5 | 18 | omegaBack / omegaLP | Leitner-Poma 2004 |
 
-The other lifts in the map data are not built.
+The older lifts (v76), fixed to the rope, `fixed: true` in the specs. They come after the six in `LIFTS`, so key 6 keeps its lift.
+
+| Lift | Seats | m/s | Towers | Tower / chair | Notes |
+|---|---|---|---|---|---|
+| Buttercup | 4 | 2.0 | 5 | skytrac / skytrac | Skytrac 2017, loading carpet, drive on top |
+| Daisy | 2 | 2.54 | 15 | doppel / centre | 1972, shed by the lodge, ramp on top |
+| Easy Rider | 2 | 2.29 | 11 | riblet / bail | Riblet 1969, A-frame, you board out in front of it |
+| Heather Canyon | 2 | 2.38 | 17 | yan / yan | Yan, moved here 1996, drive on top |
+| Blue | 0 | - | 28 | riblet / none | 1967 to 2025 (`retired`): no chairs, no rope, cannot be ridden |
+
+Ropeway maths for both kinds is in `line.js`; what is solid and level at the old stations is in `sites.js` (`OLDER`, `PADS`) and must match the posts drawn in `stations.js`. Other lifts in the map data (surface lifts, neighbouring areas) are not built. **Liftblog is the only photo source the owner accepts for lifts.**
 
 **Required behaviour**
 - Real speeds and capacity; 1 m/s through terminals, accelerating out and braking in.
@@ -228,7 +240,7 @@ The other lifts in the map data are not built.
 
 **Drawing** (`lift/view.js`): frustum, distance and terrain-occlusion culling, instanced chairs, towers and riders, simple far versions, terminals merged by material, rope built on its own support points (an evenly spaced curve cuts corners over towers), sheave trains sheared to the rope slope.
 
-**Known:** all stations and towers are modelled on LIFTblog photos (for reference only, never in the repo). `tools/rides.mjs` rides any lift end to end; all six passed on 2027-01-01. At the top of Vista the ground rises on the side you peel off to, so steer left.
+**Known:** all stations and towers are modelled on LIFTblog photos (for reference only, never in the repo). `tools/rides.mjs` rides any lift end to end; all six passed on 2027-01-01, the four older ones on 2027-01-02. At the top of Vista the ground rises on the side you peel off to, so steer left.
 
 ## 8. Runs and snow
 
@@ -355,6 +367,7 @@ History worth knowing: physics was first prototyped as a self-contained page at 
 | v73 | real land to the horizon (205 km), colours graded to photos, flat-topped chairs on Cascade and Hood River |
 | v74 | loading screen with five views, always 20 s |
 | v75 | the loading pictures painted in the style of the first |
+| v76 | the older lifts: Buttercup, Daisy, Easy Rider, Heather Canyon, and Blue without chairs |
 
 ## 14. Outstanding goals
 
@@ -366,7 +379,7 @@ In rough priority. Confirm with the owner before starting a large one.
 4. **Steady 30 fps** while doing all of the above.
 5. **Photorealism** of terrain, snow and lighting.
 6. **Lifts:** all six express lifts are modelled from photos and ridden end to end (v65); get the owner's view.
-7. **Older lifts** (Buttercup, Daisy, Easy Rider, Heather Canyon): wanted, after the six express lifts are right.
+7. **Older lifts:** built in v76; get the owner's view.
 8. **Deferred:** real volumetric clouds you can move through, at different heights and sizes, with localized real-time weather and fog. Do not start until asked.
 
 **Known gaps**

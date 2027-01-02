@@ -4,7 +4,8 @@ import * as THREE from 'three';
 
 const SIZE = 2048, CELL = 96;
 const blank = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); blank.needsUpdate = true;
-export const runUniforms = { runMap: { value: blank }, runBox: { value: new THREE.Vector4(0, 0, 0, 0) } };
+export const PACKED = 4; // stretches of trodden snow at the old stations (ramps, loading mats): no loose powder, no rock showing. Ends of each, then half its width
+export const runUniforms = { runMap: { value: blank }, runBox: { value: new THREE.Vector4(0, 0, 0, 0) }, packed: { value: Array.from({ length: PACKED }, () => new THREE.Vector4()) }, packedHalf: { value: new Array(PACKED).fill(-99) } };
 
 export function createRunMap(world, runs) {
   const g = world.core, step = Math.max(g.x1 - g.x0, g.z1 - g.z0) / SIZE, data = new Uint16Array(SIZE * SIZE * 4), weight = new Float32Array(SIZE * SIZE);
@@ -31,6 +32,7 @@ export function createRunMap(world, runs) {
     }
   }
   const map = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+  (world.packed || []).slice(0, PACKED).forEach((p, i) => { runUniforms.packed.value[i].set(...p.a, ...p.b); runUniforms.packedHalf.value[i] = p.half; });
   runUniforms.runMap.value = map; runUniforms.runBox.value.set(g.x0, g.z0, 1 / (step * SIZE), 1 / (step * SIZE));
   return {
     /** The run under this spot, or null. Groomed runs win where two cross. */

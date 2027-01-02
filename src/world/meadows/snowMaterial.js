@@ -1,7 +1,7 @@
 // What the ground looks like, painted per pixel: groomed, skied-out, deep or wind-scoured snow, glitter, rock and forest floor.
 import { SINKS } from './heightfield.js';
 import * as THREE from 'three';
-import { runUniforms } from './runMap.js';
+import { runUniforms, PACKED } from './runMap.js';
 import { textures } from './kit/material.js';
 import { layerIndex } from './kit/surfaces.js';
 import { SNOWLINE, SNOW_ON_TREES } from './trees/snowline.js';
@@ -42,7 +42,8 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
   material.customProgramCacheKey = () => (patch ? 'powder' : cut ? 'cut' : 'ground');
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, powder.uniforms, runUniforms, textures(), { noiseMap: { value: noiseMap }, reliefMap: { value: relief }, sunDir: { value: sunDir.clone().normalize() } });
-    const dent = `uniform sampler2D deformMap; uniform vec4 hole; uniform highp sampler2D runMap; uniform vec4 runBox;
+    const dent = `uniform sampler2D deformMap; uniform vec4 hole; uniform highp sampler2D runMap; uniform vec4 runBox; uniform vec4 packed[${PACKED}]; uniform float packedHalf[${PACKED}];
+      float trodden(vec2 p) { float t = 0.0; for (int i = 0; i < ${PACKED}; i++) { vec2 a = packed[i].xy, d = packed[i].zw - a; float l = length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 0.01), 0.0, 1.0)); t = max(t, 1.0 - smoothstep(0.0, 1.5, l - packedHalf[i])); } return t; }
       vec4 runAt(vec2 p) { return textureLod(runMap, (p - runBox.xy) * runBox.zw, 0.0); }
       float fade(vec2 p) { return smoothstep(0.0, 5.0, min(min(p.x - hole.x, hole.z - p.x), min(p.y - hole.y, hole.w - p.y))); }
       float dent(vec2 p) { return (texture2D(deformMap, p / 64.0).r * 255.0 - 128.0) * 0.004; }
@@ -54,7 +55,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
           float ground = lay(at);
           vec3 objectNormal = normalize(vec3(lay(at - vec2(2.0, 0.0)) - lay(at + vec2(2.0, 0.0)), 2.0, lay(at - vec2(0.0, 2.0)) - lay(at + vec2(0.0, 2.0))));` : '#include <beginnormal_vertex>')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${patch ? 'transformed = vec3(world.x, ground + (dent(world) + mix(0.3, 0.04, max(runAt(world).g, 0.0))) * fade(world), world.y);' : ''}
+        ${patch ? 'transformed = vec3(world.x, ground + (dent(world) + mix(mix(0.3, 0.04, max(runAt(world).g, 0.0)), 0.02, trodden(world))) * fade(world), world.y);' : ''}
         vAt = transformed; vUpN = objectNormal; vWood = aWood;
         vLie = ${patch ? 'clamp(0.5 + (ground - (lay(at - vec2(10.0, 0.0)) + lay(at + vec2(10.0, 0.0)) + lay(at - vec2(0.0, 10.0)) + lay(at + vec2(0.0, 10.0))) / 4.0) * 0.8, 0.0, 1.0)' : 'aLit'};`);
     if (patch) shader.vertexShader = `uniform sampler2D heightMap; uniform vec2 centre;
@@ -75,7 +76,7 @@ export function createSnowMaterial(sunDir, powder, patch = false, cut = false) {
         return vec3(mix(mix(a, b, t.x), mix(c, d, t.x), t.y), mix(b - a, d - c, t.y) * n.x, mix(c - a, d - b, t.x) * n.y);
       }
       // where the ground is bare rock. rocks.js has the same sum, so boulders stand on it: change both or neither
-      float rockAmount() { if (vUpN.y >= 0.87) return 0.0; float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
+      float rockAmount() { if (vUpN.y >= 0.87 || trodden(vAt.xz) > 0.5) return 0.0; float wob = noise(vAt.xz * 0.07) * 0.6 + noise(vAt.xz * 0.45) * 0.4; return 1.0 - smoothstep(0.66, 0.77, vUpN.y - (wob - 0.5) * 0.2); }
       uniform mediump sampler2DArray kitA, kitB; // the same rock picture as the boulders wear, laid on from three sides so steep faces are not smeared
       vec3 tilted(vec3 p, vec3 w, float lod) { vec3 t = vec3(0.0); vec2 b;
         if (w.x > 0.0) { b = textureLod(kitB, vec3(p.zy, ${layerIndex.rock}.0), lod).rg * 2.0 - 1.0; t += vec3(0.0, b.y, b.x) * w.x; }
