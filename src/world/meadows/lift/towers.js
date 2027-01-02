@@ -7,8 +7,8 @@ import { builtMaterial } from '../kit/material.js';
 import { built, look } from '../kit/build.js';
 import { LAYERS, layerIndex } from '../kit/surfaces.js';
 import { board, number, notice, signMaterial } from '../kit/signs.js';
-import { TRAIN, head, sheaves, midHead, farHead, mast, ladder, collar, foot, lamps, mastTop, frameTop, plateAt } from './tower.js';
-import { older, squareMast, block, poleLamps, rungs } from './oldTower.js';
+import { TRAIN, head, sheaves, midHead, farHead, mast, ladder, collar, foot, lamps, LAMPS, mastTop, frameTop, plateAt } from './tower.js';
+import { older, squareMast, block, poleLamps, LAMPS as POLE_LAMPS, rungs } from './oldTower.js';
 
 const NEAR = 65, MID = 230, FAR = 1600, ROPE = 1300, CABLE = 420, UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0);
 const shapes = new Map();
@@ -53,6 +53,7 @@ export function buildTowers(root, line) {
     return { c, y: t.y, g, hold, hid: false, top: here, aft: tilt(behind), fore: tilt(ahead), mean: tilt((behind + ahead) / 2), tube: at(g - 0.5 + (h + 0.5) / 2, h + 0.5, 0, slim), foot: at(g - 0.1, 1, 0, slim), splice: h > 9 && (!old || style === 'skytrac') ? at(g + h * 0.45) : null, ladders,
       lamps: lit(i) ? at(t.y + K.frameTop(hold)) : null, paint: dye((spec.odd && spec.odd[i - n]) ?? spec.tube ?? 0xc6cbce), pad: dye((spec.pads && spec.pads[i]) ?? spec.pad ?? 0x17181a) };
   });
+  if (!spec.retired) line.bulbs = list.flatMap(t => t.lamps ? (old ? POLE_LAMPS : LAMPS).map(([x, y, z, a, d]) => { const way = new THREE.Vector3(-Math.sin(a) * Math.cos(d), -Math.sin(d), -Math.cos(a) * Math.cos(d)), p = new THREE.Vector3(x, y, z).addScaledVector(way, 0.12).applyMatrix4(t.lamps); return [...p.toArray(), ...way.applyQuaternion(Q.setFromRotationMatrix(t.lamps)).toArray()]; }) : []); // (for the glare at night: where each bulb is, and which way it looks)
   const kinds = [false, true].map(hold => { if (!list.some(t => t.hold === hold)) return null; const k = `${style} ${G} ${hold} ${!!spec.oval}`, o = { style, hold, hoop: style === 'truss' || hold, oval: spec.oval };
     return { near: [[shape('head ' + k, () => K.head(G, o)), 'top'], [shape('aft ' + k, () => K.sheaves(G, { ...o, end: -1 })), 'aft'], [shape('fore ' + k, () => K.sheaves(G, { ...o, end: 1 })), 'fore']].map(([g, m]) => [pool(root, g, Math.min(n, 12)), m]), mid: pool(root, shape('mid ' + k, () => K.mid(G, o)), n), far: pool(root, shape('far ' + k, () => K.far(G, o)), n, { shadow: false }) }; });
   const post = lod => square ? shape('square post', squareMast) : shape('mast' + lod, () => mast(lod)), base = lod => square ? shape('block', block) : shape('foot' + lod, () => foot(lod));

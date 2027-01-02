@@ -63,7 +63,7 @@ def lift(v):
     if kind=='sunset': sky*=1.06-.16*abs(x-sun); sky+=np.exp(-((x-sun)**2/.16+(y-hz)**2/.05))*np.array([.16,.015,.03],np.float32)
     if kind=='day': sky+=np.exp(-((x-sun)**2/.3+(y-hz)**2/.12))*.07
     if kind=='night': # the game's own stars, a little brighter
-        dark=np.asarray(Image.fromarray((see*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(7))).astype(np.float32)/255; sky+=np.clip(see-dark-.03,0,1)*2.2*(m>.98)*(np.abs(glare).max(-1,keepdims=True)<.02)
+        dark=np.asarray(Image.fromarray((see*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(7))).astype(np.float32)/255; sky+=np.clip(see-dark-.03,0,1)*2.2*(m>.98)*(np.abs(glare).max(-1,keepdims=True)<.14)
     soft=np.asarray(Image.fromarray((np.clip(raw,0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4*big))).astype(np.float32)/255; line={'day':2.6,'sunset':3.4,'night':4,'moon':7}[pal]
     ink=np.clip((soft-raw-.035*hi)*line,0,.75)[...,None]*(m<.5); out=out*(1-ink)+np.array({'day':[.10,.20,.34],'sunset':[.13,.20,.33]}.get(kind,[.04,.07,.16]),np.float32)*ink # a fine dark line round whatever stands out
     out=out*(1-m)+sky*m; out=1-(1-np.clip(out,0,1))*(1-np.clip(glare*1.15,0,1)); out+=np.random.default_rng(1).normal(0,.006,(H,W,1)).astype(np.float32)

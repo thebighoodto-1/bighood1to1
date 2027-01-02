@@ -43,8 +43,8 @@ export function fittings(world, lines) {
   const list = [];
   for (const l of lines) { const { lamps } = l.spec, n = l.towers.length; if (!lamps || l.spec.retired) continue;
     l.towers.forEach((t, i) => { if (!(Array.isArray(lamps) ? lamps.includes(i) : i >= n - lamps)) return; const c = l.centre(t.u); for (const s of [-1, 1]) list.push({ x: c.x, z: c.z, y: t.y + 1.2, turn: Math.atan2(c.fx * s - c.fz * 0.5, c.fz * s + c.fx * 0.5), power: 0.55, on: 'tower', bulb: l.spec.fixed ? 'violet' : 'gold' }); }); }
-  for (const l of lines) if (l.spec.site === 'buttercup') for (const [u, x, z] of [[0, -9.2, 0.4], [l.length, -6.5, -2]]) { const c = l.centre(u), d = u ? -1 : 1, fx = c.fx * d, fz = c.fz * d, px = c.x + fz * x + fx * z, pz = c.z - fx * x + fz * z; list.push({ x: px, z: pz, y: world.height(px, pz) + 8.6, turn: Math.atan2(fx, fz), power: 0.3, on: 'pole', bulb: 'white' }); } // (stations.js draws these)
-  for (const [what, x, z, turn] of furniture()) if (what === 'pole') list.push({ x, z, y: world.height(x, z) + 9, turn, power: 0.3, on: 'pole', bulb: hash(Math.round(x), Math.round(z), 33) < 0.6 ? 'amber' : 'peach' });
+  for (const l of lines) if (l.spec.site === 'buttercup') for (const [u, x, z] of [[0, -9.2, 0.4], [l.length, -6.5, -2]]) { const c = l.centre(u), d = u ? -1 : 1, fx = c.fx * d, fz = c.fz * d, px = c.x + fz * x + fx * z, pz = c.z - fx * x + fz * z; list.push({ x: px, z: pz, y: world.height(px, pz) + 8.6, turn: Math.atan2(fx, fz), power: 0.3, on: 'pole', bulb: 'white', glass: [[-0.5, -0.03, 0.13, -0.3, 0.35], [0.74, -0.03, 0.13, 0.3, 0.35]] }); } // (stations.js draws these)
+  for (const [what, x, z, turn] of furniture()) if (what === 'pole') list.push({ x, z, y: world.height(x, z) + 9, turn, power: 0.3, on: 'pole', bulb: hash(Math.round(x), Math.round(z), 33) < 0.6 ? 'amber' : 'peach', glass: [-0.85, 0, 0.85].map(s => [s, -0.15, 0.2, 0, 0.5]) }); // glass: where each bulb of it is [to the side, up, ahead, turn, tilt]
   return list;
 }
 
@@ -89,7 +89,7 @@ const HEAD = 1.15; // radians: how wide one lamp throws
 /** Every lamp as light: [{ x, y, z, power, hue: [r, g, b], beams: [[dx, dy, dz], ...] }]. Masts first, then what the lifts and the lodge carry. */
 export function lampsOf(floods, fixed) {
   const beam = (turn, down) => [Math.sin(turn) * Math.cos(down), -Math.sin(down), Math.cos(turn) * Math.cos(down)];
-  return [...floods.map(f => ({ x: f.x, y: f.y + f.high, z: f.z, power: 1, hue: CAST[f.bulb], bulb: f.bulb, beams: f.heads.map((t, i) => beam(t, 0.42 + 0.12 * (i % 2))) })), ...fixed.map(f => ({ x: f.x, y: f.y, z: f.z, power: f.on === 'pole' ? 0.42 : 0.5, hue: CAST[f.bulb], bulb: f.bulb, beams: [beam(f.turn, f.on === 'pole' ? 0.75 : 0.42)] }))];
+  return [...floods.map(f => ({ x: f.x, y: f.y + f.high, z: f.z, power: 1, hue: CAST[f.bulb], bulb: f.bulb, beams: f.heads.map((t, i) => beam(t, 0.42 + 0.12 * (i % 2))) })), ...fixed.map(f => ({ x: f.x, y: f.y, z: f.z, power: f.on === 'pole' ? 0.42 : 0.5, hue: CAST[f.bulb], bulb: f.bulb, turn: f.turn, glass: f.glass, beams: [beam(f.turn, f.on === 'pole' ? 0.75 : 0.42)] }))];
 }
 /** Light from one lamp on something d metres off that faces it, in direction u from the lamp (a unit vector). */
 export function thrown(lamp, ux, uy, uz, d) {

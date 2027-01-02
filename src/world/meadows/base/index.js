@@ -35,7 +35,7 @@ export function buildBase(scene, world) {
     hit, free, away,
     update(camera) {
       const c = camera.position, d = Math.hypot(c.x, c.z); root.visible = d < FAR; if (!root.visible) return;
-      frame++; cells.forEach((h, i) => { if (h.behind === undefined || (frame + i) % 11 === 0) h.behind = Math.hypot(c.x - h.x, c.z - h.z) > h.r + 150 && behindRidge(world.height, c, h.x - h.r, h.z - h.r, h.r * 2, h.top); }); // out of sight behind a ridge
+      const jumped = eye.distanceToSquared(c) > 900; frame++; cells.forEach((h, i) => { if (h.behind === undefined || jumped || (frame + i) % 11 === 0) h.behind = Math.hypot(c.x - h.x, c.z - h.z) > h.r + 150 && behindRidge(world.height, c, h.x - h.r, h.z - h.r, h.r * 2, h.top); }); // out of sight behind a ridge
       for (const h of houses) { const near = Math.hypot(c.x - h.x, c.z - h.z) < NEAR; h.site.visible = !h.behind; h.levels[0].visible = near; h.levels[1].visible = !near; } lotRoot.visible = !cells.at(-2).behind; things.visible = d < 420 && !cells.at(-1).behind;
       if (eye.distanceToSquared(c) < 9) return; eye.copy(c); // cars only swap as you get nearer
       const all = [snow, boxes, ...pools.flat()]; for (const p of all) p.begin(); const lot = Math.hypot(c.x - 90, c.z - 55) < 900;

@@ -22,7 +22,7 @@ const STARS = `
           col += vec3(0.0042, 0.0048, 0.0066) * band * high * (0.5 + 0.5 * sin(d.x * 9.0 + sin(d.z * 7.0) * 2.0) * sin(d.y * 11.0 + d.x * 5.0)); }`;
 /** The moon: half a degree across in truth, a little more here, with its dark seas. */
 const MOON = `
-        { float s = dot(d, sunDir), a = sqrt(max(0.0, 2.0 - 2.0 * s)); col += vec3(0.6, 0.72, 1.0) * (0.11 * exp(-a * 26.0) + 0.016 * exp(-a * 5.0));
+        { float s = dot(d, sunDir), a = sqrt(max(0.0, 2.0 - 2.0 * s)); col += vec3(0.6, 0.72, 1.0) * (1.5e-5 / (a * a + 0.00013) + 0.005 * exp(-a * 5.0));
           if (a < 0.0085) { vec3 u = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir)), v = cross(sunDir, u); vec2 m = vec2(dot(d, u), dot(d, v)) / 0.0078; float sea = smoothstep(0.1, 0.9, sin(m.x * 3.1 + 1.0) * sin(m.y * 2.7 - 0.6) + 0.35 * sin(m.x * 7.0 - m.y * 5.0));
             col = mix(col, vec3(1.35, 1.32, 1.22) * (1.0 - 0.45 * sea), 1.0 - smoothstep(0.0073, 0.0080, a)); } }`;
 const bank = ([r, g, b, solid]) => `

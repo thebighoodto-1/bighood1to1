@@ -102,7 +102,9 @@ export const farHead = (gauge, { style = 'poma', hold = false } = {}) => built(k
   k.both(() => { k.bar(STEEL, [0.7 * x, arm, 0], [hi, top, 0], 0.14, 0.14, [0, 0, 1]); k.box(DULL, 0.12, 0.4, 3.1, x - 0.02, up, 0); k.box(DULL, 0.56, 0.06, 3.4, x - 0.7, hold ? 0.55 : -0.86, 0); if (style === 'truss') k.bar(STEEL, [0.1, arm, 0], [hi, top, 0], 0.09, 0.09, [0, 0, 1]); });
 });
 /** A pair of floodlights for the lifting frame (night skiing). */
-export const lamps = () => built(k => { for (const [x, a] of [[-0.8, 0.5], [0.75, -0.3]]) k.at(x, 0, 0, () => { k.rod(DARK, [0, 0, 0], [0, 0.22, 0], 0.025, 6); k.box(DARK, 0.46, 0.34, 0.2, 0, 0.38, 0, 0.03); k.box(look('glass', 0xd8dde0), 0.4, 0.28, 0.01, 0, 0.38, -0.105); k.box(DARK, 0.5, 0.02, 0.26, 0, 0.56, -0.04); }, a, 0.25); });
+export const lamps = () => built(k => { for (const [x, a] of [[-0.8, 0.5], [0.75, -0.3]]) k.at(x, 0, 0, () => { k.rod(DARK, [0, 0, 0], [0, 0.22, 0], 0.025, 6); k.box(DARK, 0.46, 0.34, 0.2, 0, 0.38, 0, 0.03); k.box(look('glass', 0xd8dde0), 0.4, 0.28, 0.01, 0, 0.38, -0.105); k.box(DARK, 0.5, 0.02, 0.26, 0, 0.56, -0.04); }, a, -0.25); });
+/** Where the glass of such a pair is: [x, y, z, turn, tilt], looking along -z. */
+export const LAMPS = [[-0.8, 0.38, 0, 0.5, 0.25], [0.75, 0.38, 0, -0.3, 0.25]];
 /** Height of the lifting frame's top beam, where the signal cables run, and how far out they are. */
 export const frameTop = (style, hold) => (hold ? 0.98 : -0.9) + 0.17 + (style === 'truss' ? 1.95 : 1.72) + 0.08;
 export const plateAt = (style, hold) => (hold ? 0.98 : -0.9) + 0.17 + (style === 'truss' ? 1.95 : 1.72) * 0.78;

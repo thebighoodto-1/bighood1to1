@@ -88,7 +88,7 @@ async function start() {
   await loading.step('Opening the lodge', 0.7);
   const lifts = lines.map(line => { const shut = !line.count ? 'retired' : NIGHT && !line.spec.night ? 'closed at night' : ''; return { line, shut, view: buildLiftView(scene, line, world, !!shut), ride: createRide(world, line, shut), swing: createSwing(line, shut ? 0 : 1), chairs: null, goal: shut ? 0 : 1 }; });
   const masts = inPark ? null : buildMasts(scene, floods); let glare = null;
-  if (NIGHT && !inPark) { await loading.step('Switching on the lights', 0.74); const lamps = lampsOf(floods, fittings(world, lines)); showGlow(bakeGlow(world.height, lamps, woodland.trees), lamps); glare = buildGlare(scene, floods, lamps); }
+  if (NIGHT && !inPark) { await loading.step('Switching on the lights', 0.74); const lamps = lampsOf(floods, fittings(world, lines)); showGlow(bakeGlow(world.height, lamps, woodland.trees), lamps); glare = buildGlare(scene, floods, lamps, lines); }
   const base = inPark ? null : buildBase(scene, world), rocks = inPark ? [] : placeRocks(world, osm, lines), rocky = inPark ? null : buildRocks(scene, rocks), rockAt = rockHit(rocks);
   const liftSpeed = createLiftSpeed();
   const cancelRides = () => lifts.forEach(l => l.ride.cancel()), towerHit = p => lifts.some(l => l.line.hit(p)) || !!base?.hit(p) || !!masts?.hit(p) || rockAt(p);

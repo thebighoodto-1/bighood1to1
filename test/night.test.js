@@ -19,6 +19,10 @@ const world = createMeadows(files.flatMap(f => parsePack(new Uint8Array(gunzipSy
 const osm = withRetired(JSON.parse(readFileSync(new URL('meadows-osm.json', dir)))), lines = LIFTS.map(spec => createLine(world, osm.lifts.find(l => l.name === spec.map), spec));
 gradeLifts(world, lines); for (const l of lines) l.settle();
 osm.clear = clearings(lines);
+test('night: every bulb on a pole glares where its glass is, looking down', () => {
+  const poles = fittings(world, lines).filter(f => f.on === 'pole'); assert.ok(poles.length >= 8);
+  for (const p of poles) { assert.ok(p.glass.length >= 2); for (const [s, u, a, , tilt] of p.glass) { assert.ok(Math.hypot(s, u, a) < 1.1); assert.ok(tilt > 0.2); } }
+});
 const runs = classifyRuns(osm), forest = createForest(world, osm), floods = placeFloods(world, runs, lines, forest.cover), lamps = lampsOf(floods, fittings(world, lines)), glow = bakeGlow(world.height, lamps, forest.trees);
 const toLine = (line, x, z) => { let best = Infinity; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return best; };
 
