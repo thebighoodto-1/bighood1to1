@@ -45,6 +45,21 @@ const run = (test, over, ahead = 14) => `(g) => {
 const ski = (spawn, seconds, keys) => `(g) => { g.dropIn(g.world.spawns[${spawn}]); const k = ${JSON.stringify(keys)};
   return { ticks: ${seconds * 30}, step: 33, each: i => { if (i === 0) for (const c of k) dispatchEvent(new KeyboardEvent('keydown', { code: c })); if (i === ${seconds * 30 - 1}) for (const c of k) dispatchEvent(new KeyboardEvent('keyup', { code: c })); } }; }`;
 
+/** The pictures on the loading screen (public/art), taken at --size 2560x1440: load-cascade and load-horizon with --query sky=sunset, the
+ *  other two with sky=clear, then saved as WebP. `zoom` tightens the lens: the free camera keeps its own angle. */
+const along = (n, u, side, up, au, aside, aup, zoom) => `(g) => { // u = share of the way up the lift, side = metres beside it
+  const l = g.lifts.find(l => l.line.name === ${JSON.stringify(n)}).line, a = l.centre(0), b = l.centre(l.length), L = Math.hypot(b.x - a.x, b.z - a.z), f = [(b.x - a.x) / L, (b.z - a.z) / L];
+  const p = (u, s, y) => { const x = a.x + f[0] * L * u + f[1] * s, z = a.z + f[1] * L * u - f[0] * s; return [x, g.world.height(x, z) + y, z]; }, to = p(${au}, ${aside}, 0); to[1] = ${aup};
+  g.camera.zoom = ${zoom}; g.camera.updateProjectionMatrix(); return { eye: p(${u}, ${side}, ${up}), to, stand: p(${u} + 0.02, ${side} * 3, 0) };
+}`;
+const LOADING = {
+  'load-cascade': along('Cascade Express', 1.02, -26, 9, 0, 60, 275, 1.12), 'load-vista': along('Vista Express', 0.97, 18, 10, 0.2, 5, 190, 1.45),
+  'load-horizon': `(g) => { g.camera.zoom = 2.6; g.camera.updateProjectionMatrix(); return { eye: [-1400, g.world.height(-1400, -2500) + 60, -2500], to: [-2050, 380, 9000], stand: [-1360, 0, -2540] }; }`,
+  'load-heather': `(g) => { const h = g.world.height, r = [906, -1531]; let [x, z] = r; // the floor of the canyon near here
+    for (let i = 0; i < 40; i++) { let low = [x, z]; for (let a = 0; a < 6.28; a += 0.5) { const q = [x + 6 * Math.cos(a), z + 6 * Math.sin(a)]; if (Math.hypot(q[0] - r[0], q[1] - r[1]) < 150 && h(...q) < h(...low)) low = q; } [x, z] = low; }
+    const y = h(x, z) + 14; g.camera.zoom = 1.35; g.camera.updateProjectionMatrix(); return { eye: [x, y, z], to: [-2200, y + (1560 - y) * 0.72, -4500], stand: [x + 30, 0, z + 30] }; }`,
+};
+
 export const VIEWS = {
   // must come first: the others leave the free camera on
   skiing: ski(1, 3, ['KeyD']),
@@ -66,4 +81,5 @@ export const VIEWS = {
   'rope-far': `(g) => ({ eye: [-14, g.world.height(-14, 90) + 2.4, 90], to: [-60, 30, -300] })`, 'ridge-end': `(g) => ({ eye: [23.9, g.world.height(23.9, 84.9) + 2, 84.9], to: [31.6, g.world.height(31.6, 77.9), 77.9] })`, 'bolts': `(g) => { const c = g.lifts[2].line.centre(8.5), x = c.x - c.fx * 5 - c.fz * 2, z = c.z - c.fz * 5 + c.fx * 2; return { eye: [x, g.world.height(x, z) + 1.6, z], to: [c.x, g.world.height(c.x, c.z) + 0.6, c.z] }; }`,
   'base-hall': `(g) => ({ eye: [14, g.world.height(14, -66) + 3, -66], to: [16, 2, -10] })`, 'base-south': `(g) => ({ eye: [-44, 3.6, -26], to: [-14, 3, 6] })`, 'base-lot': `(g) => ({ eye: [62, g.world.height(62, 34) + 2.2, 34], to: [0, 0, 22] })`, 'base-cars': `(g) => ({ eye: [47, g.world.height(47, 44) + 1.8, 44], to: [120, -11, 62] })`,
   lodge: `(g) => ({ eye: [110, g.world.height(110, 130) + 22, 130], to: [-10, g.world.height(-10, -10) + 5, -10] })`, 'lodge-snow': `(g) => ({ eye: [30, g.world.height(30, -95) + 2, -95], to: [0, g.world.height(0, 0) + 6, 0] })`,
+  ...LOADING, // last: their zoom stays on
 };

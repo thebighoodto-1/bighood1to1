@@ -97,8 +97,8 @@ async function start() {
   const toLift = l => { const q = l.ride.spot(); return { x: q.x - q.fx * 12, z: q.z - q.fz * 12, heading: [q.fx, q.fz], speed: 0 }; };
   const places = [...(world.core ? world.spawns : []).map((at, i) => ({ key: `${i + 7}`, name: at.name.replace(/ \(.*/, ''), at: () => at })), ...(lifts[1] ? [{ key: '6', name: 'Above Shooting Star', at: aboveStar }] : [])];
   await loading.step('Drawing the trail map', 0.8);
-  // everything stands still behind the map and the menu
-  const paused = () => !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); meter.hush(); input?.release(); };
+  // everything stands still behind the loading screen, the map and the menu
+  let ready = false; const paused = () => !ready || !!map?.open || !!menu?.open, wait = () => { sound.pause(paused()); meter.hush(); input?.release(); };
   const sound = createSound(); let menu = null, input = null;
   const chairs = (osm?.lifts || []).filter(l => l.type === 'chair_lift' && l.line.every(([x, z]) => x > world.core.x0 && x < world.core.x1 && z > world.core.z0 && z < world.core.z1))
     .map(l => { const ours = lifts.find(o => o.line.spec.map === l.name); return { name: ours?.line.spec.sign || l.name, line: l.line, at: ours && (() => toLift(ours)) }; });
@@ -124,7 +124,7 @@ async function start() {
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.start()); // browsers only allow sound after a press
   const free = createFreeCamera(camera, renderer.domElement);
   input = createInput(code => {
-    sound.start();
+    sound.start(); if (!ready) return;
     if (code === 'KeyN') menu.mute();
     if (code === 'Escape' && map?.open) { map.close(); return; }
     if (code === 'Escape' || code === 'KeyH') { map?.close(); menu.toggle(); return; }
@@ -149,7 +149,8 @@ async function start() {
   });
   await loading.step('Waxing the skis', 0.9); await model.ready; // the skier has to be in the scene to be warmed up with everything else
   await loading.step('Warming up', 0.94);
-  restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera); loading.done();
+  restart(); shadows.update(new THREE.Vector3(...s.p), true); warmUp(renderer, scene, camera);
+  wait(); await loading.done(); ready = true; wait(); // nothing moves, sounds or answers keys until the loading screen goes
   const STEP = 1 / 480; let last = performance.now(), acc = 0;
   const wind = new THREE.Quaternion();
   const shade = new THREE.Vector3(), head = new THREE.Vector3(), feet = new THREE.Vector3();
