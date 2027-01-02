@@ -45,8 +45,7 @@ const run = (test, over, ahead = 14) => `(g) => {
 const ski = (spawn, seconds, keys) => `(g) => { g.dropIn(g.world.spawns[${spawn}]); const k = ${JSON.stringify(keys)};
   return { ticks: ${seconds * 30}, step: 33, each: i => { if (i === 0) for (const c of k) dispatchEvent(new KeyboardEvent('keydown', { code: c })); if (i === ${seconds * 30 - 1}) for (const c of k) dispatchEvent(new KeyboardEvent('keyup', { code: c })); } }; }`;
 
-/** The pictures on the loading screen (public/art), taken at --size 2560x1440: load-cascade and load-horizon with --query sky=sunset, the
- *  other two with sky=clear, then saved as WebP. `zoom` tightens the lens: the free camera keeps its own angle. */
+/** The views on the loading screen: loading-shots.mjs photographs them and paint-loading.py paints them into public/art. `zoom` tightens the lens: the free camera keeps its own angle. */
 const along = (n, u, side, up, au, aside, aup, zoom) => `(g) => { // u = share of the way up the lift, side = metres beside it
   const l = g.lifts.find(l => l.line.name === ${JSON.stringify(n)}).line, a = l.centre(0), b = l.centre(l.length), L = Math.hypot(b.x - a.x, b.z - a.z), f = [(b.x - a.x) / L, (b.z - a.z) / L];
   const p = (u, s, y) => { const x = a.x + f[0] * L * u + f[1] * s, z = a.z + f[1] * L * u - f[0] * s; return [x, g.world.height(x, z) + y, z]; }, to = p(${au}, ${aside}, 0); to[1] = ${aup};
